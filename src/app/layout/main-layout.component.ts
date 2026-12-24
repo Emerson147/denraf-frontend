@@ -1,8 +1,10 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { BackendAuthService } from '../core/services/backend-auth.service';
 import { ThemeService } from '../core/theme/theme.service';
+import { AdaptiveLayoutService } from '../core/layout/adaptive-layout.service';
+import { StageOverlayService } from '../core/dialog/stage-overlay.service';
 import { UiToastComponent } from '../shared/ui/ui-toast/ui-toast.component';
 import { UiNotificationCenterComponent } from '../shared/ui/ui-notification-center/ui-notification-center.component';
 import { ConnectionStatusComponent } from '../shared/ui/connection-status/connection-status.component';
@@ -44,16 +46,22 @@ export interface NavSection {
   ],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainLayoutComponent {
   authService = inject(BackendAuthService);
   private router = inject(Router);
   themeService = inject(ThemeService);
+  adaptiveLayout = inject(AdaptiveLayoutService);
+  stageOverlay = inject(StageOverlayService);
+  private destroyRef = inject(DestroyRef);
   private notificationEngine = inject(NotificationEngineService);
   
   constructor() {
-    // Start the notification engine on layout init
+    // Start the notification engine and register external modal stage portal
     this.notificationEngine.init();
+    this.stageOverlay.registerHost();
+    this.destroyRef.onDestroy(() => this.stageOverlay.unregisterHost());
   }
   
   // ─── State ──────────────────────────────────────────────────

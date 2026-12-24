@@ -1,10 +1,14 @@
-import { Component, signal, ChangeDetectionStrategy, inject, computed, effect } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy, inject, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UiInputComponent } from '../../shared/ui/ui-input/ui-input.component';
 import { UiButtonComponent } from '../../shared/ui/ui-button/ui-button.component';
 import { UiLabelComponent } from '../../shared/ui/ui-label/ui-label.component';
-import { ThemeService } from '../../core/theme/theme.service';
+import { M3ButtonComponent } from '../../shared/components/button/button.component';
+import { M3ButtonGroupComponent, M3ButtonGroupOption } from '../../shared/components/button/button-group.component';
+import { M3CardComponent } from '../../shared/components/card/card.component';
+import { M3LoadingIndicatorComponent } from '../../shared/components/progress/loading-indicator.component';
+import { ContrastLevel, MotionScheme, ThemeOption, ThemeService } from '../../core/theme/theme.service';
 import { ToastService } from '../../core/services/toast.service';
 import { SettingsService, BusinessConfig } from '../../core/services/settings.service';
 
@@ -20,7 +24,17 @@ interface TabConfig {
 @Component({
   selector: 'app-settings-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, UiInputComponent, UiButtonComponent, UiLabelComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    UiInputComponent,
+    UiButtonComponent,
+    UiLabelComponent,
+    M3ButtonComponent,
+    M3ButtonGroupComponent,
+    M3CardComponent,
+    M3LoadingIndicatorComponent,
+  ],
   templateUrl: './settings-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -101,6 +115,44 @@ export class SettingsPageComponent {
 
   setCurrency(val: 'PEN' | 'USD') {
     this.form.update(f => ({ ...f, currency: val }));
+  }
+
+  readonly morphPreviewActive = signal(false);
+
+  readonly contrastGroupOptions: M3ButtonGroupOption[] = [
+    { id: 'standard', label: 'Estándar', icon: 'contrast' },
+    { id: 'medium',   label: 'Medio',    icon: 'tonality' },
+    { id: 'high',     label: 'Alto (AAA)', icon: 'visibility' },
+  ];
+
+  readonly motionGroupOptions: M3ButtonGroupOption[] = [
+    { id: 'expressive', label: 'Expresivo (Spring)', icon: 'animation' },
+    { id: 'standard',   label: 'Estándar (Sutil)',   icon: 'speed' },
+  ];
+
+  selectDarkMode(isDark: boolean, event?: Event): void {
+    this.themeService.setDarkMode(isDark, event instanceof MouseEvent ? event : undefined);
+  }
+
+  onContrastChange(selected: string[]): void {
+    const level = selected[0] as ContrastLevel | undefined;
+    if (level === 'standard' || level === 'medium' || level === 'high') {
+      this.themeService.setContrastLevel(level);
+    }
+  }
+
+  onMotionChange(selected: string[]): void {
+    const scheme = selected[0] as MotionScheme | undefined;
+    if (scheme === 'expressive' || scheme === 'standard') {
+      this.themeService.setMotionScheme(scheme);
+    }
+  }
+
+  isActivePreset(preset: ThemeOption): boolean {
+    return (
+      this.themeService.currentHue() === preset.hue &&
+      Math.abs(this.themeService.seedChroma() - preset.chroma) < 0.005
+    );
   }
 
   saveSettings() {

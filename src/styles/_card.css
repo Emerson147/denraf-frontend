@@ -1,0 +1,152 @@
+/* =========================================================
+   M3 COMPONENT TOKENS: CARDS
+   m3.material.io/components/cards/specs
+   ========================================================= */
+
+/* --- BASE CARD CONTAINER & COMPONENT TOKENS (--md-comp-*) --- */
+.m3-card {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-surface-container-low);
+  --md-comp-elevated-card-container-elevation: var(--md-sys-elevation-level1);
+  --md-comp-filled-card-container-color: var(--md-sys-color-surface-container-highest);
+  --md-comp-outlined-card-container-color: var(--md-sys-color-surface);
+  --md-comp-outlined-card-outline-color: var(--md-sys-color-outline-variant);
+
+  position: relative;
+  --md-comp-card-shape: var(--md-sys-shape-corner-extra-large, 28px);
+  border-radius: var(--md-comp-card-shape);
+  color: var(--md-sys-color-on-surface);
+  transition: 
+    background-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard),
+    box-shadow var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-standard),
+    transform var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-spring-fast-spatial),
+    border-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard);
+  box-sizing: border-box;
+}
+
+.m3-card.rounded-m3-lg {
+  --md-comp-card-shape: var(--md-sys-shape-corner-large, 16px);
+}
+
+.m3-card.rounded-m3-md {
+  --md-comp-card-shape: var(--md-sys-shape-corner-medium, 12px);
+}
+
+/* --- THE 3 CANONICAL M3 CARD VARIANTS --- */
+
+/* 1. ELEVATED CARD */
+.m3-card-elevated {
+  background-color: var(--md-comp-elevated-card-container-color);
+  box-shadow: var(--md-comp-elevated-card-container-elevation);
+}
+.m3-card-elevated.m3-card-interactive:hover {
+  box-shadow: var(--md-sys-elevation-level2);
+}
+.m3-card-elevated.m3-card-interactive:active {
+  box-shadow: var(--md-sys-elevation-level1);
+}
+
+/* 2. FILLED CARD */
+.m3-card-filled {
+  background-color: var(--md-comp-filled-card-container-color);
+  box-shadow: none;
+}
+.m3-card-filled.m3-card-interactive:hover {
+  box-shadow: var(--md-sys-elevation-level1);
+}
+
+/* 3. OUTLINED CARD */
+.m3-card-outlined {
+  background-color: var(--md-comp-outlined-card-container-color);
+  border: 1px solid var(--md-comp-outlined-card-outline-color);
+  box-shadow: none;
+}
+.m3-card-outlined.m3-card-interactive:hover {
+  box-shadow: var(--md-sys-elevation-level1);
+  border-color: var(--md-sys-color-outline);
+}
+
+/* --- INTERACTIVE CARD STATE --- */
+.m3-card-interactive {
+  cursor: pointer;
+  user-select: none;
+}
+.m3-card-interactive:active {
+  transform: scale(0.992);
+}
+
+/* --- SURFACE CONTAINER OVERRIDES (Replaces !bg-surface-* utility hacks) --- */
+.m3-card-surface-surface {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-surface);
+  --md-comp-filled-card-container-color: var(--md-sys-color-surface);
+  --md-comp-outlined-card-container-color: var(--md-sys-color-surface);
+}
+.m3-card-surface-low {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-surface-container-low);
+  --md-comp-filled-card-container-color: var(--md-sys-color-surface-container-low);
+  --md-comp-outlined-card-container-color: var(--md-sys-color-surface-container-low);
+}
+.m3-card-surface-box {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-surface-container);
+  --md-comp-filled-card-container-color: var(--md-sys-color-surface-container);
+  --md-comp-outlined-card-container-color: var(--md-sys-color-surface-container);
+}
+.m3-card-surface-high {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-surface-container-high);
+  --md-comp-filled-card-container-color: var(--md-sys-color-surface-container-high);
+  --md-comp-outlined-card-container-color: var(--md-sys-color-surface-container-high);
+}
+.m3-card-surface-highest {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-surface-container-highest);
+  --md-comp-filled-card-container-color: var(--md-sys-color-surface-container-highest);
+  --md-comp-outlined-card-container-color: var(--md-sys-color-surface-container-highest);
+}
+
+/* --- SEMANTIC TONE OVERRIDES (M3 Component Token Customization via Theme Roles) ---
+   Default keeps neutral --seed-hue surface hierarchy; tones swap --md-comp-* tokens cleanly */
+.m3-card-tone-primary {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-primary-container);
+  --md-comp-filled-card-container-color: var(--md-sys-color-primary-container);
+  --md-comp-outlined-card-container-color: color-mix(in oklch, var(--md-sys-color-primary-container) 45%, var(--md-sys-color-surface));
+  --md-comp-outlined-card-outline-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.m3-card-tone-secondary {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-secondary-container);
+  --md-comp-filled-card-container-color: var(--md-sys-color-secondary-container);
+  --md-comp-outlined-card-container-color: color-mix(in oklch, var(--md-sys-color-secondary-container) 45%, var(--md-sys-color-surface));
+  --md-comp-outlined-card-outline-color: var(--md-sys-color-secondary);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.m3-card-tone-tertiary {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-tertiary-container);
+  --md-comp-filled-card-container-color: var(--md-sys-color-tertiary-container);
+  --md-comp-outlined-card-container-color: color-mix(in oklch, var(--md-sys-color-tertiary-container) 45%, var(--md-sys-color-surface));
+  --md-comp-outlined-card-outline-color: var(--md-sys-color-tertiary);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.m3-card-tone-error {
+  --md-comp-elevated-card-container-color: var(--md-sys-color-error-container);
+  --md-comp-filled-card-container-color: var(--md-sys-color-error-container);
+  --md-comp-outlined-card-container-color: color-mix(in oklch, var(--md-sys-color-error-container) 45%, var(--md-sys-color-surface));
+  --md-comp-outlined-card-outline-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.m3-card.is-disabled {
+  pointer-events: none;
+  cursor: not-allowed;
+  box-shadow: none !important;
+  color: color-mix(in oklch, var(--md-sys-color-on-surface) 38%, transparent);
+  background-color: color-mix(in oklch, var(--md-sys-color-on-surface) 12%, transparent);
+}
+
+/* --- PADDING PRESETS --- */
+.m3-card-pad-none { padding: 0; }
+.m3-card-pad-sm   { padding: 16px; }
+.m3-card-pad-md   { padding: 20px; }
+.m3-card-pad-lg   { padding: 24px; }
+.m3-card-pad-xl   { padding: 32px; }
+

@@ -1,6 +1,13 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners, isDevMode } from '@angular/core';
-import { provideRouter, withPreloading } from '@angular/router';
+import {
+  ApplicationConfig,
+  inject,
+  isDevMode,
+  provideBrowserGlobalErrorListeners,
+  provideEnvironmentInitializer,
+} from '@angular/core';
+import { provideRouter, withPreloading, withViewTransitions } from '@angular/router';
 import { CustomPreloadingStrategy } from './core/routing/custom-preloading-strategy';
+import { RouteTransitionCoordinator } from './core/routing/route-transition.coordinator';
 
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -14,7 +21,17 @@ import { ProductHttpAdapter } from './features/inventory/infrastructure/product-
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withPreloading(CustomPreloadingStrategy)),
+    RouteTransitionCoordinator,
+    provideEnvironmentInitializer(() => inject(RouteTransitionCoordinator).init()),
+    provideRouter(
+      routes,
+      withPreloading(CustomPreloadingStrategy),
+      withViewTransitions({
+        skipInitialTransition: true,
+        onViewTransitionCreated: (info) =>
+          inject(RouteTransitionCoordinator).onViewTransitionCreated(info),
+      })
+    ),
 
     // HttpClient con interceptor centralizado de autenticación
     provideHttpClient(withInterceptors([authInterceptor])),

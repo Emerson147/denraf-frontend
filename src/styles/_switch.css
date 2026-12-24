@@ -1,0 +1,180 @@
+/* =========================================================
+   M3 COMPONENT TOKENS: SWITCH (Expressive Morphing Thumb)
+   m3.material.io/components/switch/specs
+   ========================================================= */
+
+.m3-switch-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  user-select: none;
+}
+
+.m3-switch-wrapper.is-disabled {
+  cursor: not-allowed;
+}
+
+.m3-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 2px solid var(--md-sys-color-outline);
+  background-color: var(--md-sys-color-surface-container-highest);
+  cursor: pointer;
+  transition:
+    background-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard);
+}
+
+.m3-switch.is-checked {
+  background-color: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary);
+}
+
+.m3-switch-thumb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-color: var(--md-sys-color-outline);
+  color: var(--md-sys-color-surface-container-highest);
+  transform: translateX(2px);
+  z-index: 2;
+  transition:
+    transform var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-spring-fast-spatial, cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    width var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-spring-fast-spatial, cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    height var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-spring-fast-spatial, cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    background-color var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard);
+}
+
+/* Official M3 40dp circular state-layer halo centered on the switch handle */
+.m3-switch-thumb::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-color: var(--md-sys-color-on-surface);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.85);
+  transition:
+    opacity var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-linear),
+    transform var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-spring-fast-effects, cubic-bezier(0.34, 1.0, 0.68, 1));
+}
+
+.m3-switch.is-checked .m3-switch-thumb::before {
+  background-color: var(--md-sys-color-primary);
+}
+
+.m3-switch:hover:not(:disabled) .m3-switch-thumb::before {
+  opacity: var(--md-sys-state-hover-state-layer-opacity, 0.08);
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.m3-switch:focus-visible:not(:disabled) .m3-switch-thumb::before {
+  opacity: var(--md-sys-state-focus-state-layer-opacity, 0.10);
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.m3-switch:active:not(:disabled) .m3-switch-thumb::before {
+  opacity: var(--md-sys-state-pressed-state-layer-opacity, 0.12);
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.m3-switch.has-icon-unselected .m3-switch-thumb,
+.m3-switch.is-checked .m3-switch-thumb {
+  width: 24px;
+  height: 24px;
+}
+
+.m3-switch.has-icon-unselected:not(.is-checked) .m3-switch-thumb {
+  transform: translateX(-2px);
+}
+
+.m3-switch:not(.is-checked):hover:not(:disabled) .m3-switch-thumb,
+.m3-switch:not(.is-checked):active:not(:disabled) .m3-switch-thumb {
+  background-color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3-switch.is-checked .m3-switch-thumb {
+  transform: translateX(18px);
+  background-color: var(--md-sys-color-on-primary);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.m3-switch.is-checked:hover:not(:disabled) .m3-switch-thumb,
+.m3-switch.is-checked:active:not(:disabled) .m3-switch-thumb {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+/* Expressive Pressed Morph (handle grows symmetrically to 28dp) */
+.m3-switch:active:not(:disabled) .m3-switch-thumb {
+  width: 28px;
+  height: 28px;
+}
+
+.m3-switch:not(.is-checked):active:not(:disabled) .m3-switch-thumb {
+  transform: translateX(-4px);
+}
+
+.m3-switch.is-checked:active:not(:disabled) .m3-switch-thumb {
+  transform: translateX(16px);
+}
+
+/* Disabled State (Independent 12% container / 38% ink opacity) */
+.m3-switch:disabled {
+  pointer-events: none;
+  cursor: not-allowed;
+  background-color: color-mix(in oklch, var(--md-sys-color-surface-container-highest) 12%, transparent);
+  border-color: color-mix(in oklch, var(--md-sys-color-on-surface) 12%, transparent);
+}
+
+.m3-switch.is-checked:disabled {
+  background-color: color-mix(in oklch, var(--md-sys-color-on-surface) 12%, transparent);
+  border-color: transparent;
+}
+
+.m3-switch:disabled .m3-switch-thumb {
+  background-color: color-mix(in oklch, var(--md-sys-color-on-surface) 38%, transparent);
+  color: var(--md-sys-color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m3-switch,
+  .m3-switch-thumb,
+  .m3-switch-thumb::before {
+    transition-duration: var(--md-sys-motion-duration-short3, 150ms);
+    transition-timing-function: linear;
+  }
+}
+
+@media (forced-colors: active) {
+  .m3-switch {
+    border-color: ButtonText;
+  }
+  .m3-switch.is-checked {
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+  .m3-switch-thumb {
+    background-color: ButtonText;
+    color: Canvas;
+  }
+  .m3-switch.is-checked .m3-switch-thumb {
+    background-color: HighlightText;
+    color: Highlight;
+  }
+}

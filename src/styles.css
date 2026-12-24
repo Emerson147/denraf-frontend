@@ -1,123 +1,59 @@
-@layer theme, base, components, utilities;
+/* ==========================================================================
+   DENRAF — MATERIAL 3 EXPRESSIVE ENTRY POINT
+   Conecta el kit portable M3 Expressive (OKLCH + Tailwind v4) y puentea
+   las utilidades existentes de DenRaf para migración incremental sin roturas.
+   ========================================================================== */
 
-@import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/preflight.css' layer(base);
-@import 'tailwindcss/utilities.css';
+@import './styles/m3-expressive.css';
 @import '@angular/cdk/overlay-prebuilt.css';
 
-/* ACTIVA EL MODO OSCURO MANUAL */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Coexistencia de modo oscuro: soporta tanto data-theme="dark" (M3) como .dark (vistas legacy) */
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
-/* CONFIGURACIÓN DEL TEMA (Tailwind CSS v4) */
+/* Puente Tailwind v4 @theme: fuentes, animaciones legacy y aliases de componentes shared/ui */
 @theme {
-  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.1);
-  --duration-400: 400ms;
+  --ease-spring: var(--md-sys-motion-spring-fast-spatial);
+  --duration-400: var(--md-sys-motion-duration-medium4);
   --animate-slideDown: slideDown 0.2s ease-out;
   --animate-slideUp: slideUp 0.2s ease-out;
   --animate-scale-in: scaleIn 0.2s ease-out forwards;
-  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: 'Clash Display', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-  /* Mapeamos las variables CSS a los nombres de Tailwind */
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-}
+  --font-sans: var(--md-ref-typeface-plain);
+  --font-display: var(--md-ref-typeface-brand);
+  --font-mono: 'Geist Mono', var(--md-ref-typeface-mono);
 
-/* VARIABLES LIGHT MODE (CORREGIDAS con hsl) */
-:root {
-  color-scheme: light;
-  --radius: 0.625rem;
-
-  --background: hsl(0 0% 99%); /* #FCFCFC */
-  --foreground: hsl(240 10% 3.9%);
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(240 10% 3.9%);
-  --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(240 10% 3.9%);
-  --primary: hsl(240 5.9% 10%);
-  --primary-foreground: hsl(0 0% 98%);
-  --secondary: hsl(240 4.8% 95.9%);
-  --secondary-foreground: hsl(240 5.9% 10%);
-  --muted: hsl(240 4.8% 95.9%);
-  --muted-foreground: hsl(240 3.8% 46.1%);
-  --accent: hsl(240 4.8% 95.9%);
-  --accent-foreground: hsl(240 5.9% 10%);
-  --destructive: hsl(0 84.2% 60.2%);
-  --destructive-foreground: hsl(0 0% 98%);
-  --border: hsl(240 5.9% 90%);
-  --input: hsl(240 5.9% 90%);
-  --ring: hsl(240 5.9% 10%);
-}
-
-/* VARIABLES DARK MODE (Gris Carbón Elegante) */
-:root.dark {
-  color-scheme: dark;
-
-  --background: hsl(20 14.3% 4.1%); /* Fondo Oscuro Profundo */
-  --foreground: hsl(60 9.1% 97.8%);
-  --card: hsl(20 14.3% 4.1%);
-  --card-foreground: hsl(60 9.1% 97.8%);
-  --popover: hsl(20 14.3% 4.1%);
-  --popover-foreground: hsl(60 9.1% 97.8%);
-  --primary: hsl(60 9.1% 97.8%);
-  --primary-foreground: hsl(24 9.8% 10%);
-  --secondary: hsl(12 6.5% 15.1%);
-  --secondary-foreground: hsl(60 9.1% 97.8%);
-  --muted: hsl(12 6.5% 15.1%);
-  --muted-foreground: hsl(24 5.4% 63.9%);
-  --accent: hsl(12 6.5% 15.1%);
-  --accent-foreground: hsl(60 9.1% 97.8%);
-  --destructive: hsl(0 62.8% 30.6%);
-  --destructive-foreground: hsl(60 9.1% 97.8%);
-  --border: hsl(12 6.5% 15.1%);
-  --input: hsl(12 6.5% 15.1%);
-  --ring: hsl(24 5.7% 82.9%);
+  /* Aliases semánticos legacy -> mapeados dinámicamente a OKLCH M3 */
+  --color-background: var(--md-sys-color-surface);
+  --color-foreground: var(--md-sys-color-on-surface);
+  --color-card: var(--md-sys-color-surface-container-low);
+  --color-card-foreground: var(--md-sys-color-on-surface);
+  --color-popover: var(--md-sys-color-surface-container-high);
+  --color-popover-foreground: var(--md-sys-color-on-surface);
+  --color-primary-foreground: var(--md-sys-color-on-primary);
+  --color-secondary-foreground: var(--md-sys-color-on-secondary);
+  --color-muted-foreground: var(--md-sys-color-on-surface-variant);
+  --color-accent: var(--md-sys-color-secondary-container);
+  --color-accent-foreground: var(--md-sys-color-on-secondary-container);
+  --color-destructive: var(--md-sys-color-error);
+  --color-destructive-foreground: var(--md-sys-color-on-error);
+  --color-border: var(--md-sys-color-outline-variant);
+  --color-input: var(--md-sys-color-outline-variant);
+  --color-ring: var(--md-sys-color-primary);
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-
-  /* Transición SOLO en elementos que necesitan animación suave */
-  html {
-    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  
+  html,
   body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-family: var(--font-sans);
-    transition: background-color 100ms ease-out, color 100ms ease-out;
+    background-color: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    font-family: var(--md-ref-typeface-plain);
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  body:not(.dark) {
-    @apply selection:bg-stone-800 selection:text-white;
-  }
-
-  body.dark {
-    @apply selection:bg-stone-700 selection:text-stone-100;
-  }
-
-  .font-serif {
-    font-family: 'Playfair Display', serif;
+  * {
+    border-color: var(--md-sys-color-outline-variant);
   }
 }
 
@@ -134,63 +70,377 @@
   }
 }
 
-/* View Transitions API - Transición suave del tema */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 150ms;
-  animation-timing-function: ease-out;
+/* =========================================================
+   M3 EXPRESSIVE STAGE RECESS (Spatial Blur para Modales)
+   ========================================================= */
+#route-stage:focus:not(:focus-visible) {
+  outline: none;
 }
 
-::view-transition-old(root) {
+.stage-normal {
+  filter: blur(0px) brightness(1);
+  transform: scale(1);
+  border-radius: 0px;
+  transition:
+    filter var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized-accelerate),
+    transform var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized-accelerate),
+    border-radius var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized-accelerate);
+}
+
+.stage-recessed {
+  filter: blur(6px) brightness(0.72);
+  transform: scale(0.988);
+  border-radius: 24px;
+  pointer-events: none;
+  user-select: none;
+  transition:
+    filter var(--md-sys-motion-duration-medium4, 400ms) var(--md-sys-motion-easing-emphasized-decelerate),
+    transform var(--md-sys-motion-duration-medium4, 400ms) var(--md-sys-motion-easing-emphasized-decelerate),
+    border-radius var(--md-sys-motion-duration-medium4, 400ms) var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+/* Snapshot inmediato al usar View Transitions: evita fotografiar blur intermedio */
+html.vt-running #app-stage {
+  transition: none !important;
+}
+
+/* Congela orbes aurora mientras View Transitions captura el snapshot */
+html.vt-running .m3-aurora-orb {
+  animation-play-state: paused !important;
+}
+
+/* Evita que #route-stage se superponga al circle-reveal de cambio de tema */
+html.theme-transition #route-stage {
+  view-transition-name: none !important;
+}
+
+/* =========================================================
+   ROUTE-STAGE ISOLATION + M3 VIEW TRANSITIONS CHOREOGRAPHY
+   ========================================================= */
+@keyframes m3FadeThroughEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes m3NavForwardOut {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@keyframes m3NavForwardIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes m3NavBackwardOut {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes m3NavBackwardIn {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Mantiene el Navigation Chrome fijo y vivo mientras solo #route-stage cambia */
+html.vt-route-nav:not(.theme-transition) {
+  view-transition-name: none;
+}
+
+html.vt-route-nav:not(.theme-transition) #route-stage {
+  view-transition-name: route-stage;
+}
+
+html.vt-route-nav:not(.theme-transition)::view-transition-old(root) {
+  display: none;
+  animation: none;
+}
+
+html.vt-route-nav:not(.theme-transition)::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(route-stage) {
+  animation: none;
+  overflow: clip;
+  background-color: var(--md-sys-color-surface);
+}
+
+/* Top-level destinations: M3 Fade Through secuencial */
+html.vt-route-nav:not(.theme-transition)::view-transition-old(route-stage) {
+  z-index: 1;
+  animation: fade-out var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both;
+}
+
+html.vt-route-nav:not(.theme-transition)::view-transition-new(route-stage) {
+  z-index: 2;
+  animation: m3FadeThroughEnter var(--md-sys-motion-duration-medium1, 200ms) var(--md-sys-motion-easing-emphasized-decelerate) 95ms both;
+}
+
+/* Navegación secuencial (ej. Inventario Productos <-> Análisis <-> Compras): Shared-Axis X */
+html.vt-nav-forward:not(.theme-transition)::view-transition-old(route-stage),
+html.vt-route-nav:active-view-transition-type(forward):not(.theme-transition)::view-transition-old(route-stage) {
+  z-index: 1;
+  animation: m3NavForwardOut var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both;
+}
+
+html.vt-nav-forward:not(.theme-transition)::view-transition-new(route-stage),
+html.vt-route-nav:active-view-transition-type(forward):not(.theme-transition)::view-transition-new(route-stage) {
+  z-index: 2;
+  animation: m3NavForwardIn var(--md-sys-motion-duration-medium1, 200ms) var(--md-sys-motion-easing-emphasized-decelerate) 95ms both;
+}
+
+html.vt-nav-backward:not(.theme-transition)::view-transition-old(route-stage),
+html.vt-route-nav:active-view-transition-type(backward):not(.theme-transition)::view-transition-old(route-stage) {
+  z-index: 1;
+  animation: m3NavBackwardOut var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both;
+}
+
+html.vt-nav-backward:not(.theme-transition)::view-transition-new(route-stage),
+html.vt-route-nav:active-view-transition-type(backward):not(.theme-transition)::view-transition-new(route-stage) {
+  z-index: 2;
+  animation: m3NavBackwardIn var(--md-sys-motion-duration-medium1, 200ms) var(--md-sys-motion-easing-emphasized-decelerate) 95ms both;
+}
+
+/* Esquema de movimiento Standard: micro-crossfade limpio sin desplazamiento espacial */
+:root[data-motion-scheme="standard"].vt-route-nav:not(.theme-transition)::view-transition-old(route-stage) {
+  animation: fade-out var(--md-sys-motion-duration-short2, 80ms) var(--md-sys-motion-easing-standard-accelerate) both;
+}
+
+:root[data-motion-scheme="standard"].vt-route-nav:not(.theme-transition)::view-transition-new(route-stage) {
+  animation: fade-in var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard-decelerate) both;
+}
+
+/* Container Transform (dialog-transform / hero-transform / nav-transform) con asimetría perceptual M3 */
+html.vt-running:not(.theme-transition):not(.vt-route-nav)::view-transition-old(root) {
   animation-name: fade-out;
+  animation-fill-mode: both;
 }
 
-::view-transition-new(root) {
+html.vt-running:not(.theme-transition):not(.vt-route-nav)::view-transition-new(root) {
   animation-name: fade-in;
+  animation-fill-mode: both;
 }
 
-/* Page Content Transitions — subtle slide entre rutas */
-::view-transition-old(page-content) {
-  animation: page-exit 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+html.vt-running:not(.theme-transition):not(.vt-route-nav):not(.vt-hero):not(.vt-exiting)::view-transition-old(root) {
+  animation-duration: var(--md-sys-motion-duration-short3, 150ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
 }
 
-::view-transition-new(page-content) {
-  animation: page-enter 250ms cubic-bezier(0, 0, 0.2, 1) forwards;
+html.vt-running:not(.theme-transition):not(.vt-route-nav):not(.vt-hero):not(.vt-exiting)::view-transition-new(root) {
+  animation-duration: var(--md-sys-motion-duration-short4, 200ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
 }
 
-@keyframes fade-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
+html.vt-hero:not(.theme-transition)::view-transition-old(root),
+html.vt-hero:not(.theme-transition)::view-transition-new(root) {
+  animation-duration: var(--md-sys-motion-duration-long2, 500ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized);
 }
 
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+html.vt-exiting:not(.theme-transition)::view-transition-old(root),
+html.vt-exiting:not(.theme-transition)::view-transition-new(root) {
+  animation-duration: var(--md-sys-motion-duration-short4, 200ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
 }
 
-@keyframes page-exit {
-  from { opacity: 1; transform: translateY(0); }
-  to   { opacity: 0; transform: translateY(-8px); }
+html.vt-hero.vt-exiting:not(.theme-transition)::view-transition-old(root),
+html.vt-hero.vt-exiting:not(.theme-transition)::view-transition-new(root) {
+  animation-duration: var(--md-sys-motion-duration-medium1, 250ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized);
 }
 
-@keyframes page-enter {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
+::view-transition-group(dialog-transform),
+::view-transition-group(hero-transform),
+::view-transition-group(nav-transform) {
+  animation-duration: var(--md-sys-motion-duration-medium4, 400ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  overflow: hidden;
+}
+
+::view-transition-group(hero-transform) {
+  animation-duration: var(--md-sys-motion-duration-long2, 500ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized);
+  background-color: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  box-shadow: var(--md-sys-elevation-level-3);
+}
+
+::view-transition-group(dialog-transform) {
+  background-color: var(--md-sys-color-surface-container);
+  box-shadow: var(--md-sys-elevation-level-3);
+}
+
+html.vt-exiting::view-transition-group(dialog-transform) {
+  animation-duration: var(--md-sys-motion-duration-short4, 200ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
+}
+
+html.vt-exiting::view-transition-group(hero-transform) {
+  animation-duration: var(--md-sys-motion-duration-medium1, 250ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized);
+}
+
+::view-transition-old(dialog-transform),
+::view-transition-old(hero-transform) {
+  animation: var(--md-sys-motion-duration-short1, 50ms) linear both fade-out;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+::view-transition-new(dialog-transform) {
+  animation: var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-emphasized-decelerate) 60ms both fade-in;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+::view-transition-new(hero-transform) {
+  animation: var(--md-sys-motion-duration-medium2, 300ms) var(--md-sys-motion-easing-emphasized) var(--md-sys-motion-duration-short1, 50ms) both fade-in;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+html.vt-exiting::view-transition-old(dialog-transform) {
+  animation: var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+html.vt-exiting::view-transition-old(hero-transform) {
+  animation: var(--md-sys-motion-duration-short2, 100ms) linear both fade-out;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+html.vt-exiting::view-transition-new(dialog-transform) {
+  animation: var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-emphasized-accelerate) var(--md-sys-motion-duration-short1, 50ms) both fade-in;
+  object-fit: none;
+  object-position: center;
+  width: 100%;
+  height: 100%;
+}
+
+html.vt-exiting::view-transition-new(hero-transform) {
+  animation: var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized) var(--md-sys-motion-duration-short1, 50ms) both fade-in;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+/* Shared Element Transitions (Lista de Productos -> Detalle en Inventario / POS) */
+::view-transition-group(product-hero-image) {
+  animation-duration: var(--md-sys-motion-duration-medium2, 300ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  border-radius: var(--md-sys-shape-large);
+  overflow: hidden;
+}
+
+::view-transition-old(product-hero-image),
+::view-transition-new(product-hero-image) {
+  object-fit: cover;
+  height: 100%;
+}
+
+::view-transition-group(product-hero-title) {
+  animation-duration: var(--md-sys-motion-duration-medium1, 250ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.theme-transition)::view-transition-group(*),
+  html:not(.theme-transition)::view-transition-old(*),
+  html:not(.theme-transition)::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Celdas de matriz de inventario M3 (listas para Fase 2B) */
+.m3-matrix-cell {
+  position: relative;
+  padding: 0.5rem;
+  border-radius: var(--md-sys-shape-corner-large, 16px);
+  border-width: 1.5px;
+  border-style: solid;
+  transition-property: transform, box-shadow, background-color, border-color;
+  transition-duration: var(--md-sys-motion-duration-short4, 200ms);
+  transition-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+.m3-matrix-cell:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--md-sys-elevation-level-1);
+}
+
+.m3-matrix-cell-healthy {
+  border-color: color-mix(in oklch, var(--md-sys-color-success) 35%, transparent);
+  background-color: color-mix(in oklch, var(--md-sys-color-success) 6%, transparent);
+}
+
+.m3-matrix-cell-low {
+  border-color: color-mix(in oklch, var(--md-sys-color-warning) 50%, transparent);
+  background-color: color-mix(in oklch, var(--md-sys-color-warning) 8%, transparent);
+}
+
+.m3-matrix-cell-out {
+  border-color: color-mix(in oklch, var(--md-sys-color-error) 55%, transparent);
+  background-color: color-mix(in oklch, var(--md-sys-color-error) 9%, transparent);
 }
 
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-10px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes scaleIn {
   from { opacity: 0; transform: scale(0.95); }
-  to   { opacity: 1; transform: scale(1); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 /* Ocultar barra de navegación móvil al abrir diálogos */

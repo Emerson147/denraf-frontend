@@ -1,0 +1,670 @@
+:root {
+  /* =========================================================
+     M3 EXPRESSIVE MOTION SYSTEM
+     References:
+       - m3.material.io/styles/motion/overview/how-it-works
+       - m3.material.io/styles/motion/easing-and-duration/tokens-specs
+       - m3.material.io/styles/motion/transitions/transition-patterns
+     ========================================================= */
+
+  /* --- 1. EMPHASIZED EASING SET (Expressive Flagship) --- */
+  /* Official 2-segment path easing curve */
+  --md-sys-motion-easing-emphasized: linear(0, 0.015 4.2%, 0.073 9%, 0.194 13.4%, 0.4 16.7%, 0.573 18.8%, 0.715 22.3%, 0.858 31.8%, 0.95 49.7%, 0.988 70.8%, 1);
+  --md-sys-motion-easing-emphasized-fallback: cubic-bezier(0.2, 0, 0, 1);
+  /* Entering elements (Pair with medium4 400ms or long2 500ms) */
+  --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* Exiting elements (Pair with short4 200ms) */
+  --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  /* --- 2. STANDARD EASING SET (Utilitarian & Compact) --- */
+  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0, 1);
+  --md-sys-motion-easing-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
+
+  /* --- 3. LEGACY & LINEAR EASING SET --- */
+  --md-sys-motion-easing-linear: cubic-bezier(0, 0, 1, 1);
+  --md-sys-motion-easing-legacy: cubic-bezier(0.4, 0, 0.2, 1);
+  --md-sys-motion-easing-legacy-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --md-sys-motion-easing-legacy-accelerate: cubic-bezier(0.4, 0, 1, 1);
+
+  /* --- 4. SPRING PHYSICS COMPOSITES & WEB CURVES (M3 Tokens & Specs) ---
+     Reference: m3.material.io/styles/motion/easing-and-duration/tokens-specs
+     
+     Architectural Note (Expressive vs Standard):
+       - Expressive: Energetic, tactile & charismatic (y1 = 1.67 in fast spatial, +67% overshoot).
+         Used for focal points, hero animations, modals, drawers and task celebrations.
+       - Standard: Utilitarian & low-distraction (y1 = 1.06 in fast spatial, +6% subtle overshoot).
+         Used for dense, high-frequency productivity interfaces (data tables, form fields, continuous lists).
+       - Spatial Family: Expressive ζ = 0.6 (fast) / 0.8 (default/slow); Standard ζ = 0.9.
+       - Effects Family: Damping = 1.0 (critically damped, zero bounce on optical properties). */
+
+  /* 4.1 Android / Compose Physics Parameters (Damping Ratio ζ & Stiffness k) */
+  --md-sys-motion-spring-expressive-fast-spatial-damping: 0.6;
+  --md-sys-motion-spring-expressive-fast-spatial-stiffness: 800;
+  --md-sys-motion-spring-expressive-default-spatial-damping: 0.8;
+  --md-sys-motion-spring-expressive-default-spatial-stiffness: 380;
+  --md-sys-motion-spring-expressive-slow-spatial-damping: 0.8;
+  --md-sys-motion-spring-expressive-slow-spatial-stiffness: 200;
+
+  --md-sys-motion-spring-standard-fast-spatial-damping: 0.9;
+  --md-sys-motion-spring-standard-fast-spatial-stiffness: 1400;
+  --md-sys-motion-spring-standard-default-spatial-damping: 0.9;
+  --md-sys-motion-spring-standard-default-spatial-stiffness: 700;
+  --md-sys-motion-spring-standard-slow-spatial-damping: 0.9;
+  --md-sys-motion-spring-standard-slow-spatial-stiffness: 300;
+
+  --md-sys-motion-spring-fast-effects-damping: 1;
+  --md-sys-motion-spring-fast-effects-stiffness: 3800;
+  --md-sys-motion-spring-default-effects-damping: 1;
+  --md-sys-motion-spring-default-effects-stiffness: 1600;
+  --md-sys-motion-spring-slow-effects-damping: 1;
+  --md-sys-motion-spring-slow-effects-stiffness: 800;
+
+  /* 4.2 Web: Convert Springs to Curves - Expressive Family */
+  --md-sys-motion-spring-expressive-fast-spatial-curve: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --md-sys-motion-spring-expressive-fast-spatial-linear: linear(0, 0.233 6%, 0.633 12%, 0.937 18%, 1.099 26%, 1.085 34%, 1.024 43%, 0.99 54%, 0.995 68%, 1.001 84%, 1);
+  --md-sys-motion-spring-expressive-fast-spatial-duration: 350ms;
+  --md-sys-motion-spring-expressive-default-spatial-curve: cubic-bezier(0.38, 1.21, 0.22, 1);
+  --md-sys-motion-spring-expressive-default-spatial-duration: 500ms;
+  --md-sys-motion-spring-expressive-slow-spatial-curve: cubic-bezier(0.39, 1.29, 0.35, 0.98);
+  --md-sys-motion-spring-expressive-slow-spatial-duration: 650ms;
+
+  --md-sys-motion-spring-expressive-fast-effects-curve: cubic-bezier(0.31, 0.94, 0.34, 1);
+  --md-sys-motion-spring-expressive-fast-effects-duration: 150ms;
+  --md-sys-motion-spring-expressive-default-effects-curve: cubic-bezier(0.34, 0.8, 0.34, 1);
+  --md-sys-motion-spring-expressive-default-effects-duration: 200ms;
+  --md-sys-motion-spring-expressive-slow-effects-curve: cubic-bezier(0.34, 0.88, 0.34, 1);
+  --md-sys-motion-spring-expressive-slow-effects-duration: 300ms;
+
+  /* 4.3 Web: Convert Springs to Curves - Standard Family */
+  --md-sys-motion-spring-standard-fast-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1);
+  --md-sys-motion-spring-standard-fast-spatial-duration: 350ms;
+  --md-sys-motion-spring-standard-default-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1);
+  --md-sys-motion-spring-standard-default-spatial-duration: 500ms;
+  --md-sys-motion-spring-standard-slow-spatial-curve: cubic-bezier(0.27, 1.06, 0.18, 1);
+  --md-sys-motion-spring-standard-slow-spatial-duration: 750ms;
+
+  --md-sys-motion-spring-standard-fast-effects-curve: cubic-bezier(0.31, 0.94, 0.34, 1);
+  --md-sys-motion-spring-standard-fast-effects-duration: 150ms;
+  --md-sys-motion-spring-standard-default-effects-curve: cubic-bezier(0.34, 0.8, 0.34, 1);
+  --md-sys-motion-spring-standard-default-effects-duration: 200ms;
+  --md-sys-motion-spring-standard-slow-effects-curve: cubic-bezier(0.34, 0.88, 0.34, 1);
+  --md-sys-motion-spring-standard-slow-effects-duration: 300ms;
+
+  /* 4.4 Canonical Aliases (Defaults to Expressive) */
+  --md-sys-motion-spring-expressive-fast-spatial: var(--md-sys-motion-spring-expressive-fast-spatial-curve);
+  --md-sys-motion-spring-expressive-fast-effects: var(--md-sys-motion-spring-expressive-fast-effects-curve);
+  --md-sys-motion-spring-standard-fast-spatial: var(--md-sys-motion-spring-standard-fast-spatial-curve);
+  --md-sys-motion-spring-standard-fast-effects: var(--md-sys-motion-spring-standard-fast-effects-curve);
+
+  --md-sys-motion-spring-fast-spatial-damping: var(--md-sys-motion-spring-expressive-fast-spatial-damping);
+  --md-sys-motion-spring-fast-spatial-stiffness: var(--md-sys-motion-spring-expressive-fast-spatial-stiffness);
+  --md-sys-motion-spring-default-spatial-damping: var(--md-sys-motion-spring-expressive-default-spatial-damping);
+  --md-sys-motion-spring-default-spatial-stiffness: var(--md-sys-motion-spring-expressive-default-spatial-stiffness);
+  --md-sys-motion-spring-slow-spatial-damping: var(--md-sys-motion-spring-expressive-slow-spatial-damping);
+  --md-sys-motion-spring-slow-spatial-stiffness: var(--md-sys-motion-spring-expressive-slow-spatial-stiffness);
+
+  --md-sys-motion-spring-fast-spatial: var(--md-sys-motion-spring-expressive-fast-spatial-curve);
+  --md-sys-motion-spring-fast-spatial-curve: var(--md-sys-motion-spring-expressive-fast-spatial-curve);
+  --md-sys-motion-spring-fast-spatial-linear: var(--md-sys-motion-spring-expressive-fast-spatial-linear);
+  --md-sys-motion-spring-fast-spatial-duration: var(--md-sys-motion-spring-expressive-fast-spatial-duration);
+  --md-sys-motion-spring-default-spatial: var(--md-sys-motion-spring-expressive-default-spatial-curve);
+  --md-sys-motion-spring-default-spatial-curve: var(--md-sys-motion-spring-expressive-default-spatial-curve);
+  --md-sys-motion-spring-default-spatial-duration: var(--md-sys-motion-spring-expressive-default-spatial-duration);
+  --md-sys-motion-spring-slow-spatial: var(--md-sys-motion-spring-expressive-slow-spatial-curve);
+  --md-sys-motion-spring-slow-spatial-curve: var(--md-sys-motion-spring-expressive-slow-spatial-curve);
+  --md-sys-motion-spring-slow-spatial-duration: var(--md-sys-motion-spring-expressive-slow-spatial-duration);
+
+  --md-sys-motion-spring-fast-effects: var(--md-sys-motion-spring-expressive-fast-effects-curve);
+  --md-sys-motion-spring-fast-effects-curve: var(--md-sys-motion-spring-expressive-fast-effects-curve);
+  --md-sys-motion-spring-fast-effects-duration: var(--md-sys-motion-spring-expressive-fast-effects-duration);
+  --md-sys-motion-spring-default-effects: var(--md-sys-motion-spring-expressive-default-effects-curve);
+  --md-sys-motion-spring-default-effects-curve: var(--md-sys-motion-spring-expressive-default-effects-curve);
+  --md-sys-motion-spring-default-effects-duration: var(--md-sys-motion-spring-expressive-default-effects-duration);
+  --md-sys-motion-spring-slow-effects: var(--md-sys-motion-spring-expressive-slow-effects-curve);
+  --md-sys-motion-spring-slow-effects-curve: var(--md-sys-motion-spring-expressive-slow-effects-curve);
+  --md-sys-motion-spring-slow-effects-duration: var(--md-sys-motion-spring-expressive-slow-effects-duration);
+  --md-sys-motion-spring-effects: var(--md-sys-motion-spring-default-effects);
+
+  /* Backwards-compatible aliases */
+  --md-sys-motion-spring: var(--md-sys-motion-spring-fast-spatial);
+  --md-sys-motion-easing-spring: var(--md-sys-motion-spring-fast-spatial);
+  --md-sys-motion-emphasized: var(--md-sys-motion-easing-emphasized-decelerate);
+  --md-sys-motion-standard: var(--md-sys-motion-easing-standard);
+
+  /* --- 5. CANONICAL 16 DURATION TOKENS (50ms - 1000ms) --- */
+  --md-sys-motion-duration-short1: 50ms;
+  --md-sys-motion-duration-short2: 100ms;
+  --md-sys-motion-duration-short3: 150ms;
+  --md-sys-motion-duration-short4: 200ms;
+
+  --md-sys-motion-duration-medium1: 250ms;
+  --md-sys-motion-duration-medium2: 300ms;
+  --md-sys-motion-duration-medium3: 350ms;
+  --md-sys-motion-duration-medium4: 400ms;
+
+  --md-sys-motion-duration-long1: 450ms;
+  --md-sys-motion-duration-long2: 500ms;
+  --md-sys-motion-duration-long3: 550ms;
+  --md-sys-motion-duration-long4: 600ms;
+
+  --md-sys-motion-duration-extra-long1: 700ms;
+  --md-sys-motion-duration-extra-long2: 800ms;
+  --md-sys-motion-duration-extra-long3: 900ms;
+  --md-sys-motion-duration-extra-long4: 1000ms;
+}
+
+/* Global or Subtree Motion Scheme Switch (M3 Expressive vs Minimalismo Zen Standard) */
+html[data-motion-scheme="standard"],
+[data-motion-scheme="standard"] {
+  --md-sys-motion-spring-fast-spatial-damping: var(--md-sys-motion-spring-standard-fast-spatial-damping);
+  --md-sys-motion-spring-fast-spatial-stiffness: var(--md-sys-motion-spring-standard-fast-spatial-stiffness);
+  --md-sys-motion-spring-default-spatial-damping: var(--md-sys-motion-spring-standard-default-spatial-damping);
+  --md-sys-motion-spring-default-spatial-stiffness: var(--md-sys-motion-spring-standard-default-spatial-stiffness);
+  --md-sys-motion-spring-slow-spatial-damping: var(--md-sys-motion-spring-standard-slow-spatial-damping);
+  --md-sys-motion-spring-slow-spatial-stiffness: var(--md-sys-motion-spring-standard-slow-spatial-stiffness);
+
+  --md-sys-motion-spring-fast-spatial: var(--md-sys-motion-spring-standard-fast-spatial-curve);
+  --md-sys-motion-spring-fast-spatial-curve: var(--md-sys-motion-spring-standard-fast-spatial-curve);
+  --md-sys-motion-spring-fast-spatial-linear: var(--md-sys-motion-spring-standard-fast-spatial-curve);
+  --md-sys-motion-spring-fast-spatial-duration: var(--md-sys-motion-spring-standard-fast-spatial-duration);
+
+  --md-sys-motion-spring-default-spatial: var(--md-sys-motion-spring-standard-default-spatial-curve);
+  --md-sys-motion-spring-default-spatial-curve: var(--md-sys-motion-spring-standard-default-spatial-curve);
+  --md-sys-motion-spring-default-spatial-duration: var(--md-sys-motion-spring-standard-default-spatial-duration);
+
+  --md-sys-motion-spring-slow-spatial: var(--md-sys-motion-spring-standard-slow-spatial-curve);
+  --md-sys-motion-spring-slow-spatial-curve: var(--md-sys-motion-spring-standard-slow-spatial-curve);
+  --md-sys-motion-spring-slow-spatial-duration: var(--md-sys-motion-spring-standard-slow-spatial-duration);
+
+  --md-sys-motion-spring-fast-effects: var(--md-sys-motion-spring-standard-fast-effects-curve);
+  --md-sys-motion-spring-fast-effects-curve: var(--md-sys-motion-spring-standard-fast-effects-curve);
+  --md-sys-motion-spring-fast-effects-duration: var(--md-sys-motion-spring-standard-fast-effects-duration);
+
+  --md-sys-motion-spring-default-effects: var(--md-sys-motion-spring-standard-default-effects-curve);
+  --md-sys-motion-spring-default-effects-curve: var(--md-sys-motion-spring-standard-default-effects-curve);
+  --md-sys-motion-spring-default-effects-duration: var(--md-sys-motion-spring-standard-default-effects-duration);
+
+  --md-sys-motion-spring-slow-effects: var(--md-sys-motion-spring-standard-slow-effects-curve);
+  --md-sys-motion-spring-slow-effects-curve: var(--md-sys-motion-spring-standard-slow-effects-curve);
+  --md-sys-motion-spring-slow-effects-duration: var(--md-sys-motion-spring-standard-slow-effects-duration);
+
+  --md-sys-motion-spring-effects: var(--md-sys-motion-spring-standard-default-effects-curve);
+  --md-sys-motion-spring: var(--md-sys-motion-spring-standard-fast-spatial-curve);
+  --md-sys-motion-easing-spring: var(--md-sys-motion-spring-standard-fast-spatial-curve);
+}
+
+/* --- 6. ACCESSIBILITY: REDUCED MOTION (Calm Dissolves, Zero Spatial Jolt) ---
+   Avoid blanket `*, *::before, *::after { animation-duration: 1ms !important }` which
+   turns gentle opacity fades into harsh visual snaps and overrides overlay dissolves. */
+@keyframes m3ReducedFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  html[data-motion-scheme="standard"],
+  [data-motion-scheme="standard"] {
+    --md-sys-motion-spring-expressive-fast-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-expressive-default-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-expressive-slow-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-expressive-fast-spatial-linear: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-standard-fast-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-standard-default-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-standard-slow-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-fast-spatial: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-default-spatial: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-slow-spatial: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-fast-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-default-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-slow-spatial-curve: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-fast-spatial-linear: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-spring-expressive-fast-spatial-duration: 150ms;
+    --md-sys-motion-spring-expressive-default-spatial-duration: 150ms;
+    --md-sys-motion-spring-expressive-slow-spatial-duration: 150ms;
+    --md-sys-motion-spring-standard-fast-spatial-duration: 150ms;
+    --md-sys-motion-spring-standard-default-spatial-duration: 150ms;
+    --md-sys-motion-spring-standard-slow-spatial-duration: 150ms;
+    --md-sys-motion-spring-fast-spatial-duration: 150ms;
+    --md-sys-motion-spring-default-spatial-duration: 150ms;
+    --md-sys-motion-spring-slow-spatial-duration: 150ms;
+    --md-sys-motion-spring-expressive-fast-effects-duration: 150ms;
+    --md-sys-motion-spring-expressive-default-effects-duration: 150ms;
+    --md-sys-motion-spring-expressive-slow-effects-duration: 150ms;
+    --md-sys-motion-spring-standard-fast-effects-duration: 150ms;
+    --md-sys-motion-spring-standard-default-effects-duration: 150ms;
+    --md-sys-motion-spring-standard-slow-effects-duration: 150ms;
+    --md-sys-motion-spring-fast-effects-duration: 150ms;
+    --md-sys-motion-spring-default-effects-duration: 150ms;
+    --md-sys-motion-spring-slow-effects-duration: 150ms;
+    --md-sys-motion-spring: var(--md-sys-motion-easing-linear);
+    --md-sys-motion-easing-spring: var(--md-sys-motion-easing-linear);
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .m3-transition-emphasized,
+  .m3-transition-spatial {
+    transition-duration: var(--md-sys-motion-duration-short3);
+    transition-timing-function: linear;
+  }
+
+  .m3-anim-spring-pop,
+  .m3-anim-item-in,
+  .m3-anim-lateral,
+  .m3-anim-fade-through {
+    animation: m3ReducedFadeIn 150ms linear both;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 150ms !important;
+    animation-timing-function: linear !important;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    transform: none !important;
+  }
+
+  /* Keep continuous ambient aurora orbs static under reduced motion */
+  .m3-aurora-orb {
+    animation: none !important;
+    opacity: 0.52;
+  }
+}
+
+/* --- 7. KEYFRAMES FOR TRANSITION PATTERNS & SPRINGS (Compositor-Only) --- */
+@keyframes m3SharedAxisX {
+  0% {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes m3SharedAxisY {
+  0% {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m3SharedAxisZ {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes m3FadeThroughIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* --- M3 6 TRANSITION PATTERNS KEYFRAMES --- */
+@keyframes m3ForwardIn {
+  0% {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes m3BackwardIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes m3LateralIn {
+  0% {
+    transform: translateX(48px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes m3EnterFromTop {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes m3EnterFromBottom {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m3DurationTrack {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes m3PuckMove {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(100cqw - 100%));
+  }
+}
+
+/* --- MOTION THEATER VERTICAL BALL KEYFRAMES --- */
+@keyframes m3TheaterOnScreen {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(64px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+@keyframes m3TheaterDecelerate {
+  0% {
+    transform: translateY(64px);
+    opacity: 0.3;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0px);
+    opacity: 1;
+  }
+}
+
+@keyframes m3TheaterAccelerate {
+  0% {
+    transform: translateY(0px);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(64px);
+    opacity: 0.3;
+  }
+}
+
+@keyframes m3ContainerContentIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m3SpringScale {
+  0% {
+    transform: scale(0.84);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes m3SpringEffects {
+  0% {
+    opacity: 0.18;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes m3SpringPulse {
+  0% {
+    transform: scale(0.86);
+  }
+  45% {
+    transform: scale(1.12);
+  }
+  75% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* --- 8. REUSABLE SEMANTIC MOTION UTILITIES (TOKEN-BACKED) ---
+   Pair transition-* utilities with explicit compositor/paint properties (transform, opacity, colors) — avoid transition: all.
+   No raw ms or cubic-bezier values allowed in feature templates. */
+.m3-transition-fast {
+  transition-duration: var(--md-sys-motion-duration-short3);
+  transition-timing-function: var(--md-sys-motion-spring-fast-effects-curve);
+}
+
+.m3-transition-standard {
+  transition-duration: var(--md-sys-motion-duration-short4);
+  transition-timing-function: var(--md-sys-motion-easing-standard);
+}
+
+.m3-transition-emphasized {
+  transition-duration: var(--md-sys-motion-duration-medium2);
+  transition-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+.m3-transition-spatial {
+  transition-duration: var(--md-sys-motion-duration-long2);
+  transition-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+.m3-anim-spring-pop {
+  animation: m3SpringScale var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial) both;
+}
+
+.m3-anim-item-in {
+  animation: m3ContainerContentIn var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized-decelerate) both;
+}
+
+.m3-anim-lateral {
+  animation: m3LateralIn var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-standard) both;
+}
+
+.m3-anim-fade-through {
+  animation: m3FadeThroughIn var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-standard) both;
+}
+
+/* --- 9. AMBIENT AURORA GLOW (Compositor-Only GPU Radial Cloud Orbs) --- */
+/* Uses dedicated .m3-aurora-layer/.m3-aurora-orb elements so M3 .state-layer/.card-interactive ::before stays untouched */
+@keyframes m3AuroraOrbOne {
+  0% {
+    transform: translate3d(0%, 0%, 0) rotate(-6deg) scale(1);
+    opacity: var(--m3-aurora-opacity-low, 0.72);
+  }
+  35% {
+    transform: translate3d(-22%, 14%, 0) rotate(8deg) scale(1.16);
+    opacity: var(--m3-aurora-opacity-high, 0.96);
+  }
+  70% {
+    transform: translate3d(-12%, -10%, 0) rotate(14deg) scale(1.06);
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate3d(4%, 4%, 0) rotate(-2deg) scale(0.98);
+    opacity: var(--m3-aurora-opacity-low, 0.72);
+  }
+}
+
+@keyframes m3AuroraOrbTwo {
+  0% {
+    transform: translate3d(0%, 0%, 0) rotate(6deg) scale(1);
+    opacity: var(--m3-aurora-opacity-low, 0.68);
+  }
+  35% {
+    transform: translate3d(26%, -18%, 0) rotate(-10deg) scale(1.18);
+    opacity: var(--m3-aurora-opacity-high, 0.94);
+  }
+  70% {
+    transform: translate3d(14%, 8%, 0) rotate(-4deg) scale(0.96);
+    opacity: 0.82;
+  }
+  100% {
+    transform: translate3d(-4%, -6%, 0) rotate(8deg) scale(1.04);
+    opacity: var(--m3-aurora-opacity-low, 0.68);
+  }
+}
+
+@keyframes m3AuroraOrbThree {
+  0% {
+    transform: translate3d(-12%, 8%, 0) rotate(0deg) scale(0.94);
+    opacity: var(--m3-aurora-opacity-low, 0.66);
+  }
+  40% {
+    transform: translate3d(22%, -14%, 0) rotate(16deg) scale(1.22);
+    opacity: var(--m3-aurora-opacity-high, 0.95);
+  }
+  75% {
+    transform: translate3d(4%, 14%, 0) rotate(-10deg) scale(1.06);
+    opacity: 0.84;
+  }
+  100% {
+    transform: translate3d(-8%, 4%, 0) rotate(-4deg) scale(0.96);
+    opacity: var(--m3-aurora-opacity-low, 0.66);
+  }
+}
+
+@layer components {
+  .m3-aurora-glow {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    --m3-aurora-opacity-low: 0.86;
+    --m3-aurora-opacity-high: 1;
+  }
+
+  .m3-aurora-glow > :not(.m3-aurora-layer) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .m3-aurora-layer {
+    position: absolute;
+    inset: -6%;
+    z-index: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .m3-aurora-orb {
+    position: absolute;
+    aspect-ratio: 1.35 / 1;
+    border-radius: 62% 38% 54% 46% / 44% 58% 42% 56%;
+    pointer-events: none;
+    will-change: transform, opacity;
+    transition: opacity var(--md-sys-motion-duration-medium2, 300ms) var(--md-sys-motion-easing-standard);
+    --m3-orb-color: var(--md-sys-hero-glow, oklch(68% 0.22 var(--seed-hue) / 0.44));
+    background: radial-gradient(
+      closest-side,
+      var(--m3-orb-color) 0%,
+      color-mix(in oklch, var(--m3-orb-color) 76%, transparent) 30%,
+      color-mix(in oklch, var(--m3-orb-color) 36%, transparent) 60%,
+      color-mix(in oklch, var(--m3-orb-color) 10%, transparent) 84%,
+      transparent 100%
+    );
+  }
+
+  .dark .m3-aurora-orb,
+  [data-theme="dark"] .m3-aurora-orb {
+    mix-blend-mode: screen;
+  }
+
+  .card-interactive.m3-aurora-glow:hover .m3-aurora-orb {
+    --m3-aurora-opacity-low: 0.94;
+  }
+
+  .m3-aurora-orb-1 {
+    top: -32%;
+    right: -12%;
+    width: 82%;
+    --m3-orb-color: var(--md-sys-hero-glow, oklch(68% 0.22 var(--seed-hue) / 0.44));
+  }
+
+  .m3-aurora-orb-2 {
+    bottom: -36%;
+    left: -14%;
+    width: 78%;
+    --m3-orb-color: var(--md-sys-hero-glow-ambient, oklch(74% 0.18 calc(var(--seed-hue) - 36) / 0.34));
+  }
+
+  .m3-aurora-orb-3 {
+    top: 4%;
+    left: 16%;
+    width: 68%;
+    --m3-orb-color: var(--md-sys-hero-glow-secondary, oklch(72% 0.20 var(--tertiary-hue) / 0.38));
+  }
+
+  .m3-aurora-glow .m3-aurora-orb-1 {
+    animation: m3AuroraOrbOne 6.5s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+  }
+
+  .m3-aurora-glow .m3-aurora-orb-2 {
+    animation: m3AuroraOrbTwo 8.2s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+  }
+
+  .m3-aurora-glow .m3-aurora-orb-3 {
+    animation: m3AuroraOrbThree 9.8s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+  }
+}
+
+
+

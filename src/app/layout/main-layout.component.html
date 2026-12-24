@@ -1,94 +1,112 @@
-<div class="flex flex-col h-screen w-full bg-stone-50 dark:bg-stone-950 transition-colors duration-100">
-  <!-- Sistema de Toasts -->
-  <app-ui-toast />
+<div
+  class="h-screen w-full overflow-hidden text-main relative"
+  [ngClass]="stageOverlay.isOverlayOpen() ? 'bg-black' : 'bg-surface'"
+>
+  <!-- Stage Principal aislado: se desenfoca en bloque cuando un modal/overlay M3 está activo -->
+  <div
+    id="app-stage"
+    class="flex flex-col h-full w-full bg-surface text-main"
+    [ngClass]="stageOverlay.isOverlayOpen() ? 'stage-recessed' : 'stage-normal'"
+    [attr.inert]="stageOverlay.isOverlayOpen() ? '' : null"
+  >
+    <!-- Sistema de Toasts -->
+    <app-ui-toast />
 
   <!-- Backdrop del "Más" Bottom Sheet (Mobile) -->
   @if (moreSheetOpen()) {
-    <div 
-      class="fixed inset-0 bg-stone-950/40 dark:bg-stone-950/60 backdrop-blur-[2px] z-[70] md:hidden transition-opacity duration-200"
+    <div
+      class="fixed inset-0 bg-scrim/45 backdrop-blur-xs z-[70] md:hidden m3-dialog-backdrop"
       (click)="closeMoreSheet()"
     ></div>
   }
 
-  <!-- Contenedor Flex: Sidebar + Main -->
+  <!-- Contenedor Flex: Navigation Rail/Drawer + Main -->
   <div class="flex flex-1 overflow-hidden">
-
     <!-- ════════════════════════════════════════════════════════════
-         SIDEBAR DESKTOP (Colapsable) — Sin cambios
+         NAVIGATION RAIL / DRAWER DESKTOP (M3 Expressive)
          ════════════════════════════════════════════════════════════ -->
     <aside
-      class="hidden md:flex flex-col border-r border-stone-100 dark:border-stone-800 bg-white dark:bg-stone-900 py-6 z-20 relative will-change-[width] sidebar-transition"
+      class="hidden md:flex flex-col border-r border-outline-sub bg-surface-low py-5 z-20 relative will-change-[width] sidebar-transition"
       [ngClass]="sidebarCollapsed() ? 'w-20' : 'w-64'"
       role="navigation"
+      aria-label="Barra lateral de navegación"
     >
       <!-- Header: Logo + Toggle -->
-      <div class="mb-6 h-10 flex items-center w-full relative" [ngClass]="sidebarCollapsed() ? 'justify-center px-0' : 'justify-between px-4'">
+      <div
+        class="mb-5 h-11 flex items-center w-full relative"
+        [ngClass]="sidebarCollapsed() ? 'justify-center px-0' : 'justify-between px-4'"
+      >
         <div class="flex items-center gap-3 overflow-hidden ml-1 transition-all duration-300">
           <div
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-display font-semibold text-lg shadow-lg tracking-tighter"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-m3-lg bg-primary text-on-primary font-display font-bold text-lg shadow-m3-level1 tracking-tight"
           >
             D
           </div>
-          <span 
-            class="text-lg font-semibold tracking-tight text-stone-800 dark:text-stone-100 whitespace-nowrap transition-all duration-300"
+          <span
+            class="text-lg font-bold tracking-tight text-main whitespace-nowrap sidebar-text-transition"
             [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
           >
-            Den<span class="text-stone-400 dark:text-stone-500">Raf</span>
+            Den<span class="text-primary">Raf</span>
           </span>
         </div>
-        
+
         <!-- Toggle Button (Overlapping) -->
         <button
+          type="button"
           (click)="toggleSidebar()"
           [attr.aria-expanded]="!sidebarCollapsed()"
-          aria-label="Toggle sidebar"
-          class="absolute -right-[17px] h-8 w-8 rounded-full border border-stone-200/80 dark:border-stone-800 bg-white dark:bg-stone-900 flex items-center justify-center text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 shadow-md transition-all z-50 hover:scale-105 active:scale-95"
+          aria-label="Contraer o expandir menú lateral"
+          class="absolute -right-[16px] h-8 w-8 rounded-full border border-outline-sub bg-surface-high flex items-center justify-center text-muted hover:text-main shadow-m3-level1 state-layer focus-ring-m3 m3-transition-fast z-50 cursor-pointer"
         >
-          <span class="material-symbols-outlined text-lg transition-transform duration-200">
+          <span class="material-symbols-rounded text-lg">
             {{ sidebarCollapsed() ? 'chevron_right' : 'chevron_left' }}
           </span>
         </button>
       </div>
 
-      <!-- ─── Navigation (Desktop) ─── -->
-      <nav 
-        class="flex flex-1 flex-col gap-1 px-3 no-scrollbar pb-6" 
+      <!-- Navigation List -->
+      <nav
+        class="flex flex-1 flex-col gap-1 px-3 no-scrollbar pb-6"
         [ngClass]="sidebarCollapsed() ? 'overflow-visible' : 'overflow-y-auto'"
         aria-label="Navegación principal"
       >
         @for (section of visibleSections(); track section.title) {
-          <!-- Separador de sección -->
           @if (!$first) {
-            <div class="my-2 mx-2 border-t border-stone-100 dark:border-stone-800/60"></div>
+            <div class="my-2 mx-2 border-t border-outline-sub/70"></div>
           }
 
-          <!-- Label de sección (solo expandido) -->
           @if (section.title && !sidebarCollapsed()) {
-            <span class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-stone-400 dark:text-stone-600 select-none">
+            <span
+              class="px-3.5 pt-2 pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-muted select-none"
+            >
               {{ section.title }}
             </span>
           }
 
           @for (item of section.items; track item.route) {
-            <!-- Item con hijos (submenu) -->
             @if (item.children) {
+              <!-- Item con submenú (Inventario) -->
               <div class="relative">
                 <button
+                  type="button"
                   (click)="toggleInventorySubmenu()"
                   [attr.aria-expanded]="inventorySubmenuOpen()"
-                  class="group relative flex items-center gap-3 w-full rounded-xl px-3 py-2.5 text-sm font-medium text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-all duration-150"
-                  [class.bg-stone-50]="inventorySubmenuOpen()"
-                  [class.dark:bg-stone-800/50]="inventorySubmenuOpen()"
+                  class="m3-nav-item group relative flex items-center gap-3 w-full px-3.5 py-2.5 text-sm font-medium text-muted hover:text-main state-layer focus-ring-m3 cursor-pointer"
+                  [ngClass]="
+                    inventorySubmenuOpen()
+                      ? 'bg-surface-high text-main font-semibold'
+                      : 'bg-transparent'
+                  "
                 >
-                  <span class="material-symbols-outlined text-[22px] shrink-0">{{ item.icon }}</span>
-                  <span 
+                  <span class="material-symbols-rounded text-[22px] shrink-0">{{ item.icon }}</span>
+                  <span
                     class="whitespace-nowrap sidebar-text-transition flex-1 text-left"
                     [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
                   >
                     {{ item.label }}
                   </span>
-                  <span 
-                    class="material-symbols-outlined text-lg transition-transform duration-200"
+                  <span
+                    class="material-symbols-rounded text-lg m3-transition-fast"
                     [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
                     [style.transform]="inventorySubmenuOpen() ? 'rotate(90deg)' : 'rotate(0deg)'"
                   >
@@ -96,62 +114,62 @@
                   </span>
                 </button>
 
-                <!-- Submenu expandible (sidebar expandido) -->
+                <!-- Submenú expandido -->
                 @if (!sidebarCollapsed()) {
-                  <div 
+                  <div
                     class="overflow-hidden transition-all duration-200 ease-out"
                     [style.max-height]="inventorySubmenuOpen() ? '300px' : '0px'"
                   >
-                    <div class="pl-10 pr-3 py-1 space-y-0.5">
+                    <div class="pl-8 pr-1 py-1 space-y-0.5">
                       @for (child of item.children; track child.route) {
-                        <a 
-                          [routerLink]="child.route" 
+                        <a
+                          [routerLink]="child.route"
                           routerLinkActive="sidebar-active"
                           #rlaChild="routerLinkActive"
                           [attr.aria-current]="rlaChild.isActive ? 'page' : null"
-                          class="group/sub relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-all active:scale-[0.98] duration-150"
-                          [class.text-stone-900]="rlaChild.isActive"
-                          [class.dark:text-white]="rlaChild.isActive"
-                          [class.font-semibold]="rlaChild.isActive"
+                          class="m3-nav-item group/sub relative flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium state-layer focus-ring-m3"
+                          [ngClass]="
+                            rlaChild.isActive
+                              ? 'bg-sec-box text-on-sec-box font-semibold'
+                              : 'text-muted hover:text-main'
+                          "
                         >
-                          <span class="material-symbols-outlined text-[17px]">{{ child.icon }}</span>
+                          <span class="material-symbols-rounded text-[18px]">{{ child.icon }}</span>
                           <span>{{ child.label }}</span>
-                          @if (rlaChild.isActive) {
-                            <span class="absolute right-3 w-1.5 h-1.5 rounded-full bg-stone-900 dark:bg-stone-100"></span>
-                          }
                         </a>
                       }
                     </div>
                   </div>
                 }
 
-                <!-- Mini Popover (sidebar colapsado) -->
+                <!-- Mini Popover (Rail colapsado) -->
                 @if (sidebarCollapsed() && inventorySubmenuOpen()) {
-                  <div 
-                    class="absolute left-[calc(100%+8px)] top-0 min-w-[11rem] py-1.5 bg-white dark:bg-stone-900 rounded-xl shadow-xl ring-1 ring-stone-900/5 dark:ring-white/10 z-[60] animate-scale-in"
+                  <div
+                    class="absolute left-[calc(100%+10px)] top-0 min-w-[12rem] py-2 bg-surface-high rounded-m3-lg shadow-m3-level3 border border-outline-sub z-[60] animate-scale-in"
                     appClickOutside
                     (clickedOutside)="inventorySubmenuOpen.set(false)"
                   >
-                    <!-- Header mini -->
-                    <div class="px-3 py-1 mb-0.5">
-                      <span class="text-[9px] font-bold uppercase tracking-[0.15em] text-stone-400 dark:text-stone-500">Inventario</span>
+                    <div class="px-3.5 py-1 mb-1">
+                      <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
+                        Inventario
+                      </span>
                     </div>
 
                     @for (child of item.children; track child.route) {
-                      <a 
-                        [routerLink]="child.route" 
+                      <a
+                        [routerLink]="child.route"
                         routerLinkActive="sidebar-active"
                         #rlaPopover="routerLinkActive"
                         [attr.aria-current]="rlaPopover.isActive ? 'page' : null"
                         (click)="inventorySubmenuOpen.set(false)"
-                        class="flex items-center gap-2 mx-1 rounded-lg px-2.5 py-[7px] text-[12px] font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-all active:scale-[0.98] duration-100"
-                        [class.bg-stone-50]="rlaPopover.isActive"
-                        [class.dark:bg-stone-800/60]="rlaPopover.isActive"
-                        [class.text-stone-900]="rlaPopover.isActive"
-                        [class.dark:text-white]="rlaPopover.isActive"
-                        [class.font-semibold]="rlaPopover.isActive"
+                        class="flex items-center gap-2.5 mx-1.5 rounded-m3-full px-3 py-2 text-[13px] font-medium state-layer focus-ring-m3 m3-transition-fast"
+                        [ngClass]="
+                          rlaPopover.isActive
+                            ? 'bg-sec-box text-on-sec-box font-semibold'
+                            : 'text-muted hover:text-main'
+                        "
                       >
-                        <span class="material-symbols-outlined text-[15px]">{{ child.icon }}</span>
+                        <span class="material-symbols-rounded text-[17px]">{{ child.icon }}</span>
                         <span>{{ child.label }}</span>
                       </a>
                     }
@@ -159,42 +177,35 @@
                 }
               </div>
             } @else {
-              <!-- Item simple -->
+              <!-- Item simple con M3 Active Indicator Pill -->
               <a
                 [routerLink]="item.route"
                 routerLinkActive="sidebar-active"
                 #rla="routerLinkActive"
                 [routerLinkActiveOptions]="{ exact: !!item.exact }"
                 [attr.aria-current]="rla.isActive ? 'page' : null"
-                class="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-all active:scale-[0.98] duration-150 overflow-hidden"
-                [class.bg-stone-100]="rla.isActive"
-                [class.dark:bg-stone-800]="rla.isActive"
-                [class.text-stone-900]="rla.isActive"
-                [class.dark:text-white]="rla.isActive"
-                [class.font-semibold]="rla.isActive"
-                [title]="sidebarCollapsed() ? (item.tooltip || item.label) : ''"
+                class="m3-nav-item group relative flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium state-layer focus-ring-m3 overflow-hidden"
+                [ngClass]="
+                  rla.isActive
+                    ? 'bg-sec-box text-on-sec-box font-semibold'
+                    : 'text-muted hover:text-main'
+                "
+                [title]="sidebarCollapsed() ? item.tooltip || item.label : ''"
               >
-                <!-- Active Indicator Bar -->
-                @if (rla.isActive) {
-                  <span class="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full bg-stone-900 dark:bg-stone-100 transition-all"></span>
-                }
-
-                <span class="material-symbols-outlined text-[22px] shrink-0 transition-colors duration-150"
-                  [class.text-stone-900]="rla.isActive"
-                  [class.dark:text-white]="rla.isActive"
-                >
+                <span class="material-symbols-rounded text-[22px] shrink-0">
                   {{ item.icon }}
                 </span>
-                <span 
+                <span
                   class="whitespace-nowrap sidebar-text-transition"
                   [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
                 >
                   {{ item.label }}
                 </span>
-                
-                <!-- Tooltip colapsado -->
+
                 @if (sidebarCollapsed()) {
-                  <div class="pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-stone-900/95 dark:bg-white/95 backdrop-blur-md text-white dark:text-stone-900 text-xs font-semibold shadow-lg opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-200 z-50 whitespace-nowrap">
+                  <div
+                    class="pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-m3-sm bg-inverse-surface text-inverse-on-surface text-xs font-semibold shadow-m3-level2 opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 m3-transition-fast z-50 whitespace-nowrap"
+                  >
                     {{ item.tooltip || item.label }}
                   </div>
                 }
@@ -204,86 +215,128 @@
         }
       </nav>
 
-      <!-- ─── DISPATCHER (Footer del Sidebar Desktop) ─── -->
-      <div class="mt-auto px-4 mt-2 flex flex-col gap-2 relative border-t border-stone-100 dark:border-stone-800 pt-4 z-30 mb-4">
-        
-        <!-- Notificaciones y Tema -->
-        <div 
-          class="flex items-center gap-1 transition-all duration-300 w-full" 
-          [ngClass]="sidebarCollapsed() ? 'flex-col' : 'justify-between'"
+      <!-- Footer del Rail/Drawer Desktop -->
+      <div
+        class="mt-auto px-3 flex flex-col gap-2 relative border-t border-outline-sub/80 pt-3.5 z-30"
+      >
+        <!-- Notificaciones y Toggle de Tema Circular Reveal -->
+        <div
+          class="flex items-center gap-1 w-full"
+          [ngClass]="sidebarCollapsed() ? 'flex-col' : 'justify-between px-1'"
         >
           <app-ui-notification-center />
-          
-          <button 
-            (click)="themeService.toggle()"
-            aria-label="Cambiar tema"
-            class="group relative h-9 w-9 shrink-0 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-center text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 active:scale-95 transition-all outline-none"
+
+          <button
+            type="button"
+            (click)="themeService.toggleThemeMode($event)"
+            aria-label="Cambiar tema claro u oscuro"
+            class="group relative h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-muted hover:text-main state-layer focus-ring-m3 m3-transition-fast cursor-pointer"
           >
-            <span class="material-symbols-outlined text-[19px] transition-transform duration-300 group-hover:rotate-12">
+            <span
+              class="material-symbols-rounded text-[20px] transition-transform duration-300 group-hover:rotate-12"
+            >
               {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
             </span>
-            @if (sidebarCollapsed()) {
-              <div class="pointer-events-none absolute left-full ml-4 w-max px-3 py-1.5 rounded-lg bg-stone-900/95 dark:bg-white/95 backdrop-blur-md text-white dark:text-stone-900 text-xs font-semibold shadow-lg opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-300 z-50">
-                Cambiar Tema
-              </div>
-            }
           </button>
         </div>
 
         <!-- Perfil de Usuario -->
-        <div class="relative w-full mt-1" appClickOutside (clickedOutside)="closeUserMenu()">
-          <button 
+        <div class="relative w-full" appClickOutside (clickedOutside)="closeUserMenu()">
+          <button
+            type="button"
             (click)="toggleUserMenu()"
             [attr.aria-expanded]="userMenuOpen()"
             aria-label="Menú de usuario"
-            class="group relative w-full flex items-center gap-3 rounded-xl p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800 transition-all active:scale-[0.98]"
+            class="group relative w-full flex items-center gap-3 rounded-m3-lg p-2 state-layer focus-ring-m3 m3-transition-fast cursor-pointer"
             [ngClass]="sidebarCollapsed() ? 'justify-center mx-auto' : 'justify-start'"
           >
-            <div class="h-9 w-9 shrink-0 rounded-lg overflow-hidden flex items-center justify-center bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 transition-all shadow-sm">
-              <span class="text-xs font-bold tracking-tight">{{ userInitials() }}</span>
-            </div>
-            <div 
-              class="flex flex-col items-start overflow-hidden transition-all duration-300"
-              [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100 pl-1'"
+            <div
+              class="h-9 w-9 shrink-0 rounded-full flex items-center justify-center bg-primary-box text-on-primary-box font-bold text-xs shadow-m3-level0"
             >
-              <span class="text-[13px] font-semibold tracking-tight text-stone-900 dark:text-stone-100 truncate w-full text-left">
+              <span>{{ userInitials() }}</span>
+            </div>
+            <div
+              class="flex flex-col items-start overflow-hidden sidebar-text-transition"
+              [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
+            >
+              <span class="text-[13px] font-semibold tracking-tight text-main truncate w-full text-left">
                 {{ authService.currentUser()?.nombre || 'Usuario' }}
               </span>
-              <span class="text-[9px] font-bold uppercase tracking-widest text-stone-400 dark:text-stone-500">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-muted">
                 {{ authService.currentUser()?.rol || 'Rol' }}
               </span>
             </div>
-            @if (sidebarCollapsed()) {
-              <div class="pointer-events-none absolute left-full ml-4 w-max px-3 py-1.5 rounded-lg bg-stone-900/95 dark:bg-white/95 backdrop-blur-md text-white dark:text-stone-900 text-xs font-semibold shadow-lg opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 transition-all duration-300 z-50">
-                Perfil de Usuario
-              </div>
-            }
           </button>
-          
-          <!-- POPUP de Usuario -->
+
+          <!-- Popup de Usuario con selector rápido de color M3 -->
           @if (userMenuOpen()) {
-            <div class="absolute bottom-full left-0 mb-3 w-56 rounded-2xl bg-white dark:bg-stone-900 shadow-2xl border border-stone-100 dark:border-stone-800 overflow-hidden z-[60] origin-bottom-left transition-all animate-scale-in">
-              <div class="p-4 border-b border-stone-100 dark:border-stone-800 flex flex-col items-center justify-center text-center">
-                <div class="h-12 w-12 rounded-xl bg-stone-100 dark:bg-stone-800 mb-3 flex items-center justify-center text-stone-800 dark:text-stone-100 font-bold text-sm shadow-sm ring-1 ring-stone-200/50 dark:ring-white/10">
+            <div
+              class="absolute bottom-full left-0 mb-3 w-64 rounded-m3-xl bg-surface-high shadow-m3-level3 border border-outline-sub overflow-hidden z-[60] origin-bottom-left animate-scale-in"
+            >
+              <div class="p-4 border-b border-outline-sub flex flex-col items-center text-center">
+                <div
+                  class="h-12 w-12 rounded-full bg-primary-box text-on-primary-box mb-2.5 flex items-center justify-center font-bold text-sm"
+                >
                   {{ userInitials() }}
                 </div>
-                <p class="text-sm font-semibold text-stone-900 dark:text-stone-100 tracking-tight">{{ authService.currentUser()?.nombre }}</p>
-                <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 truncate w-full px-2">{{ authService.currentUser()?.email }}</p>
+                <p class="text-sm font-semibold text-main tracking-tight">
+                  {{ authService.currentUser()?.nombre }}
+                </p>
+                <p class="text-[11px] text-muted mt-0.5 truncate w-full px-2">
+                  {{ authService.currentUser()?.email }}
+                </p>
               </div>
-              <div class="p-2">
-                <button 
-                  routerLink="/settings"
-                  (click)="closeUserMenu()"
-                  class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-[0.98] transition-all duration-200 mb-1"
-                >
-                  <span class="material-symbols-outlined text-[18px]">settings</span>
-                  <span>Ajustes</span>
-                </button>
-                <button 
+
+              <!-- Selector rápido de color OKLCH -->
+              <div class="px-4 py-3 border-b border-outline-sub">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-muted mb-2">
+                  Tema M3 Expressive
+                </p>
+                <div class="flex items-center justify-between gap-1.5">
+                  @for (preset of themeService.themes; track preset.name) {
+                    <button
+                      type="button"
+                      (click)="themeService.applyThemePreset(preset)"
+                      [title]="preset.name"
+                      [attr.aria-label]="'Tema ' + preset.name"
+                      class="h-7 w-7 rounded-full flex items-center justify-center transition-transform hover:scale-110 focus-ring-m3 cursor-pointer"
+                      [style.background-color]="preset.preview"
+                      [ngClass]="
+                        themeService.currentHue() === preset.hue &&
+                        themeService.seedChroma() === preset.chroma
+                          ? 'ring-2 ring-offset-2 ring-primary ring-offset-[var(--md-sys-color-surface-container-high)] scale-110'
+                          : ''
+                      "
+                    >
+                      @if (
+                        themeService.currentHue() === preset.hue &&
+                        themeService.seedChroma() === preset.chroma
+                      ) {
+                        <span class="material-symbols-rounded text-[14px] text-white">check</span>
+                      }
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="p-2 space-y-1">
+                @if (isAdmin()) {
+                  <button
+                    type="button"
+                    routerLink="/settings"
+                    (click)="closeUserMenu()"
+                    class="w-full flex items-center gap-3 px-3 py-2.5 rounded-m3-md text-sm font-medium text-main state-layer focus-ring-m3 m3-transition-fast cursor-pointer"
+                  >
+                    <span class="material-symbols-rounded text-[19px] text-muted">settings</span>
+                    <span>Ajustes</span>
+                  </button>
+                }
+                <button
+                  type="button"
                   (click)="logout()"
-                  class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 active:scale-[0.98] transition-all duration-200"
+                  class="w-full flex items-center gap-3 px-3 py-2.5 rounded-m3-md text-sm font-medium text-error hover:bg-error-box/40 focus-ring-m3 m3-transition-fast cursor-pointer"
                 >
-                  <span class="material-symbols-outlined text-[18px]">logout</span>
+                  <span class="material-symbols-rounded text-[19px]">logout</span>
                   <span>Cerrar sesión</span>
                 </button>
               </div>
@@ -296,43 +349,44 @@
     <!-- ════════════════════════════════════════════════════════════
          MAIN CONTENT
          ════════════════════════════════════════════════════════════ -->
-    <main class="flex-1 flex flex-col overflow-hidden relative">
-      
-      <!-- Header Móvil (Simplificado — sin hamburger) -->
+    <main class="flex-1 flex flex-col overflow-hidden relative bg-surface">
+      <!-- Header Móvil -->
       <header
-        class="flex h-14 items-center justify-between bg-white dark:bg-stone-900 px-4 md:hidden sticky top-0 z-30 transition-colors duration-100 border-b border-stone-100 dark:border-stone-800"
+        class="flex h-14 items-center justify-between bg-surface-low px-4 md:hidden sticky top-0 z-30 border-b border-outline-sub"
       >
         <div class="flex items-center gap-2.5">
           <div
-            class="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-display font-semibold text-sm shadow-md tracking-tighter"
+            class="flex h-8 w-8 items-center justify-center rounded-m3-md bg-primary text-on-primary font-display font-bold text-sm shadow-m3-level1"
           >
             D
           </div>
-          <span class="font-semibold text-stone-800 dark:text-stone-100 tracking-tight">
-            Den<span class="text-stone-400 dark:text-stone-500">Raf</span>
+          <span class="font-bold text-main tracking-tight">
+            Den<span class="text-primary">Raf</span>
           </span>
         </div>
 
-        <!-- Notification Center Mobile (Header) -->
         <app-ui-notification-center />
       </header>
 
-      <!-- Scrollable Content Area — bottom padding for tab bar on mobile -->
-      <div class="flex-1 overflow-y-auto pb-[4.5rem] md:pb-0" style="view-transition-name: page-content">
+      <!-- Scrollable Route Stage (única superficie animada por View Transitions al navegar) -->
+      <div
+        id="route-stage"
+        tabindex="-1"
+        class="flex-1 overflow-y-auto pb-[5rem] md:pb-0 m3-scrollbar"
+      >
         <router-outlet></router-outlet>
       </div>
     </main>
-  </div> <!-- Cierre flex container sidebar + main -->
+  </div>
 
   <!-- ════════════════════════════════════════════════════════════
-       BOTTOM TAB BAR (Mobile Only)
+       BOTTOM NAVIGATION BAR (M3 Expressive — Mobile Only)
        ════════════════════════════════════════════════════════════ -->
-  <nav 
-    class="fixed bottom-0 left-0 right-0 z-[60] md:hidden bg-white dark:bg-stone-900 border-t border-stone-100 dark:border-stone-800 safe-bottom"
+  <nav
+    class="fixed bottom-0 left-0 right-0 z-[60] md:hidden bg-surface-low border-t border-outline-sub safe-bottom"
     aria-label="Navegación principal móvil"
   >
-    <div class="flex items-stretch h-[4.25rem]">
-      <!-- Primary Tabs -->
+    <div class="flex items-stretch h-[4.75rem]">
       @for (tab of visibleBottomTabs(); track tab.route) {
         <a
           [routerLink]="tab.route"
@@ -340,27 +394,18 @@
           #rlaTab="routerLinkActive"
           [routerLinkActiveOptions]="{ exact: !!tab.exact }"
           [attr.aria-current]="rlaTab.isActive ? 'page' : null"
-          class="flex-1 flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150 active:scale-95"
-          [class.text-stone-900]="rlaTab.isActive"
-          [class.dark:text-white]="rlaTab.isActive"
-          [class.text-stone-400]="!rlaTab.isActive"
-          [class.dark:text-stone-500]="!rlaTab.isActive"
+          class="flex-1 flex flex-col items-center justify-center gap-1 relative m3-transition-fast focus-ring-m3"
+          [ngClass]="rlaTab.isActive ? 'text-on-sec-box' : 'text-muted'"
         >
-          <!-- Active indicator pill top -->
-          @if (rlaTab.isActive) {
-            <span class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-b-full bg-stone-900 dark:bg-stone-100"></span>
-          }
-
-          <span 
-            class="material-symbols-outlined transition-all duration-150"
-            [class.text-2xl]="rlaTab.isActive"
-            [class.text-[22px]]="!rlaTab.isActive"
+          <span
+            class="flex items-center justify-center w-14 h-8 rounded-full m3-transition-fast"
+            [ngClass]="rlaTab.isActive ? 'bg-sec-box text-on-sec-box' : 'bg-transparent'"
           >
-            {{ tab.icon }}
+            <span class="material-symbols-rounded text-[22px]">{{ tab.icon }}</span>
           </span>
-          <span 
-            class="text-[10px] font-semibold tracking-tight leading-none"
-            [class.font-bold]="rlaTab.isActive"
+          <span
+            class="text-[11px] tracking-tight leading-none"
+            [ngClass]="rlaTab.isActive ? 'font-bold text-main' : 'font-medium text-muted'"
           >
             {{ tab.label }}
           </span>
@@ -368,23 +413,25 @@
       }
 
       <!-- "Más" Tab -->
-      <button 
+      <button
+        type="button"
         (click)="toggleMoreSheet()"
-        class="flex-1 flex flex-col items-center justify-center gap-0.5 relative transition-colors duration-150 active:scale-95"
-        [class.text-stone-900]="moreSheetOpen()"
-        [class.dark:text-white]="moreSheetOpen()"
-        [class.text-stone-400]="!moreSheetOpen()"
-        [class.dark:text-stone-500]="!moreSheetOpen()"
+        class="flex-1 flex flex-col items-center justify-center gap-1 relative m3-transition-fast focus-ring-m3 cursor-pointer"
         [attr.aria-expanded]="moreSheetOpen()"
         aria-label="Más opciones"
       >
-        @if (moreSheetOpen()) {
-          <span class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-b-full bg-stone-900 dark:bg-stone-100"></span>
-        }
-        <span class="material-symbols-outlined text-[22px]">
-          {{ moreSheetOpen() ? 'close' : 'more_horiz' }}
+        <span
+          class="flex items-center justify-center w-14 h-8 rounded-full m3-transition-fast"
+          [ngClass]="moreSheetOpen() ? 'bg-sec-box text-on-sec-box' : 'text-muted'"
+        >
+          <span class="material-symbols-rounded text-[22px]">
+            {{ moreSheetOpen() ? 'close' : 'more_horiz' }}
+          </span>
         </span>
-        <span class="text-[10px] font-semibold tracking-tight leading-none">
+        <span
+          class="text-[11px] tracking-tight leading-none"
+          [ngClass]="moreSheetOpen() ? 'font-bold text-main' : 'font-medium text-muted'"
+        >
           Más
         </span>
       </button>
@@ -392,93 +439,82 @@
   </nav>
 
   <!-- ════════════════════════════════════════════════════════════
-       "MÁS" BOTTOM SHEET (Mobile Only)
+       "MÁS" BOTTOM SHEET (M3 Expressive — Mobile Only)
        ════════════════════════════════════════════════════════════ -->
   @if (moreSheetOpen()) {
-    <div 
-      class="fixed bottom-[4.25rem] left-0 right-0 z-[75] md:hidden animate-slideUp"
-    >
-      <div class="mx-3 mb-2 bg-white dark:bg-stone-900 rounded-2xl shadow-2xl border border-stone-100 dark:border-stone-800 overflow-hidden">
-        
+    <div class="fixed bottom-[4.75rem] left-0 right-0 z-[75] md:hidden animate-slideUp">
+      <div
+        class="mx-3 mb-2 bg-surface-high rounded-m3-xl shadow-m3-level3 border border-outline-sub overflow-hidden"
+      >
         <!-- Drag Handle -->
         <div class="flex justify-center pt-3 pb-1">
-          <div class="w-10 h-1 rounded-full bg-stone-200 dark:bg-stone-700"></div>
+          <div class="w-9 h-1 rounded-full bg-outline-sub"></div>
         </div>
 
         <!-- Navigation Items -->
-        <div class="px-2 pb-2 space-y-0.5">
-          @for (item of moreSheetItems(); track item.route) {
-            <a
-              [routerLink]="item.route"
-              routerLinkActive="more-active"
-              #rlaMore="routerLinkActive"
-              [attr.aria-current]="rlaMore.isActive ? 'page' : null"
-              (click)="closeMoreSheet()"
-              class="flex items-center gap-3.5 rounded-xl px-4 py-3 text-sm font-medium transition-all active:scale-[0.98] duration-150"
-              [class.bg-stone-100]="rlaMore.isActive"
-              [class.dark:bg-stone-800]="rlaMore.isActive"
-              [class.text-stone-900]="rlaMore.isActive"
-              [class.dark:text-white]="rlaMore.isActive"
-              [class.font-semibold]="rlaMore.isActive"
-              [class.text-stone-600]="!rlaMore.isActive"
-              [class.dark:text-stone-300]="!rlaMore.isActive"
-            >
-              <span 
-                class="material-symbols-outlined text-[22px]"
-                [class.text-stone-900]="rlaMore.isActive"
-                [class.dark:text-white]="rlaMore.isActive"
+        @if (moreSheetItems().length > 0) {
+          <div class="px-2 pb-2 space-y-0.5">
+            @for (item of moreSheetItems(); track item.route) {
+              <a
+                [routerLink]="item.route"
+                routerLinkActive="more-active"
+                #rlaMore="routerLinkActive"
+                [attr.aria-current]="rlaMore.isActive ? 'page' : null"
+                (click)="closeMoreSheet()"
+                class="flex items-center gap-3.5 rounded-m3-full px-4 py-3 text-sm font-medium state-layer m3-transition-fast"
+                [ngClass]="
+                  rlaMore.isActive
+                    ? 'bg-sec-box text-on-sec-box font-semibold'
+                    : 'text-muted hover:text-main'
+                "
               >
-                {{ item.icon }}
-              </span>
-              <span>{{ item.label }}</span>
-
-              @if (rlaMore.isActive) {
-                <span class="ml-auto w-1.5 h-1.5 rounded-full bg-stone-900 dark:bg-stone-100"></span>
-              }
-            </a>
-          }
-        </div>
-
-        <!-- Divider -->
-        <div class="mx-4 border-t border-stone-100 dark:border-stone-800"></div>
+                <span class="material-symbols-rounded text-[22px]">{{ item.icon }}</span>
+                <span>{{ item.label }}</span>
+              </a>
+            }
+          </div>
+          <div class="mx-4 border-t border-outline-sub"></div>
+        }
 
         <!-- Utilities Row -->
         <div class="px-2 py-2 flex items-center gap-2">
-          <!-- Theme Toggle -->
           <button
-            (click)="themeService.toggle()"
-            class="flex-1 flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-all active:scale-[0.98]"
+            type="button"
+            (click)="themeService.toggleThemeMode($event)"
+            class="flex-1 flex items-center gap-3 rounded-m3-full px-4 py-2.5 text-sm font-medium text-main state-layer m3-transition-fast"
           >
-            <span class="material-symbols-outlined text-[20px]">
+            <span class="material-symbols-rounded text-[20px] text-primary">
               {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
             </span>
-            <span>{{ themeService.darkMode() ? 'Modo Luz' : 'Modo Oscuro' }}</span>
+            <span>{{ themeService.darkMode() ? 'Modo Claro' : 'Modo Oscuro' }}</span>
           </button>
         </div>
 
-        <!-- Divider -->
-        <div class="mx-4 border-t border-stone-100 dark:border-stone-800"></div>
+        <div class="mx-4 border-t border-outline-sub"></div>
 
         <!-- User Section -->
         <div class="px-2 py-2">
-          <div class="flex items-center gap-3 rounded-xl px-4 py-2">
-            <div class="h-9 w-9 shrink-0 rounded-lg bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 flex items-center justify-center text-xs font-bold">
+          <div class="flex items-center gap-3 rounded-m3-lg px-4 py-2">
+            <div
+              class="h-9 w-9 shrink-0 rounded-full bg-primary-box text-on-primary-box flex items-center justify-center text-xs font-bold"
+            >
               {{ userInitials() }}
             </div>
             <div class="flex-1 min-w-0">
-              <p class="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
+              <p class="text-sm font-semibold text-main truncate">
                 {{ authService.currentUser()?.nombre || 'Usuario' }}
               </p>
-              <p class="text-[10px] font-bold uppercase tracking-widest text-stone-400 dark:text-stone-500">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-muted">
                 {{ authService.currentUser()?.rol || 'Rol' }}
               </p>
             </div>
             <button
+              type="button"
               (click)="logout()"
-              class="h-9 w-9 rounded-lg flex items-center justify-center text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-all active:scale-95"
+              class="h-10 w-10 rounded-full flex items-center justify-center text-error hover:bg-error-box/40 state-layer"
               aria-label="Cerrar sesión"
             >
-              <span class="material-symbols-outlined text-[20px]">logout</span>
+              <span class="material-symbols-rounded text-[20px]">logout</span>
             </button>
           </div>
         </div>
@@ -490,4 +526,13 @@
   <app-connection-status />
   <app-pwa-install-prompt />
   <app-ui-error-logger />
-</div> <!-- Cierre wrapper principal -->
+  </div><!-- /#app-stage -->
+
+  <!-- Portal externo M3 para modales/sheets de módulos lazy fuera del blur espacial -->
+  @if (stageOverlay.overlayTemplate(); as featureOverlay) {
+    <ng-container
+      [ngTemplateOutlet]="featureOverlay"
+      [ngTemplateOutletInjector]="stageOverlay.overlayInjector()"
+    />
+  }
+</div>

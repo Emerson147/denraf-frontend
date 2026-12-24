@@ -1,0 +1,643 @@
+/* =========================================================
+   M3 COMPONENT TOKENS: PROGRESS INDICATORS & LOADING
+   m3.material.io/components/progress-indicators/specs
+   ========================================================= */
+
+:where(.m3-linear-progress, .m3-circular-progress, .m3-loading-indicator) {
+  --_m3-progress-motion: var(--md-sys-motion-duration-medium4, 400ms)
+    var(--md-sys-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+  --_m3-progress-color-motion: var(--md-sys-motion-duration-short4, 200ms)
+    var(--md-sys-motion-easing-standard);
+}
+
+/* --- 1. LINEAR PROGRESS INDICATOR --- */
+.m3-linear-progress {
+  position: relative;
+  width: 100%;
+  min-width: 40px; /* M3 guideline: never place linear indicators below 40dp */
+  overflow: hidden;
+  display: block;
+  box-sizing: border-box;
+  background-color: transparent;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  contain: strict;
+}
+
+:is([dir='rtl'], :dir(rtl)) .m3-linear-progress {
+  transform: scaleX(-1);
+}
+
+/* Linear Sizes */
+.m3-linear-progress-sm {
+  height: 2px;
+}
+.m3-linear-progress-md {
+  height: 4px; /* Canonical M3 track height */
+}
+.m3-linear-progress-lg {
+  height: 8px; /* M3 Expressive prominent bar */
+}
+
+/* Color Themes (Active Indicator + Secondary-Container Track + Primary-Container Contained Badge) */
+.m3-progress-primary {
+  --m3-progress-active: var(--md-sys-color-primary);
+  --m3-progress-track: var(--md-sys-color-secondary-container);
+  --m3-progress-container: var(--md-sys-color-primary-container);
+  --m3-progress-on-container: var(--md-sys-color-on-primary-container);
+  color: var(--md-sys-color-primary);
+}
+.m3-progress-secondary {
+  --m3-progress-active: var(--md-sys-color-secondary);
+  --m3-progress-track: var(--md-sys-color-secondary-container);
+  --m3-progress-container: var(--md-sys-color-secondary-container);
+  --m3-progress-on-container: var(--md-sys-color-on-secondary-container);
+  color: var(--md-sys-color-secondary);
+}
+.m3-progress-tertiary {
+  --m3-progress-active: var(--md-sys-color-tertiary);
+  --m3-progress-track: var(--md-sys-color-tertiary-container);
+  --m3-progress-container: var(--md-sys-color-tertiary-container);
+  --m3-progress-on-container: var(--md-sys-color-on-tertiary-container);
+  color: var(--md-sys-color-tertiary);
+}
+.m3-progress-error {
+  --m3-progress-active: var(--md-sys-color-error);
+  --m3-progress-track: var(--md-sys-color-error-container);
+  --m3-progress-container: var(--md-sys-color-error-container);
+  --m3-progress-on-container: var(--md-sys-color-on-error-container);
+  color: var(--md-sys-color-error);
+}
+.m3-progress-four-color {
+  --m3-progress-active: var(--md-sys-color-primary);
+  --m3-progress-track: var(--md-sys-color-secondary-container);
+  --m3-progress-container: var(--md-sys-color-surface-container-high);
+  --m3-progress-on-container: var(--md-sys-color-primary);
+  color: var(--md-sys-color-primary);
+}
+.m3-progress-inherit {
+  --m3-progress-active: currentColor;
+  --m3-progress-track: color-mix(in oklch, currentColor 20%, transparent);
+  --m3-progress-container: color-mix(in oklch, currentColor 16%, transparent);
+  --m3-progress-on-container: currentColor;
+  color: inherit;
+}
+
+/* Linear Active Indicator Bar (M3 medium4 400ms emphasized-decelerate: fast launch, smooth braking) */
+.m3-linear-progress-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  background-color: var(--m3-progress-active, var(--md-sys-color-primary));
+  border-radius: inherit;
+  transition: width var(--_m3-progress-motion);
+  will-change: width;
+}
+
+/* Linear Buffer Bar (distinct higher-chroma mix against empty track) */
+.m3-linear-progress-buffer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  background-color: color-mix(in oklch, var(--m3-progress-active, var(--md-sys-color-primary)) 36%, var(--m3-progress-track, var(--md-sys-color-secondary-container)));
+  border-radius: inherit;
+  transition: width var(--_m3-progress-motion);
+  will-change: width;
+}
+
+/* Linear Stop Indicator Dot (M3 Canonical 4dp circle anchored inline at track terminus) */
+div.m3-linear-progress-stop {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--m3-progress-active, var(--md-sys-color-primary));
+  pointer-events: none;
+}
+.m3-linear-progress-sm div.m3-linear-progress-stop {
+  width: 2px;
+  height: 2px;
+}
+.m3-linear-progress-md div.m3-linear-progress-stop {
+  width: 4px;
+  height: 4px;
+}
+.m3-linear-progress-lg div.m3-linear-progress-stop {
+  right: 2px; /* Centered concentrically inside 8dp track end-cap (radius 4px) */
+  width: 4px;
+  height: 4px;
+}
+
+/* Indeterminate Linear Animation (Dual Bar Emphasized Motion above full track) */
+.m3-linear-progress-indeterminate .m3-linear-progress-bar-primary {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  background-color: var(--m3-progress-active, var(--md-sys-color-primary));
+  border-radius: inherit;
+  animation: m3LinearIndeterminate1 2.1s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
+}
+
+.m3-linear-progress-indeterminate .m3-linear-progress-bar-secondary {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  background-color: var(--m3-progress-active, var(--md-sys-color-primary));
+  border-radius: inherit;
+  animation: m3LinearIndeterminate2 2.1s cubic-bezier(0.165, 0.84, 0.44, 1) infinite;
+  animation-delay: 1.15s;
+}
+
+@keyframes m3LinearIndeterminate1 {
+  0% {
+    left: -35%;
+    right: 100%;
+  }
+  60% {
+    left: 100%;
+    right: -90%;
+  }
+  100% {
+    left: 100%;
+    right: -90%;
+  }
+}
+
+@keyframes m3LinearIndeterminate2 {
+  0% {
+    left: -200%;
+    right: 100%;
+  }
+  60% {
+    left: 107%;
+    right: -8%;
+  }
+  100% {
+    left: 107%;
+    right: -8%;
+  }
+}
+
+
+/* --- 2. CIRCULAR PROGRESS INDICATOR --- */
+.m3-circular-progress {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+/* Circular Sizes */
+.m3-circular-progress-sm {
+  width: 24px;
+  height: 24px;
+}
+.m3-circular-progress-md {
+  width: 40px;
+  height: 40px; /* Canonical M3 circular flat diameter */
+}
+.m3-circular-progress-md.m3-circular-wavy {
+  width: 48px;
+  height: 48px; /* Canonical M3 Expressive circular wavy expansion (40dp -> 48dp) */
+  transition: width var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard),
+              height var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard);
+}
+.m3-circular-progress-lg {
+  width: 56px;
+  height: 56px; /* M3 Expressive prominent indicator */
+}
+
+/* SVG Container */
+.m3-circular-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg); /* Start at 12 o'clock for determinate flat */
+}
+
+.m3-circular-wavy .m3-circular-svg {
+  transform: none !important;
+}
+
+.m3-circular-progress-indeterminate:not(.m3-circular-wavy) .m3-circular-svg {
+  transform: none;
+  animation: m3CircularRotate 1.8s linear infinite;
+  transform-origin: center center;
+}
+
+/* Track Circle (M3 secondary-container token on primary) */
+.m3-circular-track {
+  fill: none;
+  stroke: var(--m3-progress-track, var(--md-sys-color-secondary-container));
+  opacity: 0.85;
+  transition:
+    stroke var(--_m3-progress-color-motion),
+    stroke-dasharray var(--_m3-progress-motion),
+    stroke-dashoffset var(--_m3-progress-motion);
+}
+
+/* Active Indicator Circle (M3 medium4 400ms emphasized-decelerate) */
+.m3-circular-indicator {
+  fill: none;
+  stroke: var(--m3-progress-active, currentColor);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--_m3-progress-motion);
+}
+
+.m3-circular-progress-indeterminate:not(.m3-circular-wavy) .m3-circular-track {
+  animation: m3CircularTrackDash 1.4s var(--md-sys-motion-easing-legacy, cubic-bezier(0.4, 0, 0.2, 1)) infinite;
+}
+
+.m3-circular-progress-indeterminate:not(.m3-circular-wavy) .m3-circular-indicator {
+  stroke: var(--m3-progress-active, currentColor);
+  animation: m3CircularDash 1.4s var(--md-sys-motion-easing-legacy, cubic-bezier(0.4, 0, 0.2, 1)) infinite;
+  transform-origin: center center;
+}
+
+/* Four-Color Expressive Animation */
+.m3-progress-four-color .m3-circular-indicator {
+  stroke: currentColor;
+  animation: m3ProgressFourColor 5.6s ease-in-out infinite !important;
+}
+
+.m3-progress-four-color.m3-circular-progress-indeterminate:not(.m3-circular-wavy) .m3-circular-indicator {
+  stroke: currentColor;
+  animation:
+    m3CircularDash 1.4s var(--md-sys-motion-easing-legacy, cubic-bezier(0.4, 0, 0.2, 1)) infinite,
+    m3ProgressFourColor 5.6s ease-in-out infinite !important;
+}
+
+@keyframes m3CircularRotate {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* Circumference = 2 * PI * 18 (~113.097px): 100% shifts offset by -113.1px so wraparound to 0% is seamless */
+@keyframes m3CircularDash {
+  0% {
+    stroke-dasharray: 4px, 200px;
+    stroke-dashoffset: 0px;
+  }
+  50% {
+    stroke-dasharray: 85px, 200px;
+    stroke-dashoffset: -14px;
+  }
+  100% {
+    stroke-dasharray: 4px, 200px;
+    stroke-dashoffset: -113.1px;
+  }
+}
+
+/* Synchronized disjoint track preserving ~4dp cap-to-cap gap around indeterminate flat arc */
+@keyframes m3CircularTrackDash {
+  0% {
+    stroke-dasharray: 92px, 200px;
+    stroke-dashoffset: -12.5px;
+  }
+  50% {
+    stroke-dasharray: 11px, 200px;
+    stroke-dashoffset: -107.5px;
+  }
+  100% {
+    stroke-dasharray: 92px, 200px;
+    stroke-dashoffset: -125.6px;
+  }
+}
+
+@keyframes m3ProgressFourColor {
+  0%, 100% {
+    color: var(--md-sys-color-primary);
+  }
+  25% {
+    color: var(--md-sys-color-secondary);
+  }
+  50% {
+    color: var(--md-sys-color-tertiary);
+  }
+  75% {
+    color: color-mix(in oklch, var(--md-sys-color-primary) 52%, var(--md-sys-color-tertiary));
+  }
+}
+
+
+/* --- 3. M3 EXPRESSIVE SKELETON & SHIMMER LOADING --- */
+.m3-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--md-sys-color-surface-container-high);
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  user-select: none;
+  pointer-events: none;
+}
+
+.m3-skeleton-circle {
+  border-radius: 9999px !important;
+}
+
+.m3-skeleton-pill {
+  border-radius: var(--md-sys-shape-corner-full, 9999px) !important;
+}
+
+.m3-skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklch, var(--md-sys-color-surface-container-lowest) 45%, transparent) 50%,
+    transparent 100%
+  );
+  animation: m3Shimmer 1.5s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+@keyframes m3Shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* =========================================================
+   4. M3 EXPRESSIVE WAVY PROGRESS INDICATORS (M3 SPECS)
+   ========================================================= */
+.m3-linear-progress-wavy {
+  height: 10px; /* Canonical M3 wavy track height (Image 5) */
+  background-color: transparent !important;
+  overflow: visible !important;
+  display: block;
+  contain: none !important;
+}
+
+.m3-linear-progress-sm.m3-linear-progress-wavy {
+  height: 8px;
+}
+.m3-linear-progress-md.m3-linear-progress-wavy {
+  height: 10px;
+}
+.m3-linear-progress-lg.m3-linear-progress-wavy {
+  height: 14px; /* M3 spec measurement: 8dp stroke + 2 * 3dp amplitude prevents crest clipping */
+}
+
+.m3-linear-wavy-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+.m3-linear-wavy-path {
+  fill: none;
+  stroke: var(--m3-progress-active, var(--md-sys-color-primary));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke var(--_m3-progress-color-motion);
+}
+
+.m3-linear-wavy-track-line {
+  stroke: var(--m3-progress-track, var(--md-sys-color-secondary-container));
+  stroke-linecap: round;
+  transition: stroke var(--_m3-progress-color-motion);
+}
+
+.m3-linear-wavy-buffer-line {
+  stroke: color-mix(in oklch, var(--m3-progress-active, var(--md-sys-color-primary)) 36%, var(--m3-progress-track, var(--md-sys-color-secondary-container)));
+  stroke-linecap: round;
+  transition: stroke var(--_m3-progress-color-motion);
+}
+
+circle.m3-linear-progress-stop {
+  transform: none;
+  fill: var(--m3-progress-active, var(--md-sys-color-primary));
+  stroke: none;
+}
+
+/* Flat Linear Track: uncompleted portion with 4dp gap after active bar/buffer, synchronized with 400ms medium4 emphasized-decelerate */
+.m3-linear-progress-track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 1;
+  background-color: var(--m3-progress-track, var(--md-sys-color-secondary-container));
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  transition: left var(--_m3-progress-motion);
+  pointer-events: none;
+}
+
+/* When progress is already interpolated per-frame via RAF, disable CSS transition lag so the 4dp gap stays exact */
+.m3-progress-raf-driven .m3-linear-progress-bar,
+.m3-progress-raf-driven .m3-linear-progress-buffer,
+.m3-progress-raf-driven .m3-linear-progress-track,
+.m3-progress-raf-driven .m3-circular-indicator,
+.m3-progress-raf-driven .m3-circular-track {
+  transition: none !important;
+}
+
+.m3-linear-progress-track-full {
+  left: 0;
+  margin-left: 0;
+}
+
+/* Wavy Circular Progress */
+.m3-circular-wavy svg {
+  overflow: visible;
+}
+
+.m3-circular-wavy .m3-circular-indicator,
+.m3-circular-wavy .m3-circular-track {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* M3 Progress Blueprint Engineering Overlays (Cotas y Envolventes) */
+.m3-blueprint-axis {
+  stroke: oklch(0.62 0.21 25 / 0.6);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.m3-blueprint-envelope {
+  stroke: oklch(0.64 0.16 230 / 0.72);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.m3-blueprint-gap-tick {
+  stroke: oklch(0.66 0.19 48 / 0.92);
+  stroke-width: 1.25;
+}
+
+.m3-blueprint-gap-label {
+  fill: oklch(0.62 0.19 48);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.m3-blueprint-stop-ring {
+  fill: none;
+  stroke: oklch(0.66 0.19 48 / 0.9);
+  stroke-width: 1.1;
+  stroke-dasharray: 2 2;
+}
+
+
+/* =========================================================
+   5. M3 EXPRESSIVE SHAPE-MORPHING LOADING INDICATOR
+   ========================================================= */
+.m3-loading-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.m3-loading-indicator-sm {
+  width: 32px;
+  height: 32px;
+}
+.m3-loading-indicator-md {
+  width: 48px;
+  height: 48px;
+}
+.m3-loading-indicator-lg {
+  width: 64px;
+  height: 64px;
+}
+
+.m3-loading-shape-svg {
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.m3-loading-shape-path {
+  fill: var(--m3-progress-active, var(--md-sys-color-primary));
+  transition: fill var(--_m3-progress-color-motion);
+}
+
+.m3-progress-four-color .m3-loading-shape-path,
+.m3-loading-container.m3-progress-four-color .m3-loading-shape-path,
+.m3-progress-four-color .m3-loading-container .m3-loading-shape-path {
+  fill: currentColor;
+  animation: m3ProgressFourColor 5.6s ease-in-out infinite;
+}
+
+/* =========================================================
+   CONTAINERS & ACCESSIBILITY SPECIFICATIONS
+   ========================================================= */
+
+/* Canonical M3 Contained Loading Indicator (48dp corner-full container wrapping 38dp active shape) */
+.m3-loading-container {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-color: var(--m3-progress-container, var(--md-sys-color-primary-container));
+  box-sizing: border-box;
+  animation: m3ContainerPop var(--md-sys-motion-spring-fast-spatial-duration, 350ms) var(--md-sys-motion-spring-fast-spatial, var(--md-sys-motion-easing-spring)) both;
+}
+
+.m3-loading-container-sm {
+  width: 32px;
+  height: 32px;
+}
+
+.m3-loading-container-md {
+  width: 48px;
+  height: 48px;
+}
+
+.m3-loading-container-lg {
+  width: 64px;
+  height: 64px;
+}
+
+.m3-loading-container .m3-loading-shape-path {
+  fill: var(--m3-progress-on-container, var(--md-sys-color-on-primary-container));
+}
+
+/* Floating surface badge extension (pull-to-refresh surface pill; canonical Contained uses 48dp Circle + primary-container) */
+.m3-loading-container-elevated,
+.m3-loading-container.m3-loading-elevated {
+  width: auto;
+  height: auto;
+  padding: 10px;
+  border-radius: var(--md-sys-shape-corner-extra-large, 28px);
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: var(--md-sys-elevation-level-2);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.m3-loading-container-elevated .m3-loading-shape-path,
+.m3-loading-container.m3-loading-elevated .m3-loading-shape-path {
+  fill: var(--m3-progress-active, var(--md-sys-color-primary));
+}
+
+@keyframes m3ContainerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8) translateY(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* --- Accessibility: M3 Expressive Reduced Motion --- */
+@media (prefers-reduced-motion: reduce) {
+  .m3-linear-progress-bar,
+  .m3-linear-progress-buffer,
+  .m3-linear-progress-track,
+  .m3-linear-progress-bar-primary,
+  .m3-linear-progress-bar-secondary,
+  .m3-linear-wavy-svg,
+  .m3-circular-svg,
+  .m3-circular-track,
+  .m3-circular-indicator,
+  .m3-loading-shape-svg,
+  .m3-loading-shape-path,
+  .m3-loading-container,
+  .m3-skeleton-shimmer::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .m3-linear-wavy-svg,
+  .m3-loading-shape-svg {
+    transform: none !important;
+  }
+
+  /* Keep indeterminate flat indicators clearly visible when motion is disabled */
+  .m3-linear-progress-indeterminate:not(.m3-linear-progress-wavy) .m3-linear-progress-bar-primary {
+    left: 20%;
+    right: 45%;
+  }
+
+  .m3-circular-progress-indeterminate:not(.m3-circular-wavy) .m3-circular-indicator {
+    stroke-dasharray: 45px, 200px;
+    stroke-dashoffset: -12px;
+  }
+
+  .m3-circular-progress-indeterminate:not(.m3-circular-wavy) .m3-circular-track {
+    animation: none !important;
+    stroke-dasharray: 51px, 200px;
+    stroke-dashoffset: -65.5px;
+  }
+}

@@ -357,66 +357,200 @@
         }
 
         <!-- ╔═══════════════════════════╗ -->
-        <!-- ║  TAB: APARIENCIA          ║ -->
+        <!-- ║  TAB: APARIENCIA (M3)     ║ -->
         <!-- ╚═══════════════════════════╝ -->
         @if (activeTab() === 'appearance') {
-          <div class="animate-in fade-in slide-in-from-bottom-3 duration-400 space-y-8">
-            <div>
-              <h2 class="text-xl font-black text-stone-900 dark:text-stone-100 flex items-center gap-2 mb-1">
-                <span class="material-symbols-outlined text-stone-400">palette</span> Estética del Sistema
-              </h2>
-              <p class="text-xs text-stone-400">Preferencia de tema visual. Se guarda localmente en este dispositivo.</p>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-              <!-- Modo Luz -->
-              <div (click)="themeService.darkMode.set(false)"
-                class="cursor-pointer border-2 rounded-[2rem] p-8 flex flex-col items-center gap-4 transition-all duration-300"
-                [class.border-stone-900]="!themeService.darkMode()"
-                [class.bg-white]="!themeService.darkMode()"
-                [class.shadow-2xl]="!themeService.darkMode()"
-                [class.scale-105]="!themeService.darkMode()"
-                [class.border-stone-200]="themeService.darkMode()"
-                [class.bg-stone-50]="themeService.darkMode()">
-                <div class="w-16 h-16 rounded-2xl bg-amber-50 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-3xl text-amber-500">light_mode</span>
-                </div>
-                <div class="text-center">
-                  <p class="font-black text-stone-900">Modo Luz</p>
-                  <p class="text-xs text-stone-400 mt-0.5">Interfaz clara y minimalista</p>
-                </div>
-                @if (!themeService.darkMode()) {
-                  <div class="w-5 h-5 rounded-full bg-stone-900 flex items-center justify-center">
-                    <span class="material-symbols-outlined text-white text-xs">check</span>
-                  </div>
-                }
+          <div class="m3-anim-fade-through space-y-8">
+            <!-- Hero Mesh + GPU Aurora + Live 7-Polygon Morphing Indicator -->
+            <div class="hero-mesh-m3 m3-aurora-glow rounded-m3-xl border border-outline-sub p-5 sm:p-6">
+              <div class="m3-aurora-layer" aria-hidden="true">
+                <span class="m3-aurora-orb m3-aurora-orb-1"></span>
+                <span class="m3-aurora-orb m3-aurora-orb-2"></span>
+                <span class="m3-aurora-orb m3-aurora-orb-3"></span>
               </div>
 
-              <!-- Modo Oscuro -->
-              <div (click)="themeService.darkMode.set(true)"
-                class="cursor-pointer border-2 rounded-[2rem] p-8 flex flex-col items-center gap-4 transition-all duration-300"
-                [class.border-stone-600]="themeService.darkMode()"
-                [class.bg-stone-800]="themeService.darkMode()"
-                [class.shadow-2xl]="themeService.darkMode()"
-                [class.scale-105]="themeService.darkMode()"
-                [class.border-stone-800]="!themeService.darkMode()"
-                [class.bg-stone-900]="!themeService.darkMode()">
-                <div class="w-16 h-16 rounded-2xl bg-stone-800/60 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-3xl text-stone-400">dark_mode</span>
-                </div>
-                <div class="text-center">
-                  <p class="font-black text-white">Modo Oscuro</p>
-                  <p class="text-xs text-stone-400 mt-0.5">Zen Enterprise Dark Theme</p>
-                </div>
-                @if (themeService.darkMode()) {
-                  <div class="w-5 h-5 rounded-full bg-stone-100 flex items-center justify-center">
-                    <span class="material-symbols-outlined text-stone-900 text-xs">check</span>
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                  <m3-loading-indicator
+                    size="sm"
+                    [contained]="true"
+                    color="primary"
+                    ariaLabel="Motor de formas M3 Expressive activo"
+                  />
+                  <div>
+                    <h2 class="text-xl font-bold text-main flex items-center gap-2">
+                      Material 3 Expressive Studio
+                    </h2>
+                    <p class="text-xs text-muted mt-0.5">
+                      Motor OKLCH, Shape Morphing, Springs y View Transitions sincronizados en tiempo real.
+                    </p>
                   </div>
-                }
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-m3-full bg-surface-high/90 text-main border border-outline-sub text-xs font-mono font-semibold self-start sm:self-auto">
+                  <span class="material-symbols-rounded text-sm text-primary" aria-hidden="true">auto_awesome</span>
+                  H {{ themeService.currentHue() }}° · C {{ themeService.seedChroma() }}
+                </span>
               </div>
             </div>
 
-            <p class="text-xs text-stone-400 text-center font-medium mt-4">El tema se adapta automáticamente a la preferencia del sistema operativo, pero puedes forzar uno aquí.</p>
+            <!-- 1. Modo Claro / Oscuro con transición circular -->
+            <section class="space-y-3" aria-label="Modo de luminosidad">
+              <p class="text-xs font-bold uppercase tracking-wider text-muted">Modo de Luminosidad (Circular View Transition)</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <m3-card
+                  variant="outlined"
+                  [interactive]="true"
+                  padding="lg"
+                  [shape]="!themeService.darkMode() ? 'xl' : 'md'"
+                  [customClass]="!themeService.darkMode()
+                    ? 'border-2 border-primary bg-primary-box/25 shadow-m3-level2'
+                    : 'bg-surface-low'"
+                  (action)="selectDarkMode(false, $event)"
+                >
+                  <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-m3-lg bg-primary-box text-on-primary-box flex items-center justify-center shrink-0">
+                      <span class="material-symbols-rounded text-2xl" aria-hidden="true">light_mode</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <p class="font-bold text-main">Modo Claro</p>
+                      <p class="text-xs text-muted mt-0.5">Superficies limpias para tiendas con buena luz</p>
+                    </div>
+                    @if (!themeService.darkMode()) {
+                      <span class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 m3-anim-spring-pop">
+                        <span class="material-symbols-rounded text-sm" aria-hidden="true">check</span>
+                      </span>
+                    }
+                  </div>
+                </m3-card>
+
+                <m3-card
+                  variant="outlined"
+                  [interactive]="true"
+                  padding="lg"
+                  [shape]="themeService.darkMode() ? 'xl' : 'md'"
+                  [customClass]="themeService.darkMode()
+                    ? 'border-2 border-primary bg-primary-box/25 shadow-m3-level2'
+                    : 'bg-surface-low'"
+                  (action)="selectDarkMode(true, $event)"
+                >
+                  <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-m3-lg bg-sec-box text-on-sec-box flex items-center justify-center shrink-0">
+                      <span class="material-symbols-rounded text-2xl" aria-hidden="true">dark_mode</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <p class="font-bold text-main">Modo Oscuro</p>
+                      <p class="text-xs text-muted mt-0.5">Descanso visual y menor brillo en caja</p>
+                    </div>
+                    @if (themeService.darkMode()) {
+                      <span class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 m3-anim-spring-pop">
+                        <span class="material-symbols-rounded text-sm" aria-hidden="true">check</span>
+                      </span>
+                    }
+                  </div>
+                </m3-card>
+              </div>
+            </section>
+
+            <!-- 2. Paleta Semilla OKLCH (Google Vibrant + Editorial) -->
+            <section class="space-y-3" aria-label="Paleta de color">
+              <p class="text-xs font-bold uppercase tracking-wider text-muted">Color de Acento (Semilla OKLCH)</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                @for (preset of themeService.themes; track preset.name) {
+                  <m3-card
+                    variant="outlined"
+                    [interactive]="true"
+                    padding="sm"
+                    [shape]="isActivePreset(preset) ? 'xl' : 'md'"
+                    [customClass]="isActivePreset(preset)
+                      ? 'border-2 border-primary bg-primary-box/20'
+                      : 'bg-surface-low'"
+                    (action)="themeService.applyThemePreset(preset)"
+                  >
+                    <div class="flex items-center gap-3">
+                      <span
+                        class="w-9 h-9 rounded-full shrink-0 border border-outline-sub flex items-center justify-center shadow-m3-level1"
+                        [style.background-color]="preset.preview"
+                      >
+                        @if (isActivePreset(preset)) {
+                          <span class="material-symbols-rounded text-white text-base m3-anim-spring-pop" aria-hidden="true">check</span>
+                        }
+                      </span>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-main truncate">{{ preset.name }}</p>
+                        <p class="text-[11px] font-mono text-muted">H {{ preset.hue }}° · C {{ preset.chroma }}</p>
+                      </div>
+                    </div>
+                  </m3-card>
+                }
+              </div>
+
+              <!-- Vista previa en vivo de los 5 roles tonales M3 -->
+              <div class="p-4 rounded-m3-xl bg-surface-low border border-outline-sub space-y-2.5">
+                <p class="text-[11px] font-semibold text-muted uppercase tracking-wider">Roles Tonales Activos</p>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-semibold">
+                  <div class="px-3 py-2.5 rounded-m3-md bg-primary text-on-primary text-center">Primary</div>
+                  <div class="px-3 py-2.5 rounded-m3-md bg-primary-box text-on-primary-box text-center">Primary Box</div>
+                  <div class="px-3 py-2.5 rounded-m3-md bg-sec-box text-on-sec-box text-center">Secondary</div>
+                  <div class="px-3 py-2.5 rounded-m3-md bg-tertiary-box text-on-tertiary-box text-center">Tertiary</div>
+                  <div class="px-3 py-2.5 rounded-m3-md bg-surface-high text-main text-center border border-outline-sub">Surface High</div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 3. Contraste & Física de Resortes (Connected M3 Button Groups con Press Expansion) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-outline-sub">
+              <section class="space-y-3" aria-label="Nivel de contraste">
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wider text-muted">Nivel de Contraste WCAG</p>
+                  <p class="text-xs text-muted mt-0.5">Refuerza legibilidad en pantallas con reflejo</p>
+                </div>
+                <m3-button-group
+                  variant="connected"
+                  selectionMode="single"
+                  size="sm"
+                  ariaLabel="Nivel de contraste"
+                  [options]="contrastGroupOptions"
+                  [value]="[themeService.contrastLevel()]"
+                  (selectionChange)="onContrastChange($event)"
+                />
+              </section>
+
+              <section class="space-y-3" aria-label="Esquema de animaciones">
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wider text-muted">Esquema de Movimiento (Springs &amp; View Transitions)</p>
+                  <p class="text-xs text-muted mt-0.5">Cambia entre resortes M3 Expressive y micro-transiciones estándar</p>
+                </div>
+                <m3-button-group
+                  variant="connected"
+                  selectionMode="single"
+                  size="sm"
+                  ariaLabel="Esquema de movimiento"
+                  [options]="motionGroupOptions"
+                  [value]="[themeService.motionScheme()]"
+                  (selectionChange)="onMotionChange($event)"
+                />
+              </section>
+            </div>
+
+            <!-- 4. Prueba interactiva de Shape Morphing acotado (24px <-> 12px) -->
+            <section class="p-4 rounded-m3-xl bg-surface-low border border-outline-sub flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-0.5">
+                <p class="text-xs font-bold text-main">Prueba de Háptica Visual (Shape Morphing + Springs)</p>
+                <p class="text-xs text-muted">
+                  Toca el botón para alternar <code class="font-mono text-primary">24px ↔ 12px</code> con resorte espacial (350ms) y color sin rebote (150ms).
+                </p>
+              </div>
+              <m3-button
+                variant="tonal"
+                size="md"
+                [toggle]="true"
+                [morph]="true"
+                [icon]="morphPreviewActive() ? 'check_box' : 'auto_awesome'"
+                [(selected)]="morphPreviewActive"
+              >
+                {{ morphPreviewActive() ? 'Squircle (12px)' : 'Píldora (24px)' }}
+              </m3-button>
+            </section>
           </div>
         }
 

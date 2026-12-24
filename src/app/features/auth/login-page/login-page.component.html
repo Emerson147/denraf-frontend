@@ -1,128 +1,347 @@
-<div class="flex min-h-screen w-full bg-[#FBFbFA]">
-  <div class="hidden lg:block w-1/2 relative overflow-hidden bg-stone-200">
-    <img
-      src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=2070&auto=format&fit=crop"
-      alt="Denfar Collection"
-      class="absolute inset-0 h-full w-full object-cover"
-    />
-
-    <div class="absolute inset-0 bg-black/10"></div>
-
-    <div class="absolute bottom-12 left-12 text-white p-4">
-      <h2 class="text-4xl font-bold italic mb-2 tracking-tight">DenRaf Collection.</h2>
-      <p class="text-sm font-light tracking-widest uppercase opacity-90">
-        Gestión de Inventario & Retail
-      </p>
+<div
+  class="min-h-dvh w-full overflow-hidden relative"
+  [class.bg-black]="accessHelpOpen()"
+  [class.bg-surface-low]="!accessHelpOpen()"
+>
+  <!-- Stage Principal (se desenfoca con Spatial Blur Recess cuando el diálogo de ayuda está abierto) -->
+  <div
+    id="app-stage"
+    class="m3-login-canvas m3-aurora-glow min-h-dvh w-full bg-surface-low text-main relative overflow-hidden flex flex-col justify-between p-4 sm:p-6 lg:p-8"
+    [class.stage-recessed]="accessHelpOpen()"
+    [class.stage-normal]="!accessHelpOpen()"
+    [attr.inert]="accessHelpOpen() ? '' : null"
+  >
+    <!-- Living OKLCH Atmospheric Aurora + Faded Architectural Dot Grid + Fine Studio Grain -->
+    <div class="m3-aurora-layer" aria-hidden="true">
+      <span class="m3-aurora-orb m3-aurora-orb-1"></span>
+      <span class="m3-aurora-orb m3-aurora-orb-2"></span>
+      <span class="m3-aurora-orb m3-aurora-orb-3"></span>
+      <div class="m3-dot-grid"></div>
+      <div class="m3-editorial-grain"></div>
     </div>
-  </div>
 
-  <div class="w-full lg:w-1/2 flex items-center justify-center p-8 animate-fade-in-up">
-    <div class="w-full max-w-sm space-y-8">
-      <div class="text-center lg:text-left">
-        <div
-          class="mb-6 h-12 w-12 rounded-xl bg-stone-900 text-white flex items-center justify-center font-bold text-2xl mx-auto lg:mx-0 shadow-xl shadow-stone-200 transition-colors duration-300"
-        >
-          DR
-        </div>
-        <h1 class="text-3xl font-semibold text-stone-900 tracking-tight">
-          Bienvenido a <span class="font-bold italic text-stone-500">DenRaf</span>
-        </h1>
-        <p class="text-stone-500 mt-2 text-sm">
-          Ingresa tus credenciales para continuar. 
-        </p>
+    <!-- Balanced Top Bar: Live POS Terminal Clock (Left) + Unified Theme Pill Dock (Right) -->
+    <header class="w-full max-w-[940px] mx-auto flex items-center justify-between gap-3 relative z-10 px-1">
+      <div class="m3-clock-pill inline-flex items-center gap-2 px-3.5 py-2 rounded-m3-full border border-outline-sub/70 text-label-md text-muted tabular-nums capitalize">
+        <span class="material-symbols-rounded text-base text-primary" aria-hidden="true">schedule</span>
+        <span>{{ terminalClock() }}</span>
       </div>
 
-      <!-- PASO: Ingreso de Credenciales -->
-      <form class="space-y-6" (ngSubmit)="login()">
-        <div class="space-y-5">
-          
-          <!-- Email Input -->
-          <div class="space-y-1.5">
-            <label class="block text-xs font-semibold text-stone-700 uppercase tracking-wider" for="email">
-              Correo Electrónico
-            </label>
-            <div class="relative">
-              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
-                <span class="material-symbols-outlined text-sm">mail</span>
-              </div>
-              <input
-                id="email"
-                type="email"
-                name="email"
-                [(ngModel)]="email"
-                class="w-full pl-10 pr-4 py-3 rounded-xl border border-stone-200 focus:border-stone-900 focus:ring-1 focus:ring-stone-900 outline-none transition-all bg-white text-stone-900 placeholder-stone-400 shadow-sm"
-                placeholder="usuario@ejemplo.com"
-                [disabled]="isLoggingIn()"
-                autocomplete="email"
-              />
-            </div>
-          </div>
-
-          <!-- Password Input -->
-          <div class="space-y-1.5">
-            <label class="block text-xs font-semibold text-stone-700 uppercase tracking-wider" for="password">
-              Contraseña
-            </label>
-            <div class="relative group">
-              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-stone-600 transition-colors">
-                <span class="material-symbols-outlined text-sm">lock</span>
-              </div>
-              
-              <input
-                id="password"
-                [type]="showPassword() ? 'text' : 'password'"
-                name="password"
-                [(ngModel)]="password"
-                class="w-full pl-10 pr-12 py-3 rounded-xl border border-stone-200 focus:border-stone-900 focus:ring-1 focus:ring-stone-900 outline-none transition-all bg-white text-stone-900 placeholder-stone-400 shadow-sm"
-                placeholder="••••••••"
-                [disabled]="isLoggingIn()"
-                autocomplete="current-password"
-              />
-              
-              <!-- Toggle Password Visibility -->
-              <button 
-                type="button"
-                (click)="togglePassword()"
-                tabindex="-1"
-                class="absolute inset-y-0 right-0 pr-3.5 flex items-center outline-none text-stone-400 hover:text-stone-700 transition-colors"
-                title="Mostrar/Ocultar contraseña"
-              >
-                <span class="material-symbols-outlined text-sm select-none" [class.animate-pulse]="showPassword()">
-                  {{ showPassword() ? 'visibility' : 'visibility_off' }}
-                </span>
-              </button>
-            </div>
-          </div>
-          
-        </div>
-
-        <!-- Error -->
-        @if (error()) {
-        <div class="flex items-center justify-center gap-2 p-3.5 rounded-xl bg-red-50 text-red-600 text-sm font-medium animate-shake border border-red-100">
-          <span class="material-symbols-outlined text-base">error_outline</span>
-          <span>{{ error() }}</span>
-        </div>
-        }
-
-        <!-- Botón Ingresar -->
-        <button
-          type="submit"
-          [disabled]="isLoggingIn()"
-          class="w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-medium transition-all duration-200 disabled:opacity-70 disabled:cursor-not-allowed shadow-md focus:ring-2 focus:ring-stone-900 focus:ring-offset-2 active:scale-[0.98]"
+      <div class="m3-utility-dock inline-flex items-center gap-1 p-1.5 rounded-m3-full border border-outline-sub/80 shadow-m3-level2">
+        <div
+          class="m3-palette-tray"
+          [class.is-open]="paletteOpen()"
+          [attr.aria-hidden]="!paletteOpen()"
         >
-          @if (isLoggingIn()) {
-            <span class="material-symbols-outlined text-lg animate-spin">sync</span>
-            <span>Accediendo...</span>
-          } @else {
-            <span>Ingresar al Sistema</span>
-            <span class="material-symbols-outlined text-lg ml-1">arrow_forward</span>
-          }
-        </button>
-      </form>
+          <div
+            role="group"
+            aria-label="Paletas de color"
+            class="flex items-center gap-1.5 pl-2 pr-1.5 py-1"
+          >
+            @for (preset of themeService.themes; track preset.name) {
+              <button
+                type="button"
+                [tabindex]="paletteOpen() ? 0 : -1"
+                (click)="selectThemePreset(preset)"
+                [title]="preset.name"
+                [attr.aria-label]="'Tema ' + preset.name"
+                [attr.aria-pressed]="isActivePreset(preset)"
+                class="h-5 w-5 rounded-full focus-ring-m3 cursor-pointer m3-swatch-dot"
+                [class.is-active]="isActivePreset(preset)"
+                [style.background-color]="preset.preview"
+              ></button>
+            }
+          </div>
+        </div>
 
-      <p class="text-center text-xs text-stone-400 mt-12 tracking-wide">
-        © 2025 Denraf System. Powered by <span class="text-stone-600 font-medium">Sensei</span>
-      </p>
-    </div>
+        <m3-button
+          variant="text"
+          size="sm"
+          [iconOnly]="true"
+          [morph]="true"
+          [toggle]="true"
+          [selected]="paletteOpen()"
+          icon="palette"
+          ariaLabel="Cambiar color del tema"
+          (action)="togglePalette()"
+        />
+
+        <span class="h-5 w-px bg-outline-sub/80 mx-0.5" aria-hidden="true"></span>
+
+        <m3-button
+          variant="tonal"
+          size="sm"
+          [iconOnly]="true"
+          [morph]="true"
+          [icon]="themeService.darkMode() ? 'light_mode' : 'dark_mode'"
+          [ariaLabel]="themeService.darkMode() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+          (action)="themeService.toggleThemeMode($event)"
+        />
+      </div>
+    </header>
+
+    <!-- Canonical Google Workspace + Boutique Atelier Expressive Card -->
+    <main class="w-full max-w-[940px] mx-auto my-auto py-4 sm:py-6 relative z-10">
+      <section
+        aria-labelledby="login-heading"
+        class="m3-login-card rounded-m3-xl sm:rounded-m3-xl-inc border border-outline-sub/80 shadow-m3-level2 p-6 sm:p-9 lg:p-11 m3-enter-card"
+        [class.is-success]="loginSuccess()"
+      >
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-7 md:gap-0 items-stretch">
+          <!-- Left Column (5/12): Morphing Seal, Dynamic Greeting & Clean Boutique Lookbook -->
+          <div class="md:col-span-5 md:pr-9 lg:pr-11 md:border-r md:border-outline-sub/60 flex flex-col justify-between gap-6">
+            <div class="space-y-4">
+              <!-- Interactive Polygon-Morphing DR Brand Seal -->
+              <div class="flex items-center gap-3.5 m3-enter-stagger-1">
+                @if (isLoggingIn()) {
+                  <m3-loading-indicator
+                    size="md"
+                    [contained]="true"
+                    color="primary"
+                    ariaLabel="Verificando credenciales"
+                  />
+                } @else if (loginSuccess()) {
+                  <div
+                    class="h-12 w-12 shrink-0 rounded-full bg-success text-on-success grid place-items-center m3-anim-spring-pop"
+                    aria-hidden="true"
+                  >
+                    <span class="material-symbols-rounded text-2xl">check</span>
+                  </div>
+                } @else {
+                  <button
+                    type="button"
+                    (click)="cycleBrandShape()"
+                    aria-label="Cambiar forma del sello DenRaf"
+                    title="Toca para transformar el sello DenRaf"
+                    class="m3-brand-seal relative h-12 w-12 shrink-0 grid place-items-center rounded-full focus-ring-m3 cursor-pointer"
+                  >
+                    <svg
+                      viewBox="0 0 48 48"
+                      class="m3-brand-seal-svg absolute inset-0 h-full w-full text-primary fill-current"
+                      [style.transform]="brandShapeTransform()"
+                      aria-hidden="true"
+                    >
+                      <path class="m3-brand-seal-path" [attr.d]="activeBrandPath()" />
+                    </svg>
+                    <span class="relative z-10 font-display font-extrabold text-sm tracking-tight text-on-primary select-none">
+                      DR
+                    </span>
+                  </button>
+                }
+                <div class="min-w-0">
+                  <span class="block text-title-lg-emphasized text-main tracking-tight leading-tight">
+                    DenRaf
+                  </span>
+                  <span class="block text-label-sm text-muted tracking-wide">
+                    Atelier &amp; Retail
+                  </span>
+                </div>
+              </div>
+
+              <div class="space-y-1.5 m3-enter-stagger-2">
+                <h1
+                  id="login-heading"
+                  class="text-headline-md-emphasized sm:text-headline-lg-emphasized text-main tracking-tight"
+                >
+                  {{ greeting() }}
+                </h1>
+                <p class="text-body-md text-muted leading-relaxed">
+                  Inicia sesión con tu cuenta de tienda para abrir caja, ventas e inventario.
+                </p>
+              </div>
+            </div>
+
+            <!-- Unobstructed Boutique Editorial Frame (28px <-> 14px Morph + Clean Feather Caption) -->
+            <figure class="m3-atelier-frame m3-enter-stagger-3 group relative overflow-hidden border border-outline-sub/80 bg-surface-high shadow-m3-level1">
+              <img
+                src="/images/denraf-atelier.webp"
+                alt="Perchero minimalista de colección DenRaf"
+                width="1280"
+                height="720"
+                fetchpriority="high"
+                class="m3-atelier-img w-full h-36 sm:h-40 md:h-44 object-cover object-center"
+              />
+              <div class="m3-atelier-veil absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+              <figcaption class="absolute inset-x-3.5 bottom-2.5 flex items-center justify-between gap-2 text-white drop-shadow-xs">
+                <span class="flex items-center gap-1.5 text-label-sm font-semibold tracking-tight truncate">
+                  <span class="material-symbols-rounded text-sm" aria-hidden="true">checkroom</span>
+                  DenRaf Collection
+                </span>
+                <span class="text-[11px] text-white/85 font-medium shrink-0">Tienda privada</span>
+              </figcaption>
+            </figure>
+          </div>
+
+          <!-- Right Column (7/12): Quick Shift Accounts, Tactile M3 Filled Inputs & Action Row -->
+          <div class="md:col-span-7 md:pl-9 lg:pl-11 flex flex-col justify-center space-y-5 m3-enter-stagger-4">
+            <!-- Google Account Chooser Pattern for Shared Store Terminals -->
+            @if (recentAccounts().length > 0) {
+              <div class="space-y-2" role="region" aria-label="Cuentas recientes en este equipo">
+                <p class="text-label-md text-muted">Acceso rápido en este equipo</p>
+                <div class="flex flex-wrap gap-2">
+                  @for (account of recentAccounts(); track account.email) {
+                    <m3-chip
+                      type="input"
+                      icon="person"
+                      [removable]="true"
+                      [removeLabel]="'Quitar ' + account.nombre"
+                      [selected]="email().trim().toLowerCase() === account.email.toLowerCase()"
+                      (action)="selectRecentAccount(account)"
+                      (remove)="removeRecentAccount(account.email)"
+                    >
+                      {{ account.nombre }}
+                    </m3-chip>
+                  }
+                </div>
+              </div>
+            }
+
+            <form class="space-y-4" (submit)="onSubmit($event)" novalidate>
+              <div class="space-y-3.5">
+                <m3-text-field
+                  variant="filled"
+                  id="email"
+                  name="email"
+                  type="email"
+                  label="Correo electrónico"
+                  icon="mail"
+                  autocomplete="email"
+                  enterkeyhint="next"
+                  [clearable]="true"
+                  [showValidState]="true"
+                  [required]="true"
+                  [errorText]="emailError()"
+                  [disabled]="isLoggingIn() || loginSuccess()"
+                  [value]="email()"
+                  (valueChange)="onEmailChange($event)"
+                />
+
+                <div (keydown)="onPasswordKeyEvent($event)" (keyup)="onPasswordKeyEvent($event)">
+                  <m3-text-field
+                    #passwordField
+                    variant="filled"
+                    id="password"
+                    name="password"
+                    type="password"
+                    label="Contraseña"
+                    icon="lock"
+                    autocomplete="current-password"
+                    enterkeyhint="done"
+                    [passwordToggle]="true"
+                    [required]="true"
+                    [errorText]="passwordError()"
+                    [disabled]="isLoggingIn() || loginSuccess()"
+                    [value]="password()"
+                    (valueChange)="onPasswordChange($event)"
+                  />
+
+                  @if (capsLockOn() && !passwordError()) {
+                    <p
+                      role="status"
+                      class="mt-1.5 pl-3 flex items-center gap-1.5 text-label-sm text-warning font-medium m3-anim-item-in"
+                    >
+                      <span class="material-symbols-rounded text-sm" aria-hidden="true">keyboard_capslock</span>
+                      Bloq Mayús activado
+                    </p>
+                  }
+                </div>
+              </div>
+
+              @if (error()) {
+                <div
+                  role="alert"
+                  class="flex items-center gap-2.5 p-3.5 rounded-m3-lg bg-error-box text-on-error-box text-body-sm font-medium animate-shake border border-error/25"
+                >
+                  <span class="material-symbols-rounded text-lg shrink-0" aria-hidden="true">error</span>
+                  <span>{{ error() }}</span>
+                </div>
+              }
+
+              <!-- Canonical Google Accounts Action Row (Container Transform origin on Help Button) -->
+              <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-3">
+                <m3-button
+                  variant="text"
+                  size="md"
+                  [morph]="true"
+                  [disabled]="isLoggingIn() || loginSuccess()"
+                  [invisible]="accessHelpOpen()"
+                  [viewTransitionName]="accessHelpTransitioning() && !accessHelpOpen() ? 'dialog-transform' : null"
+                  (action)="openAccessHelp()"
+                >
+                  ¿Problemas de acceso?
+                </m3-button>
+
+                <m3-button
+                  type="submit"
+                  variant="filled"
+                  size="lg"
+                  [icon]="loginSuccess() ? 'check' : 'arrow_forward'"
+                  [iconTrailing]="!loginSuccess()"
+                  [morph]="true"
+                  [loading]="isLoggingIn()"
+                  [disabled]="loginSuccess()"
+                  [customClass]="'w-full sm:w-auto sm:min-w-[180px]' + (loginSuccess() ? ' m3-btn-success-state' : '')"
+                >
+                  @if (loginSuccess()) {
+                    Acceso concedido
+                  } @else if (isLoggingIn()) {
+                    Verificando...
+                  } @else {
+                    Ingresar
+                  }
+                </m3-button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Quiet Bottom Meta Footer -->
+    <footer class="w-full max-w-[940px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-body-sm text-muted relative z-10 px-2">
+      <span>© 2025 DenRaf System · Powered by <span class="text-main font-semibold">Sensei</span></span>
+      <span>Gestión Comercial &amp; Boutique Retail</span>
+    </footer>
   </div>
+
+  <!-- Native Top-Layer Expressive Dialog (Container Transform dialog-transform + GPU Aurora) -->
+  <m3-dialog
+    variant="expressive"
+    size="sm"
+    tone="primary"
+    [aurora]="true"
+    [managedClose]="true"
+    [viewTransitionName]="accessHelpTransitioning() && accessHelpOpen() ? 'dialog-transform' : null"
+    icon="admin_panel_settings"
+    headline="Acceso gestionado por administrador"
+    subtitle="DenRaf es un entorno privado de operación comercial"
+    [open]="accessHelpOpen()"
+    (closeRequested)="closeAccessHelp()"
+  >
+    <div class="space-y-3 text-body-md text-muted leading-relaxed">
+      <p>
+        Por seguridad de la caja y el inventario, el registro público está deshabilitado en esta pantalla.
+      </p>
+      <div class="p-3.5 rounded-m3-lg bg-surface-low border border-outline-sub space-y-2 text-body-sm text-main">
+        <div class="flex items-start gap-2.5">
+          <span class="material-symbols-rounded text-primary text-lg shrink-0 mt-0.5" aria-hidden="true">person_add</span>
+          <span>Solicita a un administrador el alta de tu usuario con rol de <strong>Vendedor</strong> o <strong>Administrador</strong> desde Gestión de Usuarios.</span>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="material-symbols-rounded text-primary text-lg shrink-0 mt-0.5" aria-hidden="true">lock_reset</span>
+          <span>Si olvidaste tu contraseña, un administrador puede actualizarla inmediatamente desde el mismo panel.</span>
+        </div>
+      </div>
+    </div>
+
+    <m3-button
+      dialog-actions
+      variant="filled"
+      size="md"
+      [morph]="true"
+      (action)="closeAccessHelp()"
+    >
+      Entendido
+    </m3-button>
+  </m3-dialog>
 </div>

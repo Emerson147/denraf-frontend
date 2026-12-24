@@ -1,0 +1,169 @@
+/* =========================================================
+   M3 COMPONENT TOKENS: CHIPS
+   m3.material.io/components/chips/specs
+   ========================================================= */
+
+:root {
+  --md-comp-chip-shape-pill: 16px;
+}
+
+/* --- BASE CHIP CONTAINER --- */
+.m3-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  position: relative;
+  height: 32px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: var(--md-sys-typescale-label-large-size, 0.875rem);
+  font-weight: var(--md-sys-typescale-label-large-weight, 500);
+  line-height: var(--md-sys-typescale-label-large-line-height, 1.25rem);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking, 0.1px);
+  /* Bounded pill radius (16px = half of 32px chip height) avoids the 9999px->16px CSS interpolation dead-zone */
+  border-radius: var(--md-comp-chip-shape-pill, 16px);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  vertical-align: middle;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  transition: 
+    background-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard),
+    border-radius var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-spring-fast-spatial, cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard),
+    box-shadow var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard),
+    transform var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-spring);
+}
+
+/* LEADING & TRAILING ADJUSTMENTS */
+.m3-chip.has-leading {
+  padding-left: 8px;
+}
+.m3-chip.has-trailing {
+  padding-right: 6px;
+}
+
+/* COMPOSITE INPUT CHIP SHELL (No nested interactive controls: sibling buttons inside container) */
+.m3-chip-composite {
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+}
+
+.m3-chip-composite.has-leading .m3-chip-primary {
+  padding-left: 8px;
+}
+
+.m3-chip-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 6px 0 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  border-radius: var(--md-comp-chip-shape-pill, 16px) 0 0 var(--md-comp-chip-shape-pill, 16px);
+}
+
+.m3-chip-remove {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  margin-right: 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.78;
+  cursor: pointer;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  transition: opacity var(--md-sys-motion-duration-short2, 100ms) linear;
+}
+
+.m3-chip-remove:hover:not(:disabled) {
+  opacity: 1;
+}
+
+.m3-chip-primary:disabled,
+.m3-chip-remove:disabled {
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+/* --- 1. FILTER CHIP --- */
+.m3-chip-filter.is-selected {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: transparent;
+  border-radius: var(--md-sys-shape-corner-small, 8px); /* Instant M3 Expressive Morphing (16px -> 8px) */
+  font-weight: 600;
+}
+
+/* --- 2. ASSIST CHIP --- */
+.m3-chip-assist {
+  background-color: transparent;
+  border-color: var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* --- 3. INPUT CHIP --- */
+.m3-chip-input {
+  background-color: var(--md-sys-color-surface-container);
+  border-color: transparent;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* --- 4. SUGGESTION CHIP --- */
+.m3-chip-suggestion {
+  background-color: var(--md-sys-color-surface-container-high);
+  border-color: transparent;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* --- DISABLED STATE (Independent 12% container/border & 38% ink opacity — never parent opacity compounding) --- */
+.m3-chip:disabled,
+.m3-chip[aria-disabled="true"],
+.m3-chip.is-disabled {
+  pointer-events: none;
+  cursor: not-allowed;
+  box-shadow: none !important;
+  color: color-mix(in oklch, var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-content-opacity, 0.38) * 100%), transparent);
+  background-color: color-mix(in oklch, var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container-opacity, 0.12) * 100%), transparent);
+  border-color: color-mix(in oklch, var(--md-sys-color-on-surface) calc(var(--md-sys-state-disabled-container-opacity, 0.12) * 100%), transparent);
+}
+
+.m3-chip-assist:disabled,
+.m3-chip-assist[aria-disabled="true"],
+.m3-chip-assist.is-disabled {
+  background-color: transparent;
+}
+
+.m3-chip:disabled::before,
+.m3-chip[aria-disabled="true"]::before,
+.m3-chip.is-disabled::before {
+  opacity: 0;
+}
+
+/* COUNTER BADGE */
+.m3-chip-badge {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+}

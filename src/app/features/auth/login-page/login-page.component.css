@@ -1,22 +1,121 @@
-/* Animación fade-in-up ya está en styles.css globales */
-
-/* Animación shake para error */
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-8px); }
-  75% { transform: translateX(8px); }
+:host {
+  --t-fs: var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
+  --t-ds: var(--md-sys-motion-spring-default-spatial-duration) var(--md-sys-motion-spring-default-spatial);
+  --t-fe: var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects);
+  --e-dec: var(--md-sys-motion-easing-emphasized-decelerate);
+  --e-std: var(--md-sys-motion-easing-standard);
 }
 
-.animate-shake {
-  animation: shake 0.4s ease-in-out;
+.m3-login-canvas { --m3-aurora-opacity-low: 0.62; --m3-aurora-opacity-high: 0.90; }
+.m3-login-canvas .m3-aurora-layer { filter: saturate(1.18); }
+
+:host-context(.dark) .m3-login-canvas,
+:host-context([data-theme="dark"]) .m3-login-canvas { --m3-aurora-opacity-low: 0.70; --m3-aurora-opacity-high: 0.96; }
+
+.m3-dot-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in oklch, var(--md-sys-color-on-surface) 16%, transparent) 1px, transparent 1px) 0 0 / 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 48%, #000 18%, transparent 82%);
+  mask-image: radial-gradient(ellipse 72% 68% at 50% 48%, #000 18%, transparent 82%);
 }
 
-/* PIN Input focus states */
-.pin-input:focus {
-  box-shadow: 0 0 0 3px rgba(28, 25, 23, 0.1);
+.m3-editorial-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:host-context(.dark) .m3-editorial-grain,
+:host-context([data-theme="dark"]) .m3-editorial-grain { opacity: 0.05; }
+
+.m3-login-card {
+  background-color: color-mix(in oklch, var(--md-sys-color-surface) 91%, transparent);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  transition: border-color var(--md-sys-motion-duration-medium1) var(--e-std), box-shadow var(--md-sys-motion-duration-medium2) var(--e-std);
+}
+.m3-login-card:has(form:focus-within) {
+  border-color: color-mix(in oklch, var(--md-sys-color-primary) 42%, var(--md-sys-color-outline-variant));
+  box-shadow: var(--md-sys-elevation-level-3), 0 0 0 1px color-mix(in oklch, var(--md-sys-color-primary) 18%, transparent);
+}
+.m3-login-card.is-success {
+  border-color: color-mix(in oklch, var(--md-sys-color-success) 55%, var(--md-sys-color-outline-variant));
+  box-shadow: var(--md-sys-elevation-level-3), 0 0 0 2px color-mix(in oklch, var(--md-sys-color-success) 22%, transparent);
 }
 
-.pin-input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.m3-clock-pill,
+.m3-utility-dock {
+  background-color: color-mix(in oklch, var(--md-sys-color-surface) 84%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .m3-login-card, .m3-clock-pill, .m3-utility-dock { background-color: var(--md-sys-color-surface); }
+}
+
+.m3-brand-seal { transition: transform var(--t-fs); }
+.m3-brand-seal:hover { transform: scale(1.08); }
+.m3-brand-seal:active { transform: scale(0.92); }
+.m3-brand-seal-svg { transition: transform var(--t-ds); }
+.m3-brand-seal-path { transition: d var(--t-fs); }
+
+.m3-atelier-frame {
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  transition: border-radius var(--t-ds), box-shadow var(--md-sys-motion-duration-medium1) var(--e-std), transform var(--t-fs);
+}
+.m3-atelier-frame:hover { border-radius: 14px; box-shadow: var(--md-sys-elevation-level-2); transform: translateY(-2px); }
+.m3-atelier-img { transition: transform var(--md-sys-motion-duration-long2) var(--e-dec); }
+.m3-atelier-frame:hover .m3-atelier-img { transform: scale(1.06); }
+.m3-atelier-veil {
+  background:
+    linear-gradient(to top, color-mix(in oklch, black 62%, transparent) 0%, color-mix(in oklch, black 14%, transparent) 38%, transparent 65%),
+    color-mix(in oklch, var(--md-sys-color-primary) 10%, transparent);
+}
+
+.m3-palette-tray {
+  display: inline-flex;
+  overflow: hidden;
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(8px) scale(0.95);
+  pointer-events: none;
+  transition: max-width var(--t-fs), opacity var(--t-fe), transform var(--t-fs);
+}
+.m3-palette-tray.is-open { max-width: 220px; opacity: 1; transform: translateX(0) scale(1); pointer-events: auto; }
+
+.m3-swatch-dot { transition: transform var(--t-fs), box-shadow var(--md-sys-motion-duration-short3) var(--e-std); }
+.m3-swatch-dot:hover { transform: scale(1.24); }
+.m3-swatch-dot:has(+ .m3-swatch-dot:hover),
+.m3-swatch-dot:hover + .m3-swatch-dot { transform: scale(0.9); }
+.m3-swatch-dot.is-active {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 2px var(--md-sys-color-surface), 0 0 0 4px var(--md-sys-color-primary);
+}
+
+:host ::ng-deep .m3-btn-success-state {
+  background-color: var(--md-sys-color-success) !important;
+  color: var(--md-sys-color-on-success) !important;
+}
+
+.m3-enter-card { animation: m3LoginCardIn var(--md-sys-motion-duration-medium4) var(--e-dec) both; }
+.m3-enter-stagger-1 { animation: m3LoginPopIn var(--t-fs) 40ms both; }
+.m3-enter-stagger-2 { animation: m3LoginRiseIn var(--md-sys-motion-duration-medium2) var(--e-dec) 80ms both; }
+.m3-enter-stagger-3 { animation: m3LoginRiseIn var(--md-sys-motion-duration-medium3) var(--e-dec) 120ms both; }
+.m3-enter-stagger-4 { animation: m3LoginRiseIn var(--md-sys-motion-duration-medium3) var(--e-dec) 150ms both; }
+
+@keyframes m3LoginCardIn { from { opacity: 0; transform: translateY(16px) scale(0.975); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes m3LoginPopIn { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
+@keyframes m3LoginRiseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.animate-shake { animation: shake var(--md-sys-motion-duration-medium2) var(--e-std); }
+
+@media (prefers-reduced-motion: reduce) {
+  .m3-enter-card, .m3-enter-stagger-1, .m3-enter-stagger-2, .m3-enter-stagger-3, .m3-enter-stagger-4, .animate-shake { animation: none; }
+  .m3-login-card, .m3-brand-seal, .m3-brand-seal-svg, .m3-brand-seal-path, .m3-atelier-frame,
+  .m3-atelier-img, .m3-palette-tray, .m3-swatch-dot { transition: none; transform: none; }
 }

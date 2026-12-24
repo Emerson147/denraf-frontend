@@ -1,0 +1,130 @@
+/* =========================================================
+   M3 FOUNDATIONS: INTERACTION & STATE LAYERS
+   m3.material.io/foundations/interaction
+   ========================================================= */
+
+/* --- 1. UNIVERSAL STATE LAYER ENGINE ---
+   Uses `currentColor` so it automatically adapts to on-primary, 
+   on-secondary, or on-surface without hardcoded colors. */
+.state-layer {
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-spring);
+}
+
+.state-layer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-linear);
+}
+
+/* Hover: 8% */
+.state-layer:hover::before {
+  opacity: var(--md-sys-state-hover-state-layer-opacity, 0.08);
+}
+
+/* Focus: 10% */
+.state-layer:focus-visible::before {
+  opacity: var(--md-sys-state-focus-state-layer-opacity, 0.10);
+}
+
+/* Pressed: 12% + Spring Feedback */
+.state-layer:active {
+  transform: scale(0.975);
+}
+
+.state-layer:active::before {
+  opacity: var(--md-sys-state-pressed-state-layer-opacity, 0.12);
+}
+
+/* Dragged: 16% */
+.state-layer.is-dragged::before {
+  opacity: var(--md-sys-state-dragged-state-layer-opacity, 0.16);
+}
+
+/* --- 2. ACCESSIBLE DUAL FOCUS RING ---
+   Ensures WCAG 2.2 AA / AAA compliance across any surface and High Contrast fallback */
+.focus-ring-m3 {
+  outline: none;
+  transition: box-shadow var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard);
+}
+
+.focus-ring-m3:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 2px var(--md-sys-color-surface),
+    0 0 0 4px var(--md-sys-color-primary);
+}
+
+@media (forced-colors: active) {
+  .focus-ring-m3:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
+
+/* --- 3. ACCESSIBLE TOUCH TARGET (48x48dp) & 8dp MINIMUM TARGET SPACING ---
+   Guarantees minimum touchable bounds (48x48dp) even on compact buttons (28px).
+   Uses logical min-inline-size / min-block-size so wider controls scale safely. */
+.touch-target-48 {
+  position: relative;
+  overflow: visible !important;
+}
+
+.touch-target-48::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  pointer-events: auto;
+  z-index: 1;
+}
+
+.touch-gap-8 {
+  gap: 0.5rem;
+}
+
+/* Screen-reader only utility matching modern-web-guidance */
+.sr-only-m3 {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state-layer,
+  .state-layer::before,
+  .focus-ring-m3 {
+    transition-duration: var(--md-sys-motion-duration-short3, 150ms);
+    transition-timing-function: linear;
+  }
+
+  .state-layer:active {
+    transform: none;
+  }
+}
+
+/* Visual inspector for debugging and testing touch targets */
+.touch-target-debug::after {
+  border: 1.5px dashed var(--md-sys-color-primary);
+  background-color: oklch(from var(--md-sys-color-primary) l c h / 0.15);
+}
+

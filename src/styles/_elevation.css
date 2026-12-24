@@ -1,0 +1,43 @@
+:root {
+  /* =========================================================
+     M3 EXPRESSIVE ELEVATION SYSTEM (0dp -> 12dp)
+     References:
+       - m3.material.io/styles/elevation/overview
+       - m3.material.io/styles/elevation/tokens
+     ========================================================= */
+
+  /* --- 1. Canonical Z-Height DP Tokens (md.sys.elevation.level0..5) --- */
+  --md-sys-elevation-level0-dp: 0px;
+  --md-sys-elevation-level1-dp: 1px;
+  --md-sys-elevation-level2-dp: 3px;
+  --md-sys-elevation-level3-dp: 6px;
+  --md-sys-elevation-level4-dp: 8px;
+  --md-sys-elevation-level5-dp: 12px;
+
+  /* --- 2. Ambient + Key Shadows Bound to --md-sys-color-shadow ---
+     Automatically adapts shadow density between Light (0.25) and Dark (0.65) themes. */
+  --md-sys-elevation-level0: none;
+  --md-sys-elevation-level1:
+    0px 1px 3px 1px color-mix(in oklch, var(--md-sys-color-shadow) 28%, transparent),
+    0px 1px 2px 0px color-mix(in oklch, var(--md-sys-color-shadow) 16%, transparent);
+  --md-sys-elevation-level2:
+    0px 2px 6px 2px color-mix(in oklch, var(--md-sys-color-shadow) 36%, transparent),
+    0px 1px 2px 0px color-mix(in oklch, var(--md-sys-color-shadow) 20%, transparent);
+  --md-sys-elevation-level3:
+    0px 4px 8px 3px color-mix(in oklch, var(--md-sys-color-shadow) 44%, transparent),
+    0px 1px 3px 0px color-mix(in oklch, var(--md-sys-color-shadow) 28%, transparent);
+  --md-sys-elevation-level4:
+    0px 6px 10px 4px color-mix(in oklch, var(--md-sys-color-shadow) 52%, transparent),
+    0px 2px 3px 0px color-mix(in oklch, var(--md-sys-color-shadow) 36%, transparent);
+  --md-sys-elevation-level5:
+    0px 8px 12px 6px color-mix(in oklch, var(--md-sys-color-shadow) 60%, transparent),
+    0px 4px 4px 0px color-mix(in oklch, var(--md-sys-color-shadow) 44%, transparent);
+
+  /* --- 3. Hyphenated Aliases --- */
+  --md-sys-elevation-level-0: var(--md-sys-elevation-level0);
+  --md-sys-elevation-level-1: var(--md-sys-elevation-level1);
+  --md-sys-elevation-level-2: var(--md-sys-elevation-level2);
+  --md-sys-elevation-level-3: var(--md-sys-elevation-level3);
+  --md-sys-elevation-level-4: var(--md-sys-elevation-level4);
+  --md-sys-elevation-level-5: var(--md-sys-elevation-level5);
+}

@@ -3,6 +3,10 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { App } from './app';
+import { SalesPort } from './features/sales/domain/sales.port';
+import { SalesHttpAdapter } from './features/sales/infrastructure/sales-http.adapter';
+import { ProductPort } from './features/inventory/domain/product.port';
+import { ProductHttpAdapter } from './features/inventory/infrastructure/product-http.adapter';
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -28,7 +32,13 @@ describe('App', () => {
 
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SalesPort, useClass: SalesHttpAdapter },
+        { provide: ProductPort, useClass: ProductHttpAdapter },
+      ],
     }).compileComponents();
   });
 

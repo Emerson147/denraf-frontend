@@ -5,6 +5,8 @@ import { provideRouter, Router } from '@angular/router';
 import { BackendAuthService } from '../services/backend-auth.service';
 import { authInterceptor } from '../interceptors/auth.interceptor';
 import { ProductService } from '../services/product.service';
+import { ProductPort } from '../../features/inventory/domain/product.port';
+import { ProductHttpAdapter } from '../../features/inventory/infrastructure/product-http.adapter';
 import { environment } from '../../../environments/environment';
 
 function createMemoryStorage(): Storage {
@@ -46,6 +48,7 @@ describe('Phase 0 — Session Lifecycle & Auth Interceptor', () => {
         provideRouter([{ path: 'login', children: [] }]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        { provide: ProductPort, useClass: ProductHttpAdapter },
       ],
     });
 
@@ -122,7 +125,7 @@ describe('Phase 0 — Session Lifecycle & Auth Interceptor', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/login']);
   });
 
-  it('does not fetch products when unauthenticated and clears them on logout', () => {
+  it('does not fetch products when unauthenticated and clears them on logout', async () => {
     const productService = TestBed.inject(ProductService);
     TestBed.flushEffects();
 
@@ -159,7 +162,9 @@ describe('Phase 0 — Session Lifecycle & Auth Interceptor', () => {
         },
       ],
     });
-    expect(productService.products().length).toBe(1);
+    await vi.waitFor(() => {
+      expect(productService.products().length).toBe(1);
+    });
 
     // Al cerrar sesión: limpia los productos en memoria
     authService.logout();

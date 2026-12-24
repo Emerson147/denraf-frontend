@@ -1,8 +1,7 @@
 import { Injectable, inject, signal, effect, untracked } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
 import { catchError, of, tap } from 'rxjs';
 import { BackendAuthService } from './backend-auth.service';
+import { ApiService } from './api.service';
 
 export interface BusinessConfig {
   id?: string;
@@ -47,9 +46,8 @@ export interface BusinessConfig {
   providedIn: 'root'
 })
 export class SettingsService {
-  private http = inject(HttpClient);
+  private api = inject(ApiService);
   private authService = inject(BackendAuthService);
-  private apiUrl = `${environment.apiUrl}/settings`;
 
   // Estado reactivo global accesible en cualquier componente
   config = signal<BusinessConfig | null>(null);
@@ -68,15 +66,15 @@ export class SettingsService {
   }
 
   loadConfig() {
-    return this.http.get<BusinessConfig>(this.apiUrl).pipe(
+    return this.api.get<BusinessConfig>('settings').pipe(
       tap((data) => this.config.set(data)),
       catchError(() => of(null))
     );
   }
 
   updateConfig(newConfig: BusinessConfig) {
-    return this.http.put<BusinessConfig>(this.apiUrl, newConfig).pipe(
-      tap(data => this.config.set(data))
+    return this.api.put<BusinessConfig>('settings', newConfig).pipe(
+      tap((data) => this.config.set(data))
     );
   }
 

@@ -1,11 +1,9 @@
 import { Injectable, signal, inject, computed } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { InventoryMovement } from '../models';
+import { InventoryMovement, SpringPage } from '../models';
 import { ErrorHandlerService } from './error-handler.service';
-import { ToastService } from './toast.service';
-import { environment } from '../../../environments/environment';
 import { firstValueFrom } from 'rxjs';
 import { ProductService } from './product.service';
+import { ApiService } from './api.service';
 
 /**
  * 🚀 InventoryMovementService - Gestión Paginada desde Spring Boot
@@ -19,12 +17,9 @@ import { ProductService } from './product.service';
   providedIn: 'root',
 })
 export class InventoryMovementService {
-  private http = inject(HttpClient);
+  private api = inject(ApiService);
   private errorHandler = inject(ErrorHandlerService);
-  private toastService = inject(ToastService);
   private productService = inject(ProductService);
-
-  private readonly API_URL = `${environment.apiUrl}/movimientos`;
 
   // --- ESTADO REACTIVO PAGINADO ---
   private movementsSignal = signal<InventoryMovement[]>([]);
@@ -49,34 +44,31 @@ export class InventoryMovementService {
    */
   async fetchPaginatedMovements(page: number = 0, size: number = this.pageSize(), type?: string): Promise<void> {
     this.isLoading.set(true);
-    let params = new HttpParams()
-      .set('page', page.toString())
-      .set('size', size.toString())
-      .set('sortBy', 'createdAt')
-      .set('sortDir', 'desc');
-
-    if (type) {
-      params = params.set('type', type);
-      this.currentTypeFilter.set(type);
-    } else {
-      this.currentTypeFilter.set(null);
-    }
+    this.currentTypeFilter.set(type ?? null);
 
     try {
-      const response = await firstValueFrom(this.http.get<any>(this.API_URL, { params }));
+      const response = await firstValueFrom(
+        this.api.get<SpringPage<InventoryMovement> | InventoryMovement[]>('movimientos', {
+          page,
+          size,
+          sortBy: 'createdAt',
+          sortDir: 'desc',
+          type,
+        })
+      );
       const isArray = Array.isArray(response);
-      
-      const items = isArray ? response : (response.content || []);
+
+      const items = isArray ? response : response.content || [];
       this.movementsSignal.set(items);
-      
-      const totalCount = Math.max(response.totalElements || 0, items.length);
+
+      const totalCount = isArray ? items.length : Math.max(response.totalElements || 0, items.length);
       this.totalElements.set(totalCount);
-      
-      this.totalPages.set(response.totalPages || (isArray ? 1 : 0));
-      this.currentPage.set(response.number || 0);
-      this.pageSize.set(response.size || 20);
+
+      this.totalPages.set(isArray ? 1 : response.totalPages || 0);
+      this.currentPage.set(isArray ? 0 : response.number || 0);
+      this.pageSize.set(isArray ? size : response.size || 20);
     } catch (error) {
-      this.errorHandler.handleError(error as any, 'Error cargando historial de movimientos');
+      this.errorHandler.handleError(error as Error, 'Error cargando historial de movimientos');
     } finally {
       this.isLoading.set(false);
     }
@@ -128,7 +120,7 @@ export class InventoryMovementService {
       };
 
       const result = await firstValueFrom(
-        this.http.post<InventoryMovement>(this.API_URL, payload)
+        this.api.post<InventoryMovement>('movimientos', payload)
       );
 
       // Actualizar la grilla trayendo la página 0 (para ver el nuevo)

@@ -678,88 +678,15 @@
       (ticketSent)="onTicketSent()"
     ></app-ui-ticket>
 
-    <!-- Toast de notificaciones -->
-    @if (showToast()) {
-      <div class="fixed bottom-6 right-6 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 px-5 py-3 rounded-xl shadow-2xl animate-in slide-in-from-bottom-2 z-50 flex items-center gap-3">
-        <span class="material-symbols-outlined text-lg">{{ toastIcon() }}</span>
-        <span class="text-sm font-medium">{{ toastMessage() }}</span>
-      </div>
-    }
-
-    <!-- Modal selector de variantes -->
-    <app-ui-animated-dialog 
-      [isOpen]="variantSelectorOpen()" 
-      (isOpenChange)="variantSelectorOpen.set($event)"
-      [maxWidth]="'sm'"
-    >
-      @if (selectedProductForVariant()) {
-        <div class="space-y-6">
-          <!-- Imagen del producto -->
-          <div class="flex items-center gap-4 pb-4 border-b border-stone-100 dark:border-stone-800">
-            <div class="h-16 w-16 rounded-xl bg-stone-50 dark:bg-stone-900 overflow-hidden shrink-0">
-              <img 
-                [src]="selectedProductForVariant()!.image" 
-                [alt]="selectedProductForVariant()!.name"
-                loading="lazy"
-                class="h-full w-full object-cover"
-              />
-            </div>
-            <div>
-              <h3 class="text-sm font-bold text-stone-900 dark:text-stone-100 leading-tight">{{ selectedProductForVariant()!.name }}</h3>
-              <p class="text-sm font-bold text-stone-500 mt-0.5">S/ {{ selectedProductForVariant()!.price | number:'1.2-2' }}</p>
-            </div>
-          </div>
-
-          <!-- Lista de variantes minimalista -->
-          <div class="space-y-2">
-            <p class="text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-widest mb-3">Variantes Disponibles</p>
-            <div class="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto no-scrollbar">
-              @for (variant of selectedProductForVariant()!.variants; track variant.id) {
-                <button
-                  type="button"
-                  (click)="selectVariant(variant)"
-                  [disabled]="variant.stock === 0"
-                  class="w-full text-left transition-all duration-200"
-                  [ngClass]="variant.stock === 0 ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'"
-                >
-                  <div 
-                    class="p-3 rounded-xl border transition-colors flex flex-col gap-1"
-                    [ngClass]="selectedVariant()?.id === variant.id 
-                      ? 'border-stone-900 dark:border-white bg-stone-900 dark:bg-white text-white dark:text-stone-900' 
-                      : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-[#111111] hover:border-stone-400 text-stone-900 dark:text-stone-100'"
-                  >
-                    <span class="font-bold text-xs">{{ variant.size }} • {{ variant.color }}</span>
-                    <span class="text-[10px] opacity-70">
-                      {{ variant.stock === 0 ? 'Agotado' : variant.stock + ' disp.' }}
-                    </span>
-                  </div>
-                </button>
-              }
-            </div>
-          </div>
-
-          <!-- Botón de confirmación minimalista -->
-          <button
-            type="button"
-            (click)="confirmVariantSelection()"
-            [disabled]="!selectedVariant() || selectedVariant()!.stock === 0"
-            class="w-full py-3 rounded-xl font-medium text-sm transition-all duration-500 shadow-sm"
-            [ngClass]="selectedVariant() && selectedVariant()!.stock > 0
-              ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-black dark:hover:bg-stone-200 hover:shadow-md active:scale-[0.98]'
-              : 'bg-stone-100 dark:bg-stone-800 text-stone-400 dark:text-stone-500 cursor-not-allowed'"
-          >
-            @if (selectedVariant()) {
-              <span class="flex items-center justify-center gap-2">
-                <span class="material-symbols-outlined text-base">add_shopping_cart</span>
-                <span>Agregar al Carrito</span>
-              </span>
-            } @else {
-              Selecciona una variante
-            }
-          </button>
-        </div>
-      }
-    </app-ui-animated-dialog>
+    <!-- Modal selector de variantes (Presentacional) -->
+    <app-pos-variant-modal
+      [isOpen]="variantSelectorOpen()"
+      [product]="selectedProductForVariant()"
+      [selectedVariant]="selectedVariant()"
+      (variantSelected)="selectVariant($event)"
+      (confirmed)="confirmVariantSelection()"
+      (closed)="variantSelectorOpen.set(false)"
+    ></app-pos-variant-modal>
 
     <!-- Modal Confirmador de Limpieza de Carrito (Zen Style) -->
     <app-ui-animated-dialog 
@@ -799,66 +726,11 @@
       </div>
     </app-ui-animated-dialog>
 
-    <!-- Modal Registro Rápido Cliente Nuevo -->
-    <app-ui-animated-dialog 
-      [isOpen]="showNewClientModal()" 
-      (isOpenChange)="showNewClientModal.set($event)"
-      [maxWidth]="'sm'"
-    >
-      <div class="space-y-5">
-        <div class="flex items-center gap-3 border-b border-stone-100 dark:border-stone-700 pb-4">
-          <div class="w-10 h-10 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center">
-            <span class="material-symbols-outlined text-stone-600 dark:text-stone-300">person_add</span>
-          </div>
-          <div>
-            <h2 class="text-lg font-bold text-stone-800 dark:text-stone-100">Cliente Nuevo</h2>
-            <p class="text-[10px] text-stone-500 uppercase tracking-widest font-bold">Registro en Caja</p>
-          </div>
-        </div>
-
-        @if (newClientError()) {
-          <div class="px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600">
-            {{ newClientError() }}
-          </div>
-        }
-
-        <div class="space-y-4">
-          <div class="space-y-1.5">
-            <label class="text-xs font-bold text-stone-700 dark:text-stone-300">Nombre Completo <span class="text-red-500">*</span></label>
-            <input 
-              type="text" 
-              [(ngModel)]="newClientName"
-              placeholder="Ej. Juan Pérez"
-              class="w-full px-4 py-2.5 bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl focus:ring-2 focus:ring-stone-400 outline-none text-sm"
-              autofocus
-            />
-          </div>
-          <div class="space-y-1.5">
-            <label class="text-xs font-bold text-stone-700 dark:text-stone-300">Celular o Teléfono <span class="text-red-500">*</span></label>
-            <input 
-              type="tel" 
-              [(ngModel)]="newClientPhone"
-              placeholder="Ej. 988..."
-              class="w-full px-4 py-2.5 bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl focus:ring-2 focus:ring-stone-400 outline-none text-sm"
-            />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3 pt-3">
-          <button 
-            type="button"
-            (click)="showNewClientModal.set(false)"
-            class="px-4 py-3 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 font-bold text-sm rounded-xl hover:bg-stone-50 transition-all"
-          >
-            CANCELAR
-          </button>
-          <button 
-            type="button"
-            (click)="saveNewClient()"
-            class="px-4 py-3 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-bold text-sm rounded-xl hover:bg-black transition-all shadow-lg shadow-stone-900/20 active:scale-95"
-          >
-            GUARDAR
-          </button>
-        </div>
-      </div>
-    </app-ui-animated-dialog>
+    <!-- Modal Registro Rápido Cliente Nuevo (Presentacional) -->
+    <app-pos-client-modal
+      [isOpen]="showNewClientModal()"
+      [initialName]="clientSearchQuery()"
+      [errorMessage]="newClientError()"
+      (saved)="saveNewClient($event)"
+      (closed)="showNewClientModal.set(false)"
+    ></app-pos-client-modal>

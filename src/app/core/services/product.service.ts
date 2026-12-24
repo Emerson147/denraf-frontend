@@ -1,23 +1,18 @@
 import { Injectable, signal, computed, inject, effect, untracked } from '@angular/core';
 import { Product } from '../models';
 import { ErrorHandlerService } from './error-handler.service';
-import { ApiService } from './api.service';
 import { BackendAuthService } from './backend-auth.service';
+import { ProductPort } from '../../features/inventory/domain/product.port';
 
 /**
- * 🚀 ProductService - API REST Architecture
- * 
- * Estrategia:
- * 1. API Rest como fuente de verdad
- * 2. Actualizaciones optimistas en el cliente
- * 3. Actualizaciones en background a la DB sin bloquear la UI
+ * Reactive Product catalog facade delegating persistence to ProductPort (Hexagonal Architecture).
  */
 @Injectable({
   providedIn: 'root',
 })
 export class ProductService {
   private errorHandler = inject(ErrorHandlerService);
-  private api = inject(ApiService);
+  private productPort = inject(ProductPort);
   private authService = inject(BackendAuthService);
 
   // Fuente única de verdad - Todos los productos del sistema
@@ -43,36 +38,22 @@ export class ProductService {
     });
   }
 
-  private mapProductsResponse(response: any): Product[] {
-    const rawProducts = response && response.content ? response.content : response;
-    return (rawProducts || []).map((p: any) => {
-      const calculatedStock =
-        p.variants && p.variants.length > 0
-          ? p.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0)
-          : p.stock || 0;
-      return {
-        ...p,
-        stock: calculatedStock,
-      };
-    });
-  }
-
   /**
-   * Cargar productos desde API
+   * Cargar productos desde ProductPort
    */
   private loadProducts(): void {
     this.isLoading.set(true);
-    this.api.get<any>('productos?size=1000').subscribe({
-      next: (response) => {
-        this.productsSignal.set(this.mapProductsResponse(response));
+    this.productPort
+      .fetchAll()
+      .then((products) => {
+        this.productsSignal.set(products);
         this.isLoading.set(false);
-      },
-      error: (error) => {
+      })
+      .catch((error) => {
         console.error('❌ Error cargando productos:', error);
         this.errorHandler.handleError(error instanceof Error ? error : new Error(String(error)));
         this.isLoading.set(false);
-      }
-    });
+      });
   }
 
   // ✅ API pública para acceder a productos
@@ -105,21 +86,15 @@ export class ProductService {
   async forceSync(): Promise<void> {
     if (!this.authService.isAuthenticated()) return;
     this.isSyncing.set(true);
-    return new Promise((resolve) => {
-      this.api.get<any>('productos?size=1000').subscribe({
-        next: (response) => {
-          this.productsSignal.set(this.mapProductsResponse(response));
-          this.isSyncing.set(false);
-          resolve();
-        },
-        error: (error) => {
-          console.error('❌ Error forzando sync:', error);
-          this.errorHandler.handleError(error instanceof Error ? error : new Error(String(error)));
-          this.isSyncing.set(false);
-          resolve();
-        }
-      });
-    });
+    try {
+      const products = await this.productPort.fetchAll();
+      this.productsSignal.set(products);
+    } catch (error) {
+      console.error('❌ Error forzando sync:', error);
+      this.errorHandler.handleError(error instanceof Error ? error : new Error(String(error)));
+    } finally {
+      this.isSyncing.set(false);
+    }
   }
 
   /**
@@ -214,12 +189,9 @@ export class ProductService {
           // Optimista
           this.productsSignal.set(updatedProducts);
 
-          // 🔄 Sincronizar cambio de stock con Backend en background
-          this.api.put(`productos/${productId}`, updatedProduct).subscribe({
-            error: (err) => {
-              console.error('❌ Error al actualizar stock en el servidor:', err);
-              // Si se requiere en el futuro, revertir la UI aquí en caso de fallo
-            }
+          // Sincronizar cambio de stock con Backend en background
+          this.productPort.update(productId, updatedProduct).catch((err) => {
+            console.error('❌ Error al actualizar stock en el servidor:', err);
           });
 
           return true;
@@ -266,20 +238,19 @@ export class ProductService {
         // Agregar optimista
         this.productsSignal.update((products) => [...products, newProduct]);
 
-        // 🔄 Guardar en el Backend en background
-        this.api.post<Product>('productos', newProduct).subscribe({
-          next: (savedProduct) => {
-            // Si la base de datos devuelve un ID distinto u otros datos, lo actualizamos localmente
+        // Guardar en el Backend en background
+        this.productPort
+          .create(newProduct)
+          .then((savedProduct) => {
             if (savedProduct && savedProduct.id && savedProduct.id !== newProduct.id) {
               this.productsSignal.update((products) =>
                 products.map((p) => (p.id === newProduct.id ? { ...savedProduct } : p))
               );
             }
-          },
-          error: (err) => {
+          })
+          .catch((err) => {
             console.error('❌ Error creando producto en API:', err);
-          }
-        });
+          });
 
         return newProduct;
       },
@@ -316,27 +287,25 @@ export class ProductService {
           // Actualizar en interfaz de manera optimista
           this.productsSignal.set(updatedProducts);
 
-          // 🔄 Actualizar en Background
-          this.api.put(`productos/${id}`, updatedProducts[index]).subscribe({
-            error: (err) => {
-              console.error(`❌ Error actualizando producto ${id} en API:`, err);
-              
-              // Revertir cambio optimista (Rollback)
-              const currentProducts = this.productsSignal();
-              const rollbackProducts = [...currentProducts];
-              const rollIndex = rollbackProducts.findIndex(p => p.id === id);
-              if (rollIndex !== -1) {
-                rollbackProducts[rollIndex] = originalProduct;
-                this.productsSignal.set(rollbackProducts);
-              }
+          // Actualizar en Background con rollback en caso de fallo
+          this.productPort.update(id, updatedProducts[index]).catch((err) => {
+            console.error(`❌ Error actualizando producto ${id} en API:`, err);
 
-              // Mostrar la alerta al usuario
-              this.errorHandler.handleError(
-                new Error('No se pudo guardar el producto en el servidor. Los cambios han sido revertidos.'),
-                'Sincronización con el servidor',
-                'high'
-              );
+            const currentProducts = this.productsSignal();
+            const rollbackProducts = [...currentProducts];
+            const rollIndex = rollbackProducts.findIndex((p) => p.id === id);
+            if (rollIndex !== -1) {
+              rollbackProducts[rollIndex] = originalProduct;
+              this.productsSignal.set(rollbackProducts);
             }
+
+            this.errorHandler.handleError(
+              new Error(
+                'No se pudo guardar el producto en el servidor. Los cambios han sido revertidos.'
+              ),
+              'Sincronización con el servidor',
+              'high'
+            );
           });
           
           return true;
@@ -369,10 +338,8 @@ export class ProductService {
           const filtered = products.filter((p) => p.id !== id);
           this.productsSignal.set(filtered);
 
-          // 🔄 Actualización en backend en background (usaremos DELETE o un PUT dependiendo de cómo lo maneje tu backend)
-          // La interfaz previa no indicaba el endpoint, se asume estándar:
-          this.api.delete(`productos/${id}`).subscribe({
-            error: (err) => console.error(`❌ Error eliminando producto archivado ${id}:`, err)
+          this.productPort.remove(id).catch((err) => {
+            console.error(`❌ Error eliminando producto archivado ${id}:`, err);
           });
           
           console.log(`✅ Producto ${id} eliminado/archivado correctamente`);

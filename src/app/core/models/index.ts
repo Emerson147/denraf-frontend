@@ -2,6 +2,14 @@
 // MODELOS PRINCIPALES DE DENRAF
 // ============================================
 
+export interface SpringPage<T> {
+  content: T[];
+  totalElements?: number;
+  totalPages?: number;
+  number?: number;
+  size?: number;
+}
+
 export interface ProductVariant {
   id: string;
   size: string;
@@ -257,25 +265,6 @@ export interface UserStats {
   totalSalesCompleted: number;
   totalRevenueGenerated: number;
   joinedAt: Date;
-}
-
-// ============================================
-// AUTENTICACIÓN & USUARIOS
-// ============================================
-
-export interface User {
-  id: string;
-  name: string;
-  role: 'admin' | 'vendor';
-  pin: string; // PIN de 4 dígitos
-  avatar?: string;
-  email?: string;
-  createdAt: Date;
-}
-
-export interface AuthState {
-  currentUser: User | null;
-  isAuthenticated: boolean;
 }
 
 // ============================================

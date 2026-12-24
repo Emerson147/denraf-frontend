@@ -1,9 +1,8 @@
 import { Injectable, signal, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { ErrorHandlerService } from './error-handler.service';
 import { ToastService } from './toast.service';
+import { ApiService, QueryParams } from './api.service';
 
 export interface ReporteVentas {
   ingresosTotales: number;
@@ -56,11 +55,9 @@ export interface ReporteVentas {
   providedIn: 'root'
 })
 export class ReportService {
-  private http = inject(HttpClient);
+  private api = inject(ApiService);
   private errorHandler = inject(ErrorHandlerService);
   private toastService = inject(ToastService);
-  
-  private readonly API_URL = `${environment.apiUrl}/reportes`;
 
   // Estado Central
   public reportData = signal<ReporteVentas | null>(null);
@@ -79,22 +76,13 @@ export class ReportService {
     this.currentHasta.set(endDate || null);
 
     try {
-      let params = new HttpParams();
-      let requestUrl = this.API_URL;
+      const params: QueryParams = {
+        periodo,
+        desde: periodo !== 'hoy' && startDate && endDate ? `${startDate}T00:00:00` : undefined,
+        hasta: periodo !== 'hoy' && startDate && endDate ? `${endDate}T23:59:59` : undefined,
+      };
 
-      if (periodo === 'hoy') {
-        params = params.set('periodo', 'hoy');
-      } else {
-        params = params.set('periodo', periodo);
-        if (startDate && endDate) {
-          params = params.set('desde', startDate + 'T00:00:00');
-          params = params.set('hasta', endDate + 'T23:59:59');
-        }
-      }
-
-      const response = await firstValueFrom(
-        this.http.get<ReporteVentas>(requestUrl, { params })
-      );
+      const response = await firstValueFrom(this.api.get<ReporteVentas>('reportes', params));
       this.reportData.set(response);
     } catch (error) {
       this.errorHandler.handleError(error as any, 'Error cargando datos del reporte');
@@ -108,25 +96,28 @@ export class ReportService {
    */
   descargarExcel() {
     this.toastService.info('Generando Excel en el servidor...', 3000, { title: 'Exportar' });
-    
-    let url = `${this.API_URL}/exportar/excel?periodo=${this.currentPeriod()}`;
-    if (this.currentPeriod() === 'custom' && this.currentDesde() && this.currentHasta()) {
-      url += `&desde=${this.currentDesde()}T00:00:00&hasta=${this.currentHasta()}T23:59:59`;
-    }
 
-    this.http.get(url, { responseType: 'blob' })
-      .subscribe({
-        next: (blob) => {
-          const dlUrl = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.style.display = 'none';
-          a.href = dlUrl;
-          a.download = `reporte-denraf-${this.currentPeriod()}.xlsx`;
-          a.click();
-          window.URL.revokeObjectURL(dlUrl);
-          this.toastService.success('Excel descargado correctamente');
-        },
-        error: (err) => this.errorHandler.handleError(err?.message || 'Error desconocido', 'Error descargando Excel')
-      });
+    const isCustom =
+      this.currentPeriod() === 'custom' && this.currentDesde() && this.currentHasta();
+    const params: QueryParams = {
+      periodo: this.currentPeriod(),
+      desde: isCustom ? `${this.currentDesde()}T00:00:00` : undefined,
+      hasta: isCustom ? `${this.currentHasta()}T23:59:59` : undefined,
+    };
+
+    this.api.getBlob('reportes/exportar/excel', params).subscribe({
+      next: (blob) => {
+        const dlUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = dlUrl;
+        a.download = `reporte-denraf-${this.currentPeriod()}.xlsx`;
+        a.click();
+        window.URL.revokeObjectURL(dlUrl);
+        this.toastService.success('Excel descargado correctamente');
+      },
+      error: (err) =>
+        this.errorHandler.handleError(err?.message || 'Error desconocido', 'Error descargando Excel'),
+    });
   }
 }

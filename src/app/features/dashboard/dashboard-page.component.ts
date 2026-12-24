@@ -9,6 +9,7 @@ import {
 import { Period } from '../../shared/ui/period-selector/period-selector.component';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { ApexChartConfigService } from '../../core/services/apex-chart-config.service';
+import { toLocalDateString } from '../../core/utils/date.utils';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -146,12 +147,8 @@ export class DashboardPageComponent implements OnInit {
     } else if (period.option === 'month') {
       this.dashboardService.fetchDashboardData('mes');
     } else if (period.option === 'custom') {
-      const toLocalDateStr = (d: Date) => {
-        const pad = (n: number) => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-      };
-      const startStr = toLocalDateStr(period.startDate);
-      const endStr = toLocalDateStr(period.endDate);
+      const startStr = toLocalDateString(period.startDate);
+      const endStr = toLocalDateString(period.endDate);
       this.dashboardService.fetchDashboardData('custom', startStr, endStr);
     }
   }

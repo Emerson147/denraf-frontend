@@ -1,18 +1,16 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
 import { DashboardResponse } from '../models';
 import { finalize, tap } from 'rxjs/operators';
 import { firstValueFrom } from 'rxjs';
 import { ToastService } from './toast.service';
+import { ApiService, QueryParams } from './api.service';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class DashboardService {
-  private http = inject(HttpClient);
+  private api = inject(ApiService);
   private toastService = inject(ToastService);
-  private baseUrl = `${environment.apiUrl}/dashboard`;
 
   // Estado reactivo (Signal)
   public dashboardData = signal<DashboardResponse | null>(null);
@@ -20,27 +18,27 @@ export class DashboardService {
 
   /**
    * Obtiene los datos del dashboard calculados por el backend.
-   * @param periodo puede ser 'hoy', 'semana', 'mes', 'anio'
+   * @param periodo puede ser 'hoy', 'semana', 'mes', 'anio' o 'custom'
    */
-  async fetchDashboardData(periodo: string = 'semana', startDate?: string, endDate?: string): Promise<void> {
+  async fetchDashboardData(
+    periodo: string = 'semana',
+    startDate?: string,
+    endDate?: string
+  ): Promise<void> {
     this.isLoading.set(true);
 
     try {
-      let params = new HttpParams();
-      
-      // Manejo estricto de la API en base a la línea 24 y 32 del Controller Java
-      let requestUrl = this.baseUrl;
-      if (periodo === 'hoy') {
-        requestUrl = `${this.baseUrl}/hoy`;
-      } else {
-        params = params.set('periodo', periodo);
-        if (startDate && endDate) {
-          params = params.set('fechaInicio', startDate);
-          params = params.set('fechaFin', endDate);
-        }
-      }
+      const endpoint = periodo === 'hoy' ? 'dashboard/hoy' : 'dashboard';
+      const params: QueryParams =
+        periodo === 'hoy'
+          ? {}
+          : {
+              periodo,
+              fechaInicio: startDate,
+              fechaFin: endDate,
+            };
 
-      const request = this.http.get<DashboardResponse>(requestUrl, { params }).pipe(
+      const request = this.api.get<DashboardResponse>(endpoint, params).pipe(
         tap((data) => this.dashboardData.set(data)),
         finalize(() => this.isLoading.set(false))
       );

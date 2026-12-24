@@ -86,7 +86,7 @@ export class NotificationEngineService {
     effect(() => {
       const todaySales = this.sales.todaySales();
       const todayRevenue = this.sales.todayRevenue();
-      const allSales = this.sales.sales();
+      const allSales = this.sales.allSales();
       const isLoading = this.sales.isLoading();
 
       if (isLoading) return;

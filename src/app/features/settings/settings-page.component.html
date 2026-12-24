@@ -89,31 +89,31 @@
                   <p class="text-xs text-stone-400 mt-0.5">Pega la URL pública del logo (Cloudinary, Drive, etc.)</p>
                 </div>
               </div>
-              <app-ui-input [(ngModel)]="form().logoUrl" placeholder="https://res.cloudinary.com/..."></app-ui-input>
+              <app-ui-input [ngModel]="form().logoUrl" (ngModelChange)="updateField('logoUrl', $event)" placeholder="https://res.cloudinary.com/..."></app-ui-input>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div class="space-y-1">
                 <app-ui-label>Nombre Comercial</app-ui-label>
-                <app-ui-input [(ngModel)]="form().businessName" placeholder="Ej: Importaciones DenRaf"></app-ui-input>
+                <app-ui-input [ngModel]="form().businessName" (ngModelChange)="updateField('businessName', $event)" placeholder="Ej: Importaciones DenRaf"></app-ui-input>
               </div>
               <div class="space-y-1">
                 <app-ui-label>RUC / NIT</app-ui-label>
-                <app-ui-input [(ngModel)]="form().ruc" placeholder="20123456789"></app-ui-input>
+                <app-ui-input [ngModel]="form().ruc" (ngModelChange)="updateField('ruc', $event)" placeholder="20123456789"></app-ui-input>
               </div>
               <div class="space-y-1">
                 <app-ui-label>Teléfono</app-ui-label>
-                <app-ui-input [(ngModel)]="form().phone" placeholder="+51 987 654 321"></app-ui-input>
+                <app-ui-input [ngModel]="form().phone" (ngModelChange)="updateField('phone', $event)" placeholder="+51 987 654 321"></app-ui-input>
               </div>
               <div class="space-y-1">
                 <app-ui-label>IGV / Impuesto (%)</app-ui-label>
-                <app-ui-input [(ngModel)]="form().taxPercent" type="number"></app-ui-input>
+                <app-ui-input [ngModel]="form().taxPercent" (ngModelChange)="updateNumberField('taxPercent', $event)" type="number"></app-ui-input>
               </div>
             </div>
 
             <div class="space-y-1">
               <app-ui-label>Dirección Fiscal</app-ui-label>
-              <app-ui-input [(ngModel)]="form().address" placeholder="Av. Siempre Viva 123, Lima"></app-ui-input>
+              <app-ui-input [ngModel]="form().address" (ngModelChange)="updateField('address', $event)" placeholder="Av. Siempre Viva 123, Lima"></app-ui-input>
             </div>
 
             <!-- Moneda -->
@@ -138,7 +138,7 @@
             <!-- Pie de ticket -->
             <div class="space-y-1">
               <app-ui-label>Mensaje Pie de Ticket</app-ui-label>
-              <app-ui-input [(ngModel)]="form().ticketFooterMessage" placeholder="¡Gracias por su preferencia! No se aceptan devoluciones..."></app-ui-input>
+              <app-ui-input [ngModel]="form().ticketFooterMessage" (ngModelChange)="updateField('ticketFooterMessage', $event)" placeholder="¡Gracias por su preferencia! No se aceptan devoluciones..."></app-ui-input>
               <p class="text-xs text-stone-400 mt-1">Aparece al final del comprobante impreso.</p>
             </div>
           </div>
@@ -158,7 +158,7 @@
 
             <div class="space-y-1">
               <app-ui-label>Impresora Predeterminada</app-ui-label>
-              <app-ui-input [(ngModel)]="form().ticketPrinter" placeholder="Ej: EPSON TM-T20III"></app-ui-input>
+              <app-ui-input [ngModel]="form().ticketPrinter" (ngModelChange)="updateField('ticketPrinter', $event)" placeholder="Ej: EPSON TM-T20III"></app-ui-input>
             </div>
 
             <!-- Toggles -->
@@ -185,7 +185,7 @@
             <div class="grid grid-cols-2 gap-4">
               <div class="space-y-1">
                 <app-ui-label>Umbral Stock Bajo (unidades)</app-ui-label>
-                <app-ui-input [(ngModel)]="form().lowStockThreshold" type="number"></app-ui-input>
+                <app-ui-input [ngModel]="form().lowStockThreshold" (ngModelChange)="updateNumberField('lowStockThreshold', $event)" type="number"></app-ui-input>
               </div>
             </div>
           </div>
@@ -215,11 +215,11 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="space-y-1">
                   <app-ui-label>Teléfono Yape</app-ui-label>
-                  <app-ui-input [(ngModel)]="form().yapePhone" placeholder="+51 987 654 321"></app-ui-input>
+                  <app-ui-input [ngModel]="form().yapePhone" (ngModelChange)="updateField('yapePhone', $event)" placeholder="+51 987 654 321"></app-ui-input>
                 </div>
                 <div class="space-y-1">
                   <app-ui-label>URL de imagen QR</app-ui-label>
-                  <app-ui-input [(ngModel)]="form().yapeQrUrl" placeholder="https://..."></app-ui-input>
+                  <app-ui-input [ngModel]="form().yapeQrUrl" (ngModelChange)="updateField('yapeQrUrl', $event)" placeholder="https://..."></app-ui-input>
                 </div>
               </div>
               @if (form().yapeQrUrl) {
@@ -241,11 +241,11 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="space-y-1">
                   <app-ui-label>Teléfono Plin</app-ui-label>
-                  <app-ui-input [(ngModel)]="form().plinPhone" placeholder="+51 987 654 321"></app-ui-input>
+                  <app-ui-input [ngModel]="form().plinPhone" (ngModelChange)="updateField('plinPhone', $event)" placeholder="+51 987 654 321"></app-ui-input>
                 </div>
                 <div class="space-y-1">
                   <app-ui-label>URL de imagen QR</app-ui-label>
-                  <app-ui-input [(ngModel)]="form().plinQrUrl" placeholder="https://..."></app-ui-input>
+                  <app-ui-input [ngModel]="form().plinQrUrl" (ngModelChange)="updateField('plinQrUrl', $event)" placeholder="https://..."></app-ui-input>
                 </div>
               </div>
               @if (form().plinQrUrl) {
@@ -286,11 +286,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div class="space-y-1">
                 <app-ui-label>Tipo de Cambio USD → PEN</app-ui-label>
-                <app-ui-input [(ngModel)]="form().exchangeRateUSD" type="number"></app-ui-input>
+                <app-ui-input [ngModel]="form().exchangeRateUSD" (ngModelChange)="updateNumberField('exchangeRateUSD', $event)" type="number"></app-ui-input>
               </div>
               <div class="space-y-1">
                 <app-ui-label>Tipo de Cambio EUR → PEN</app-ui-label>
-                <app-ui-input [(ngModel)]="form().exchangeRateEUR" type="number"></app-ui-input>
+                <app-ui-input [ngModel]="form().exchangeRateEUR" (ngModelChange)="updateNumberField('exchangeRateEUR', $event)" type="number"></app-ui-input>
               </div>
             </div>
 

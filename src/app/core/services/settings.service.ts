@@ -1,7 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, effect, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { tap } from 'rxjs';
+import { catchError, of, tap } from 'rxjs';
+import { BackendAuthService } from './backend-auth.service';
 
 export interface BusinessConfig {
   id?: string;
@@ -47,18 +48,29 @@ export interface BusinessConfig {
 })
 export class SettingsService {
   private http = inject(HttpClient);
+  private authService = inject(BackendAuthService);
   private apiUrl = `${environment.apiUrl}/settings`;
 
   // Estado reactivo global accesible en cualquier componente
   config = signal<BusinessConfig | null>(null);
 
   constructor() {
-    this.loadConfig().subscribe();
+    effect(() => {
+      const user = this.authService.currentUser();
+      untracked(() => {
+        if (user) {
+          this.loadConfig().subscribe();
+        } else {
+          this.config.set(null);
+        }
+      });
+    });
   }
 
   loadConfig() {
     return this.http.get<BusinessConfig>(this.apiUrl).pipe(
-      tap(data => this.config.set(data))
+      tap((data) => this.config.set(data)),
+      catchError(() => of(null))
     );
   }
 

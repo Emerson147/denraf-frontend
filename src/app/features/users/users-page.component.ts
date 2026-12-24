@@ -35,12 +35,24 @@ export class UsersPageComponent implements OnInit {
   confirmDeleteId = signal<string | null>(null);
   
   // Form state
-  formData = signal({
+  formData = signal<{
+    nombre: string;
+    email: string;
+    password: string;
+    rol: 'ADMIN' | 'VENDEDOR';
+  }>({
     nombre: '',
     email: '',
     password: '',
-    rol: 'VENDEDOR' as 'ADMIN' | 'VENDEDOR'
+    rol: 'VENDEDOR',
   });
+
+  updateFormField<K extends 'nombre' | 'email' | 'password' | 'rol'>(
+    field: K,
+    value: K extends 'rol' ? 'ADMIN' | 'VENDEDOR' : string
+  ) {
+    this.formData.update((current) => ({ ...current, [field]: value }));
+  }
   
   formError = signal('');
   isSaving = signal(false);

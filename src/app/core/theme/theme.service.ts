@@ -2,21 +2,22 @@ import { Injectable, signal, effect, inject } from '@angular/core';
 import { StorageService } from '../services/storage.service';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ThemeService {
   private storage = inject(StorageService);
-  
-  // Estado reactivo (Lee de localStorage o detecta preferencia del sistema)
+  private hydrated = false;
+
+  // Estado reactivo (lee de localStorage o detecta preferencia del sistema)
   darkMode = signal<boolean>(this.getInitialTheme());
 
   constructor() {
-    // Aplicar el tema inicial inmediatamente
-    this.applyTheme(this.darkMode());
-
-    // EFECTO: Cada vez que cambie la signal, actualizamos el HTML
+    // El effect aplica el tema inicial sin View Transition y transiciona solo en toggles posteriores
     effect(() => {
-      this.applyTheme(this.darkMode());
+      const isDark = this.darkMode();
+      const useTransition = this.hydrated;
+      this.hydrated = true;
+      this.applyTheme(isDark, useTransition);
     });
   }
 
@@ -25,35 +26,30 @@ export class ThemeService {
     if (stored) {
       return stored === 'dark';
     }
-    // Si no hay preferencia guardada, usar la del sistema
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
-  private applyTheme(isDark: boolean) {
+  private applyTheme(isDark: boolean, useTransition: boolean) {
     const root = document.documentElement;
-    
-    // Usar View Transition API si está disponible para transiciones instantáneas
+
     const applyClasses = () => {
-      if (isDark) {
-        root.classList.add('dark');
-        document.body.classList.add('dark');
-        this.storage.set('theme', 'dark');
-      } else {
-        root.classList.remove('dark');
-        document.body.classList.remove('dark');
-        this.storage.set('theme', 'light');
-      }
+      root.classList.toggle('dark', isDark);
+      document.body.classList.toggle('dark', isDark);
+      this.storage.set('theme', isDark ? 'dark' : 'light');
     };
 
-    // Si el navegador soporta View Transitions, úsalo para un cambio más fluido
-    if ('startViewTransition' in document && (document as any).startViewTransition) {
-      (document as any).startViewTransition(() => applyClasses());
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => unknown;
+    };
+
+    if (useTransition && typeof doc.startViewTransition === 'function') {
+      doc.startViewTransition(() => applyClasses());
     } else {
       applyClasses();
     }
   }
 
   toggle() {
-    this.darkMode.update(val => !val);
+    this.darkMode.update((val) => !val);
   }
 }

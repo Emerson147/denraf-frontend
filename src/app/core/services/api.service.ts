@@ -16,10 +16,9 @@ export class ApiService {
   private baseUrl = environment.apiUrl;
 
   private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('denraf_token');
+    // La cabecera Authorization se inyecta de forma centralizada en authInterceptor
     return new HttpHeaders({
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
     });
   }
 

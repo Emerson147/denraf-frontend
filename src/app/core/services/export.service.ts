@@ -1,7 +1,4 @@
 import { Injectable, inject } from '@angular/core';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { LoggerService } from './logger.service';
 
 export interface ExportOptions {
@@ -18,21 +15,39 @@ export class ExportService {
   private logger = inject(LoggerService);
 
   /**
-   * Exporta datos a Excel (.xlsx)
+   * Exporta datos a Excel (.xlsx) usando exceljs con carga diferida (lazy import)
    */
-  exportToExcel(data: any[], filename: string = 'export', sheetName: string = 'Hoja1'): void {
+  async exportToExcel(data: any[], filename: string = 'export', sheetName: string = 'Hoja1'): Promise<void> {
     try {
       if (!data || data.length === 0) {
-        console.warn('No hay datos para exportar');
+        this.logger.warn('No hay datos para exportar');
         return;
       }
 
-      const ws = XLSX.utils.json_to_sheet(data);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, sheetName);
-      XLSX.writeFile(wb, `${filename}.xlsx`);
-      
-      console.log('✅ Excel exportado exitosamente');
+      const ExcelJS = await import('exceljs');
+      const WorkbookCtor = ExcelJS.Workbook ?? (ExcelJS as any).default?.Workbook;
+      const workbook = new WorkbookCtor();
+      const worksheet = workbook.addWorksheet(sheetName.substring(0, 31));
+
+      const headers = Object.keys(data[0]);
+      worksheet.addRow(headers);
+      data.forEach((row) => {
+        worksheet.addRow(headers.map((header) => row[header] ?? ''));
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${filename}.xlsx`;
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Error exportando a Excel:', error);
       // Fallback a CSV si falla Excel
@@ -78,28 +93,30 @@ export class ExportService {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      
-      console.log('✅ CSV exportado exitosamente');
+      URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Error exportando CSV:', error);
     }
   }
 
   /**
-   * Exporta datos a PDF con tabla
+   * Exporta datos a PDF con tabla usando carga diferida de jsPDF
    */
-  exportToPDF(
-    data: any[], 
-    columns: { header: string, dataKey: string }[],
+  async exportToPDF(
+    data: any[],
+    columns: { header: string; dataKey: string }[],
     options: ExportOptions = {}
-  ): void {
+  ): Promise<void> {
     try {
       if (!data || data.length === 0) {
         alert('No hay datos para exportar a PDF');
         return;
       }
 
-      console.log('Generando PDF con:', { data, columns, options });
+      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ]);
 
       const doc = new jsPDF({
         orientation: options.orientation || 'portrait',

@@ -1,9 +1,14 @@
 {
-  "name": "sistema-master",
-  "short_name": "sistema-master",
+  "name": "DenRaf - Sistema de Gestión Empresarial",
+  "short_name": "DenRaf",
+  "description": "Sistema moderno de gestión de ventas, inventario y analytics para negocios",
+  "theme_color": "#1c1917",
+  "background_color": "#fafaf9",
   "display": "standalone",
-  "scope": "./",
-  "start_url": "./",
+  "scope": "/",
+  "start_url": "/",
+  "orientation": "portrait-primary",
+  "categories": ["business", "productivity", "finance"],
   "icons": [
     {
       "src": "icons/icon-72x72.png",
@@ -52,6 +57,29 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nueva Venta",
+      "short_name": "Venta",
+      "description": "Registrar nueva venta en POS",
+      "url": "/pos",
+      "icons": [{ "src": "icons/icon-96x96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Dashboard",
+      "short_name": "Analytics",
+      "description": "Ver dashboard de analytics",
+      "url": "/dashboard",
+      "icons": [{ "src": "icons/icon-96x96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Inventario",
+      "short_name": "Stock",
+      "description": "Gestionar inventario",
+      "url": "/inventario/productos",
+      "icons": [{ "src": "icons/icon-96x96.png", "sizes": "96x96" }]
     }
   ]
 }

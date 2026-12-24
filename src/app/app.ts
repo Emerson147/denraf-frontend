@@ -1,6 +1,6 @@
-import { Component, signal, inject, OnInit, HostListener } from '@angular/core';
+import { Component, signal, inject, HostListener } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { SalesService } from './core/services/sales.service';
+import { BackendAuthService } from './core/services/backend-auth.service';
 import { SearchService } from './core/services/search.service';
 import { UiCommandPaletteComponent } from './shared/ui/ui-command-palette/ui-command-palette.component';
 
@@ -8,22 +8,18 @@ import { UiCommandPaletteComponent } from './shared/ui/ui-command-palette/ui-com
   selector: 'app-root',
   imports: [RouterOutlet, UiCommandPaletteComponent],
   templateUrl: './app.html',
-  styleUrl: './app.css'
+  styleUrl: './app.css',
 })
-export class App implements OnInit {
-  protected readonly title = signal('sistema-master');
-  private salesService = inject(SalesService);
+export class App {
+  protected readonly title = signal('DenRaf');
+  private authService = inject(BackendAuthService);
   searchService = inject(SearchService);
-
-  ngOnInit() {
-    // SalesService se inicializa automáticamente con Supabase-first
-    // No es necesario cargar manualmente
-  }
 
   @HostListener('document:keydown', ['$event'])
   handleGlobalKeydown(event: KeyboardEvent) {
-    // Cmd+K (Mac) o Ctrl+K (Windows/Linux)
-    if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
+    // Cmd+K (Mac) o Ctrl+K (Windows/Linux) solo con sesión activa
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (!this.authService.isAuthenticated()) return;
       event.preventDefault();
       this.searchService.toggle();
     }

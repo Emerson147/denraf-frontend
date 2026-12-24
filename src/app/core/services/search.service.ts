@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { BackendAuthService } from './backend-auth.service';
 import { SalesService } from './sales.service';
 
 export type SearchCategory = 'product' | 'client' | 'sale' | 'command' | 'navigation';
@@ -27,6 +28,7 @@ export interface Command {
   description: string;
   icon: string;
   keywords: string[];
+  adminOnly?: boolean;
   action: () => void;
 }
 
@@ -34,6 +36,7 @@ export interface Command {
   providedIn: 'root'
 })
 export class SearchService {
+  private authService = inject(BackendAuthService);
   private salesService = inject(SalesService);
   private router = inject(Router);
 
@@ -57,7 +60,7 @@ export class SearchService {
       description: 'Administrar productos y stock',
       icon: 'inventory_2',
       keywords: ['inventario', 'productos', 'stock'],
-      action: () => this.router.navigate(['/inventory'])
+      action: () => this.router.navigate(['/inventario/productos'])
     },
     {
       id: 'clients',
@@ -73,6 +76,7 @@ export class SearchService {
       description: 'Análisis y reportes de ventas',
       icon: 'assessment',
       keywords: ['reportes', 'análisis', 'estadísticas'],
+      adminOnly: true,
       action: () => this.router.navigate(['/reports'])
     },
     {
@@ -81,9 +85,15 @@ export class SearchService {
       description: 'Resumen e inteligencia de negocios',
       icon: 'dashboard',
       keywords: ['inicio', 'home', 'resumen'],
+      adminOnly: true,
       action: () => this.router.navigate(['/dashboard'])
     }
   ];
+
+  private availableCommands = computed(() => {
+    const isAdmin = this.authService.currentUser()?.rol === 'ADMIN';
+    return this.commands.filter((cmd) => !cmd.adminOnly || isAdmin);
+  });
 
   // Índice de productos
   private products = computed(() => {
@@ -102,7 +112,7 @@ export class SearchService {
             subtitle: 'Producto',
             category: 'product',
             icon: 'checkroom',
-            route: '/inventory',
+            route: '/inventario/productos',
             metadata: {
               price: item.unitPrice,
               stock: item.quantity
@@ -155,10 +165,10 @@ export class SearchService {
       subtitle: sale.customer?.name || 'Cliente sin registro',
       category: 'sale' as SearchCategory,
       icon: 'receipt',
-      route: '/pos',
+      route: '/sales',
       metadata: {
         total: sale.total,
-        date: sale.date.toLocaleDateString('es-PE')
+        date: new Date(sale.date).toLocaleDateString('es-PE')
       }
     }));
   });
@@ -188,8 +198,8 @@ export class SearchService {
     const query = this.searchQuery().trim();
     
     if (!query) {
-      // Mostrar comandos recientes cuando no hay query
-      return this.commands.slice(0, 5).map(cmd => ({
+      // Mostrar comandos disponibles según rol cuando no hay query
+      return this.availableCommands().slice(0, 5).map(cmd => ({
         id: cmd.id,
         title: cmd.title,
         subtitle: cmd.description,
@@ -201,8 +211,8 @@ export class SearchService {
 
     const results: SearchResult[] = [];
 
-    // Buscar en comandos
-    this.commands.forEach(cmd => {
+    // Buscar en comandos permitidos por rol
+    this.availableCommands().forEach(cmd => {
       const titleScore = this.fuzzyMatch(cmd.title, query);
       const keywordScore = Math.max(...cmd.keywords.map(k => this.fuzzyMatch(k, query)));
       

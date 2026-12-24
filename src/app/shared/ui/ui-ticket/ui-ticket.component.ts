@@ -344,8 +344,8 @@ export interface CartItem {
         }
 
         /* Ocultar backdrop */
-        .bg-stone-900\/40,
-        .fixed.inset-0.bg-stone-900\/40 {
+        .bg-stone-900\\/40,
+        .fixed.inset-0.bg-stone-900\\/40 {
           display: none !important;
         }
 

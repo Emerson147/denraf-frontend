@@ -27,7 +27,7 @@ export class UiExportMenuComponent {
   @Output() excelExport = new EventEmitter<void>(); // Emitir para Excel personalizado
 
   isOpen = signal(false);
-  private exportService = new ExportService();
+  private exportService = inject(ExportService);
   themeService = inject(ThemeService);
   isDarkMode = computed(() => this.themeService.darkMode());
 

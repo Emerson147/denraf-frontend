@@ -27,6 +27,7 @@ import { ApexChartConfigService } from '../../core/services/apex-chart-config.se
 export class DashboardPageComponent implements OnInit {
   private dashboardService = inject(DashboardService);
   private apexConfigService = inject(ApexChartConfigService);
+  private decimalPipe = inject(DecimalPipe);
 
   // Estado del Dashboard
   dashboardData = this.dashboardService.dashboardData;
@@ -67,7 +68,7 @@ export class DashboardPageComponent implements OnInit {
     const data = this.dashboardData();
     if (!data) return {};
 
-    const decimalPipe = new DecimalPipe('en-US');
+    const decimalPipe = this.decimalPipe;
 
     // 1. Resumen Ejecutivo
     const resumenEjecutivo = [
@@ -145,8 +146,12 @@ export class DashboardPageComponent implements OnInit {
     } else if (period.option === 'month') {
       this.dashboardService.fetchDashboardData('mes');
     } else if (period.option === 'custom') {
-      const startStr = period.startDate.toISOString().split('T')[0];
-      const endStr = period.endDate.toISOString().split('T')[0];
+      const toLocalDateStr = (d: Date) => {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      };
+      const startStr = toLocalDateStr(period.startDate);
+      const endStr = toLocalDateStr(period.endDate);
       this.dashboardService.fetchDashboardData('custom', startStr, endStr);
     }
   }

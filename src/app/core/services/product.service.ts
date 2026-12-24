@@ -1,7 +1,8 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
+import { Injectable, signal, computed, inject, effect, untracked } from '@angular/core';
 import { Product } from '../models';
 import { ErrorHandlerService } from './error-handler.service';
 import { ApiService } from './api.service';
+import { BackendAuthService } from './backend-auth.service';
 
 /**
  * 🚀 ProductService - API REST Architecture
@@ -17,23 +18,43 @@ import { ApiService } from './api.service';
 export class ProductService {
   private errorHandler = inject(ErrorHandlerService);
   private api = inject(ApiService);
+  private authService = inject(BackendAuthService);
 
-  // ✅ FUENTE ÚNICA DE VERDAD - Todos los productos del sistema
+  // Fuente única de verdad - Todos los productos del sistema
   private productsSignal = signal<Product[]>([]);
 
-  // 🔄 Estado de carga y sincronización
-  isLoading = signal(true);
+  // Estado de carga y sincronización
+  isLoading = signal(false);
   isSyncing = signal(false);
-  
-  // 🎯 Control de inicialización única
-  private initialized = false;
 
   constructor() {
-    // 🚀 Inicialización optimizada: solo una vez
-    if (!this.initialized) {
-      this.initialized = true;
-      this.loadProducts();
-    }
+    // Reacciona al ciclo de vida de sesión: carga al autenticarse y limpia al cerrar sesión
+    effect(() => {
+      const user = this.authService.currentUser();
+      untracked(() => {
+        if (user) {
+          this.loadProducts();
+        } else {
+          this.productsSignal.set([]);
+          this.isLoading.set(false);
+          this.isSyncing.set(false);
+        }
+      });
+    });
+  }
+
+  private mapProductsResponse(response: any): Product[] {
+    const rawProducts = response && response.content ? response.content : response;
+    return (rawProducts || []).map((p: any) => {
+      const calculatedStock =
+        p.variants && p.variants.length > 0
+          ? p.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0)
+          : p.stock || 0;
+      return {
+        ...p,
+        stock: calculatedStock,
+      };
+    });
   }
 
   /**
@@ -43,21 +64,7 @@ export class ProductService {
     this.isLoading.set(true);
     this.api.get<any>('productos?size=1000').subscribe({
       next: (response) => {
-        // Extraer .content si el backend devuelve un objeto Page de Spring Boot
-        let products = response && response.content ? response.content : response;
-        
-        // Ahora el backend responde con category y variants directamente
-        products = (products || []).map((p: any) => {
-          const calculatedStock = p.variants && p.variants.length > 0 
-            ? p.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0)
-            : (p.stock || 0);
-          return {
-            ...p,
-            stock: calculatedStock
-          };
-        });
-
-        this.productsSignal.set(products);
+        this.productsSignal.set(this.mapProductsResponse(response));
         this.isLoading.set(false);
       },
       error: (error) => {
@@ -96,26 +103,12 @@ export class ProductService {
    * 🔄 Forzar recarga de productos desde el servidor
    */
   async forceSync(): Promise<void> {
-    console.log('🔄 Sincronización manual forzada...');
+    if (!this.authService.isAuthenticated()) return;
     this.isSyncing.set(true);
     return new Promise((resolve) => {
       this.api.get<any>('productos?size=1000').subscribe({
         next: (response) => {
-          // Extraer .content si el backend devuelve un objeto Page de Spring Boot
-          let products = response && response.content ? response.content : response;
-          
-          // Ahora el backend responde con category y variants directamente
-          products = (products || []).map((p: any) => {
-            const calculatedStock = p.variants && p.variants.length > 0
-              ? p.variants.reduce((sum: number, v: any) => sum + (v.stock || 0), 0)
-              : (p.stock || 0);
-            return {
-              ...p,
-              stock: calculatedStock
-            };
-          });
-
-          this.productsSignal.set(products);
+          this.productsSignal.set(this.mapProductsResponse(response));
           this.isSyncing.set(false);
           resolve();
         },

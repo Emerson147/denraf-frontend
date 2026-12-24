@@ -91,9 +91,6 @@ export const routes: Routes = [
     ]
   },
 
-  // Redireccion por defecto(si entran a una ruta rara lo mandan al login)
-  {path: '', redirectTo: 'login', pathMatch: 'full'},
-
   // Ruta de error (404)
-  {path: '**', redirectTo: 'login', pathMatch: 'full'},
+  { path: '**', redirectTo: 'login', pathMatch: 'full' },
 ];

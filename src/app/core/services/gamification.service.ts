@@ -1,10 +1,9 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
+import { Injectable, signal, computed, inject, effect, untracked } from '@angular/core';
 import { Achievement, Goal, LeaderboardEntry, UserStats } from '../models';
 import { ToastService } from './toast.service';
 import { BackendAuthService } from './backend-auth.service';
 import { ApiService } from './api.service';
-import { catchError, map } from 'rxjs/operators';
-import { of } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 @Injectable({
   providedIn: 'root',
@@ -57,7 +56,33 @@ export class GamificationService {
   });
 
   constructor() {
-    this.loadData();
+    effect(() => {
+      const user = this.backendAuthService.currentUser();
+      untracked(() => {
+        if (user) {
+          this.loadData();
+        } else {
+          this.resetState();
+        }
+      });
+    });
+  }
+
+  private resetState(): void {
+    this.achievements.set([]);
+    this.goals.set([]);
+    this.leaderboard.set([]);
+    this.userStats.set({
+      userId: '',
+      totalPoints: 0,
+      level: 1,
+      achievementsUnlocked: [],
+      currentStreak: 0,
+      longestStreak: 0,
+      totalSalesCompleted: 0,
+      totalRevenueGenerated: 0,
+      joinedAt: new Date(),
+    });
   }
 
   // ============================================

@@ -1,20 +1,20 @@
 @layer theme, base, components, utilities;
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&display=swap');
-@import url('https://api.fontshare.com/v2/css?f[]=clash-display@200,300,400,500,600,700&display=swap');
 
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css';
 @import '@angular/cdk/overlay-prebuilt.css';
-@import '@spartan-ng/brain/hlm-tailwind-preset.css';
 
 /* ACTIVA EL MODO OSCURO MANUAL */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* CONFIGURACIÓN DEL TEMA */
+/* CONFIGURACIÓN DEL TEMA (Tailwind CSS v4) */
 @theme {
   --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.1);
   --duration-400: 400ms;
+  --animate-slideDown: slideDown 0.2s ease-out;
+  --animate-slideUp: slideUp 0.2s ease-out;
+  --animate-scale-in: scaleIn 0.2s ease-out forwards;
   --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: 'Clash Display', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -176,6 +176,21 @@
 @keyframes page-enter {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
 }
 
 /* Ocultar barra de navegación móvil al abrir diálogos */

@@ -290,7 +290,11 @@
       <!-- Nombre -->
       <div class="space-y-1">
         <app-ui-label>Nombre completo <span class="text-rose-500">*</span></app-ui-label>
-        <app-ui-input [(ngModel)]="formData().nombre" placeholder="Ej: Diana Prince"></app-ui-input>
+        <app-ui-input
+          [ngModel]="formData().nombre"
+          (ngModelChange)="updateFormField('nombre', $event)"
+          placeholder="Ej: Diana Prince"
+        ></app-ui-input>
       </div>
 
       <!-- Email -->
@@ -299,7 +303,8 @@
           >Correo Electrónico (Credencial) <span class="text-rose-500">*</span></app-ui-label
         >
         <app-ui-input
-          [(ngModel)]="formData().email"
+          [ngModel]="formData().email"
+          (ngModelChange)="updateFormField('email', $event)"
           type="email"
           placeholder="ejemplo@denraf.com"
         ></app-ui-input>
@@ -310,7 +315,7 @@
         <app-ui-label>Rol <span class="text-rose-500">*</span></app-ui-label>
         <div class="flex bg-stone-100 dark:bg-stone-800 rounded-xl p-1 mt-1">
           <button
-            (click)="formData().rol = 'VENDEDOR'"
+            (click)="updateFormField('rol', 'VENDEDOR')"
             class="flex-1 py-2.5 text-xs font-bold rounded-lg transition-all"
             [class.bg-white]="formData().rol === 'VENDEDOR'"
             [class.dark:bg-stone-700]="formData().rol === 'VENDEDOR'"
@@ -325,7 +330,7 @@
             </span>
           </button>
           <button
-            (click)="formData().rol = 'ADMIN'"
+            (click)="updateFormField('rol', 'ADMIN')"
             class="flex-1 py-2.5 text-xs font-bold rounded-lg transition-all"
             [class.bg-stone-900]="formData().rol === 'ADMIN'"
             [class.dark:bg-stone-100]="formData().rol === 'ADMIN'"
@@ -469,7 +474,8 @@
       <div class="space-y-1">
         <app-ui-label>Contraseña {{ isEditing() ? '(Opcional)' : '*' }}</app-ui-label>
         <app-ui-input
-          [(ngModel)]="formData().password"
+          [ngModel]="formData().password"
+          (ngModelChange)="updateFormField('password', $event)"
           type="password"
           [placeholder]="isEditing() ? 'Dejar en blanco para no cambiar' : 'Mínimo 4 caracteres'"
         ></app-ui-input>

@@ -16,7 +16,6 @@ import { CloudinaryService } from '../../../core/services/cloudinary.service';
 import { ProductVariant } from '../../../core/models';
 import {
   UiInputComponent,
-  UiButtonComponent,
   UiAnimatedDialogComponent,
   UiLabelComponent,
   UiPageHeaderComponent,
@@ -30,7 +29,6 @@ import { ImageFallbackDirective } from '../../../shared/directives/image-fallbac
     CommonModule,
     ScrollingModule, //  Virtual Scrolling
     UiInputComponent,
-    UiButtonComponent,
     UiAnimatedDialogComponent,
     UiLabelComponent,
     UiPageHeaderComponent,

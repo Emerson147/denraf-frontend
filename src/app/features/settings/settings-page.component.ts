@@ -79,6 +79,15 @@ export class SettingsPageComponent {
     });
   }
 
+  updateField<K extends keyof BusinessConfig>(field: K, value: BusinessConfig[K]) {
+    this.form.update((f) => ({ ...f, [field]: value }));
+  }
+
+  updateNumberField<K extends keyof BusinessConfig>(field: K, value: string | number) {
+    const parsed = Number(value);
+    this.form.update((f) => ({ ...f, [field]: Number.isFinite(parsed) ? parsed : 0 }));
+  }
+
   toggleField(field: keyof BusinessConfig) {
     const current = this.form()[field];
     if (typeof current === 'boolean') {

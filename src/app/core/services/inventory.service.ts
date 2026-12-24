@@ -56,9 +56,9 @@ export class InventoryService {
    * ✅ SINCRONIZADO con ProductService (fuente única de verdad)
    */
   productAnalytics = computed<ProductAnalysis[]>(() => {
-    // ✅ Obtener productos del servicio central (sincronizado con POS)
+    // Obtener productos y conjunto completo de ventas cargadas (sin truncar por paginación de tabla)
     const products = this.productService.products();
-    const sales = this.salesService.sales();
+    const sales = this.salesService.allSales();
     const today = new Date();
     const analysisStartDate = new Date(today.getTime() - this.ANALYSIS_DAYS * 24 * 60 * 60 * 1000);
 

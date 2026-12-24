@@ -36,33 +36,35 @@
       "name": "api-freshness",
       "urls": [
         "/api/sales/**",
+        "/api/ventas/**",
         "/api/inventory/**",
+        "/api/movimientos/**",
         "/api/clients/**",
+        "/api/clientes/**",
         "/api/reports/**",
-        "https://*.supabase.co/rest/v1/sales*",
-        "https://*.supabase.co/rest/v1/inventory*"
+        "/api/reportes/**",
+        "/api/dashboard/**"
       ],
       "cacheConfig": {
         "maxSize": 200,
-        "maxAge": "30m",
+        "maxAge": "15m",
         "timeout": "3s",
         "strategy": "freshness"
       }
     },
     {
-      "name": "api-performance",
+      "name": "api-catalog-freshness",
       "urls": [
         "/api/products/**",
+        "/api/productos/**",
         "/api/categories/**",
-        "/api/settings/**",
-        "https://*.supabase.co/rest/v1/products*",
-        "https://*.supabase.co/rest/v1/categories*"
+        "/api/settings/**"
       ],
       "cacheConfig": {
         "maxSize": 100,
-        "maxAge": "24h",
-        "timeout": "2s",
-        "strategy": "performance"
+        "maxAge": "10m",
+        "timeout": "3s",
+        "strategy": "freshness"
       }
     },
     {

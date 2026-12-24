@@ -1,8 +1,9 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
+import { Injectable, signal, computed, inject, effect, untracked } from '@angular/core';
 import { Client } from '../models';
 import { ApiService } from './api.service';
 import { ErrorHandlerService } from './error-handler.service';
 import { ToastService } from './toast.service';
+import { BackendAuthService } from './backend-auth.service';
 
 /**
  * 🚀 ClientService - API REST Architecture
@@ -19,22 +20,28 @@ export class ClientService {
   private api = inject(ApiService);
   private errorHandler = inject(ErrorHandlerService);
   private toast = inject(ToastService);
+  private authService = inject(BackendAuthService);
 
-  // ✅ Fuente única de verdad
+  // Fuente única de verdad
   private clientsSignal = signal<Client[]>([]);
 
-  // 🔄 Estado de carga
-  isLoading = signal(true);
+  // Estado de carga
+  isLoading = signal(false);
   isSaving = signal(false);
 
-  // 🎯 Control de inicialización única
-  private initialized = false;
-
   constructor() {
-    if (!this.initialized) {
-      this.initialized = true;
-      this.loadClients();
-    }
+    effect(() => {
+      const user = this.authService.currentUser();
+      untracked(() => {
+        if (user) {
+          this.loadClients();
+        } else {
+          this.clientsSignal.set([]);
+          this.isLoading.set(false);
+          this.isSaving.set(false);
+        }
+      });
+    });
   }
 
   // ✅ API pública

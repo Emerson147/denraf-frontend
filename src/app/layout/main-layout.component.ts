@@ -107,41 +107,58 @@ export class MainLayoutComponent {
     }
   ];
 
-  // ─── Mobile Bottom Tab Bar (4 primary + "Más") ──────────────
-  readonly bottomTabs: NavItem[] = [
-    { label: 'Home', icon: 'dashboard', route: '/', exact: true },
+  // ─── Mobile Bottom Tab Bar (filtered by role) ───────────────
+  private readonly bottomTabsConfig: NavItem[] = [
+    { label: 'Home', icon: 'dashboard', route: '/', exact: true, adminOnly: true },
     { label: 'POS', icon: 'point_of_sale', route: '/pos' },
     { label: 'Inventario', icon: 'checkroom', route: '/inventario/productos' },
-    { label: 'Reportes', icon: 'bar_chart', route: '/reports' },
+    { label: 'Clientes', icon: 'person_search', route: '/clients' },
+    { label: 'Reportes', icon: 'bar_chart', route: '/reports', adminOnly: true },
   ];
 
-  // ─── "Más" Sheet Items (everything not in bottomTabs) ───────
-  moreSheetItems = computed(() => {
-    const isAdmin = this.authService.currentUser()?.rol === 'ADMIN';
-    const items: NavItem[] = [
-      { label: 'Clientes', icon: 'person_search', route: '/clients' },
-      { label: 'Historial de Ventas', icon: 'receipt_long', route: '/sales' },
-      { label: 'Análisis Inventario', icon: 'analytics', route: '/inventario/analisis' },
-      { label: 'Compras', icon: 'shopping_cart', route: '/inventario/compras' },
-      { label: 'Metas y Logros', icon: 'emoji_events', route: '/goals' },
-    ];
+  visibleBottomTabs = computed(() => {
+    const isAdmin = this.isAdmin();
     if (isAdmin) {
-      items.push({ label: 'Usuarios', icon: 'manage_accounts', route: '/users' });
+      // Admin: 4 primary tabs (Home, POS, Inventario, Reportes) + "Más"
+      return this.bottomTabsConfig.filter((t) => t.route !== '/clients');
     }
-    return items;
+    // Vendedor: solo rutas permitidas (POS, Inventario, Clientes)
+    return this.bottomTabsConfig.filter((t) => !t.adminOnly);
+  });
+
+  // ─── "Más" Sheet Items (filtered by role) ───────────────────
+  moreSheetItems = computed(() => {
+    const isAdmin = this.isAdmin();
+    const items: NavItem[] = [
+      { label: 'Clientes', icon: 'person_search', route: '/clients', adminOnly: true },
+      { label: 'Historial de Ventas', icon: 'receipt_long', route: '/sales', adminOnly: true },
+      { label: 'Análisis Inventario', icon: 'analytics', route: '/inventario/analisis', adminOnly: true },
+      { label: 'Compras', icon: 'shopping_cart', route: '/inventario/compras', adminOnly: true },
+      { label: 'Metas y Logros', icon: 'emoji_events', route: '/goals', adminOnly: true },
+      { label: 'Usuarios', icon: 'manage_accounts', route: '/users', adminOnly: true },
+      { label: 'Ajustes', icon: 'settings', route: '/settings', adminOnly: true },
+    ];
+    return items.filter((item) => !item.adminOnly || isAdmin);
   });
 
   isAdmin = computed(() => this.authService.currentUser()?.rol === 'ADMIN');
 
-  /** Filter sections based on user role */
+  /** Filter sections and nested children based on user role */
   visibleSections = computed(() => {
-    const isAdmin = this.authService.currentUser()?.rol === 'ADMIN';
+    const isAdmin = this.isAdmin();
     return this.navSections
-      .map(section => ({
+      .map((section) => ({
         ...section,
-        items: section.items.filter(item => !item.adminOnly || isAdmin)
+        items: section.items
+          .filter((item) => !item.adminOnly || isAdmin)
+          .map((item) =>
+            item.children
+              ? { ...item, children: item.children.filter((child) => !child.adminOnly || isAdmin) }
+              : item
+          )
+          .filter((item) => !item.children || item.children.length > 0),
       }))
-      .filter(section => section.items.length > 0);
+      .filter((section) => section.items.length > 0);
   });
 
   userInitials = computed(() => {

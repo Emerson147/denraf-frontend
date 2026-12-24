@@ -21,10 +21,9 @@ import { BackendAuthService } from '../../../core/services/backend-auth.service'
 import { ToastService } from '../../../core/services/toast.service';
 import { LoggerService } from '../../../core/services/logger.service';
 import { ClientService } from '../../../core/services/client.service';
+import { SettingsService } from '../../../core/services/settings.service';
 import { Sale, SaleItem, Product, ProductVariant, VentaRequest, Client } from '../../../core/models';
 import { UiAnimatedDialogComponent } from '../../../shared/ui/ui-animated-dialog/ui-animated-dialog.component';
-import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
-import { PosPaymentFacade } from '../facades/pos-payment.facade';
 
 export interface CartItem {
   product: Product;
@@ -55,6 +54,7 @@ export class PosPageComponent {
   private authService = inject(BackendAuthService);
   private logger = inject(LoggerService);
   private clientService = inject(ClientService);
+  private settingsService = inject(SettingsService);
   private destroyRef = inject(DestroyRef);
 
   // ViewChild para enfoque automático
@@ -359,11 +359,14 @@ export class PosPageComponent {
     }, 0);
   });
 
-  // Subtotal = precio sin IGV (base imponible)
-  subtotal = computed(() => this.total() / 1.18);
+  // Subtotal = precio sin IGV (base imponible) tomando la tasa de SettingsService
+  subtotal = computed(() => {
+    const rate = this.settingsService.taxRate;
+    return this.total() / (1 + rate);
+  });
 
-  // IGV = 18% calculado sobre el subtotal
-  tax = computed(() => this.subtotal() * 0.18);
+  // IGV incluido en el precio final
+  tax = computed(() => this.total() - this.subtotal());
 
   // Métodos del carrito
   addToCart(product: Product) {
@@ -563,9 +566,13 @@ export class PosPageComponent {
 
     const total = this.total();
 
-    // Obtener UUID del usuario logueado en Spring Boot
+    // Obtener UUID del usuario logueado en Spring Boot (sin fallback hardcodeado)
     const loggedUser = this.authService.currentUser();
-    const vendedorUuid = loggedUser?.id || "908c700f-a335-4341-be6f-a62bfd7daa10"; // Fallback por seguridad
+    if (!loggedUser?.id) {
+      this.toastService.error('Sesión inválida. Inicia sesión nuevamente para registrar la venta.');
+      throw new Error('Usuario no autenticado al intentar completar la venta');
+    }
+    const vendedorUuid = loggedUser.id;
 
     // 🚀 NUEVA ESTRUCTURA: Payload JSON para Spring Boot Backend (VentaController)
     const ventaRequest: VentaRequest = {

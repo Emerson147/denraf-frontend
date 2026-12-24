@@ -1,4 +1,4 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
+import { Injectable, signal, computed, inject, effect, untracked } from '@angular/core';
 import { Sale, SaleItem, Customer, VentaRequest, VentaResponse } from '../models';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
@@ -9,6 +9,8 @@ import { ProductService } from './product.service';
 import { ErrorHandlerService } from './error-handler.service';
 import { ClientService } from './client.service';
 import { GamificationService } from './gamification.service';
+import { BackendAuthService } from './backend-auth.service';
+import { SettingsService } from './settings.service';
 
 /**
  * 🚀 SalesService - Spring Boot Paginated Architecture
@@ -23,14 +25,17 @@ export class SalesService {
   private errorHandler = inject(ErrorHandlerService);
   private clientService = inject(ClientService);
   private gamificationService = inject(GamificationService);
+  private authService = inject(BackendAuthService);
+  private settingsService = inject(SettingsService);
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/ventas`;
 
-  // Estado de ventas
+  // Estado de ventas (página visible vs conjunto cargado sin paginar para analítica/búsqueda)
   private salesSignal = signal<Sale[]>([]);
+  private allLoadedSalesSignal = signal<Sale[]>([]);
 
-  // 🔄 Estado de carga y paginación
-  isLoading = signal(true);
+  // Estado de carga y paginación
+  isLoading = signal(false);
   currentPage = signal(0);
   pageSize = signal(10);
   totalElements = signal(0);
@@ -39,19 +44,70 @@ export class SalesService {
   totalFilteredRevenue = signal(0);
   validElements = signal(0);
 
-  // 🎯 Control de inicialización única
-  private initialized = false;
-
   // Exponemos como readonly
   readonly sales = this.salesSignal.asReadonly();
-  readonly allSales = this.sales; // Alias para compatibilidad
+  readonly allSales = this.allLoadedSalesSignal.asReadonly();
 
   constructor() {
-    // Inicialización optimizada
-    if (!this.initialized) {
-      this.initialized = true;
-      this.fetchPaginatedSales(0, 100); // Precargar últimos 100
-    }
+    effect(() => {
+      const user = this.authService.currentUser();
+      untracked(() => {
+        if (user) {
+          this.fetchPaginatedSales(0, 100);
+        } else {
+          this.resetState();
+        }
+      });
+    });
+  }
+
+  private resetState(): void {
+    this.fullFilteredSales = null;
+    this.salesSignal.set([]);
+    this.allLoadedSalesSignal.set([]);
+    this.currentPage.set(0);
+    this.totalElements.set(0);
+    this.totalPages.set(0);
+    this.currentFilters.set({});
+    this.totalFilteredRevenue.set(0);
+    this.validElements.set(0);
+    this.isLoading.set(false);
+  }
+
+  private mapRawSale(raw: any): Sale {
+    const totalFinal = raw.total ?? 0;
+    const taxRate = this.settingsService.taxRate;
+    const baseImponible = totalFinal / (1 + taxRate);
+    const igv = totalFinal - baseImponible;
+
+    return {
+      id: raw.id,
+      saleNumber: raw.saleNumber,
+      date: raw.createdAt || new Date().toISOString(),
+      total: totalFinal,
+      subtotal: baseImponible,
+      discount: raw.discount ?? 0,
+      tax: igv,
+      paymentMethod: raw.paymentMethod || 'Efectivo',
+      items: (raw.items || []).map((i: any) => ({
+        productId: i.productId,
+        productName: i.productName,
+        quantity: i.quantity,
+        unitPrice: i.unitPrice ?? 0,
+        subtotal: i.subtotal ?? 0,
+        size: i.size,
+        color: i.color,
+      })),
+      customerId: raw.customerId,
+      customer: (raw.customerId
+        ? this.clientService.getClientById(raw.customerId) || { name: 'Cliente Registrado', phone: '' }
+        : undefined) as any,
+      vendedorId: raw.vendedorId,
+      createdBy: raw.createdBy || 'Sistema',
+      status: raw.status || 'completed',
+      saleType: raw.saleType || 'tienda',
+      notes: raw.notes || '',
+    } as Sale;
   }
 
   /**
@@ -61,6 +117,11 @@ export class SalesService {
   private fullFilteredSales: any[] | null = null;
 
   async fetchPaginatedSales(page: number = 0, size: number = 10, filters?: any): Promise<void> {
+    if (!this.authService.isAuthenticated()) {
+      this.resetState();
+      return;
+    }
+
     this.isLoading.set(true);
     
     // Use explicitly passed filters, or fallback to stored filters
@@ -72,8 +133,8 @@ export class SalesService {
     }
 
     // If filters changed, or we don't have the full data, fetch ALL items for the period
+    // ponytail: paginación real server-side pendiente para Fase 1 cuando backend exponga agregados filtrados
     if (filtersChanged || this.fullFilteredSales === null) {
-      // Pedimos un gran numero de registros para tener el total real
       let url = `${this.apiUrl}?page=0&size=10000&sortBy=createdAt&sortDir=desc`;
       
       if (activeFilters?.status) url += `&status=${activeFilters.status}`;
@@ -81,19 +142,23 @@ export class SalesService {
       if (activeFilters?.hasta) url += `&hasta=${activeFilters.hasta}`;
 
       try {
-        console.log('📡 [Sales] Fetching ALL from Spring Boot for filters:', url);
         const res: any = await firstValueFrom(this.http.get(url));
         const isArray = Array.isArray(res);
         this.fullFilteredSales = isArray ? res : (res.content || []);
         
-        // 🔄 Forzar ordenamiento local descendente (Más recientes primero)
-        // Por si el backend ignora el sortDir=desc
+        // Forzar ordenamiento local descendente por fecha
         this.fullFilteredSales?.sort((a: any, b: any) => {
           const dateA = new Date(a.createdAt || 0).getTime();
           const dateB = new Date(b.createdAt || 0).getTime();
           return dateB - dateA;
         });
 
+        // Actualizar dataset completo sin paginar solo cuando no hay filtro restrictivo o como base activa
+        if (!activeFilters?.desde && !activeFilters?.hasta && !activeFilters?.status) {
+          this.allLoadedSalesSignal.set((this.fullFilteredSales || []).map((raw) => this.mapRawSale(raw)));
+        } else if (this.allLoadedSalesSignal().length === 0) {
+          this.allLoadedSalesSignal.set((this.fullFilteredSales || []).map((raw) => this.mapRawSale(raw)));
+        }
       } catch (err) {
         console.error('❌ [Sales] Error fetching sales from backend:', err);
         this.fullFilteredSales = [];
@@ -111,40 +176,7 @@ export class SalesService {
     
     // Local pagination
     const pagedContent = allContent.slice(page * size, (page + 1) * size);
-
-    // Mapear los items al formato "Sale" que usaba Frontend
-    const mappedSales: Sale[] = pagedContent.map((raw: any) => {
-        const totalFinal = raw.total ?? 0;
-        const baseImponible = totalFinal / 1.18;
-        const igv = totalFinal - baseImponible;
-
-      return {
-        id: raw.id,
-        saleNumber: raw.saleNumber,
-        date: raw.createdAt || new Date().toISOString(),
-        total: totalFinal,
-        subtotal: baseImponible,
-        discount: raw.discount ?? 0,
-        tax: igv,
-        paymentMethod: raw.paymentMethod || 'Efectivo',
-        items: (raw.items || []).map((i: any) => ({
-          productId: i.productId,
-          productName: i.productName,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice ?? 0,
-          subtotal: i.subtotal ?? 0,
-          size: i.size,
-          color: i.color
-        })),
-        customerId: raw.customerId,
-        customer: (raw.customerId ? this.clientService.getClientById(raw.customerId) || { name: 'Cliente Registrado', phone: '' } : undefined) as any,
-        vendedorId: raw.vendedorId,
-        createdBy: raw.createdBy || 'Sistema',
-        status: raw.status || 'completed',
-        saleType: raw.saleType || 'tienda',
-        notes: raw.notes || ''
-      };
-    });
+    const mappedSales: Sale[] = pagedContent.map((raw: any) => this.mapRawSale(raw));
 
     this.salesSignal.set(mappedSales);
     this.currentPage.set(page);
@@ -157,9 +189,10 @@ export class SalesService {
   }
 
   /**
-   * 🔄 Forzar recarga completa
+   * 🔄 Forzar recarga completa desde el servidor invalidando caché local
    */
   async forceSync(): Promise<void> {
+    this.fullFilteredSales = null;
     await this.fetchPaginatedSales(this.currentPage(), this.pageSize());
   }
 
@@ -172,25 +205,25 @@ export class SalesService {
     await this.fetchPaginatedSales(0, newSize);
   }
 
-  // Obtener resumen / aliases rápidos que el Dashboard utiliza
+  // Obtener resumen / aliases rápidos a partir del conjunto completo cargado (no solo la página visible)
   todaySales = computed(() => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
-    return this.salesSignal().filter(s => new Date(s.date) >= startOfToday);
+    return this.allLoadedSalesSignal().filter((s) => new Date(s.date) >= startOfToday);
   });
-  
+
   weeklySales = computed(() => {
     const startOfWeek = new Date();
     startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
-    startOfWeek.setHours(0,0,0,0);
-    return this.salesSignal().filter(s => new Date(s.date) >= startOfWeek);
+    startOfWeek.setHours(0, 0, 0, 0);
+    return this.allLoadedSalesSignal().filter((s) => new Date(s.date) >= startOfWeek);
   });
 
   monthlySales = computed(() => {
     const startOfMonth = new Date();
     startOfMonth.setDate(1);
-    startOfMonth.setHours(0,0,0,0);
-    return this.salesSignal().filter(s => new Date(s.date) >= startOfMonth);
+    startOfMonth.setHours(0, 0, 0, 0);
+    return this.allLoadedSalesSignal().filter((s) => new Date(s.date) >= startOfMonth);
   });
 
   todayRevenue = computed(() => this.todaySales().reduce((sum, s) => sum + s.total, 0));
@@ -198,8 +231,8 @@ export class SalesService {
   monthlyRevenue = computed(() => this.monthlySales().reduce((sum, s) => sum + s.total, 0));
 
   topProducts = computed(() => {
-    const itemMap = new Map<string, { name: string, quantity: number, revenue: number }>();
-    this.salesSignal().forEach(sale => {
+    const itemMap = new Map<string, { name: string; quantity: number; revenue: number }>();
+    this.allLoadedSalesSignal().forEach((sale) => {
       sale.items.forEach(item => {
         const id = item.productId;
         const existing = itemMap.get(id) || { name: item.productName, quantity: 0, revenue: 0 };

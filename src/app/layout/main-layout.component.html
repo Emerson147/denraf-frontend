@@ -333,7 +333,7 @@
   >
     <div class="flex items-stretch h-[4.25rem]">
       <!-- Primary Tabs -->
-      @for (tab of bottomTabs; track tab.route) {
+      @for (tab of visibleBottomTabs(); track tab.route) {
         <a
           [routerLink]="tab.route"
           routerLinkActive="tab-active"

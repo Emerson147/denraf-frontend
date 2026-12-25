@@ -1,9 +1,16 @@
-import { Injectable, signal, computed, inject, effect, untracked } from '@angular/core';
+import { Injectable, signal, computed, inject, effect, untracked, DestroyRef } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { Client } from '../models';
 import { ApiService } from './api.service';
 import { ErrorHandlerService } from './error-handler.service';
 import { ToastService } from './toast.service';
 import { BackendAuthService } from './backend-auth.service';
+import {
+  decodeClientPreferences,
+  encodeClientPreferences,
+} from '../../features/clients/domain/client.rules';
+
+const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
 
 /**
  * 🚀 ClientService - API REST Architecture
@@ -21,6 +28,8 @@ export class ClientService {
   private errorHandler = inject(ErrorHandlerService);
   private toast = inject(ToastService);
   private authService = inject(BackendAuthService);
+  private destroyRef = inject(DestroyRef);
+  private syncChannel: BroadcastChannel | null = null;
 
   // Fuente única de verdad
   private clientsSignal = signal<Client[]>([]);
@@ -42,6 +51,23 @@ export class ClientService {
         }
       });
     });
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        this.syncChannel = new BroadcastChannel(SALES_SYNC_CHANNEL);
+        this.syncChannel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+          if (event.data?.type === 'sales-changed' && this.authService.currentUser()) {
+            this.loadClients();
+          }
+        };
+        this.destroyRef.onDestroy(() => {
+          this.syncChannel?.close();
+          this.syncChannel = null;
+        });
+      } catch {
+        this.syncChannel = null;
+      }
+    }
   }
 
   // ✅ API pública
@@ -92,8 +118,19 @@ export class ClientService {
   /**
    * 🔄 Forzar recarga desde el servidor
    */
-  forceSync(): void {
-    this.loadClients();
+  async forceSync(): Promise<void> {
+    this.isLoading.set(true);
+    try {
+      const response = await firstValueFrom(this.api.get<any>('clientes?size=5000&sortDir=desc'));
+      const clients: Client[] = response && response.content
+        ? response.content
+        : (Array.isArray(response) ? response : []);
+      this.clientsSignal.set(clients.map((c: any) => this.mapToClient(c)));
+    } catch (err) {
+      console.error('❌ Error sincronizando clientes:', err);
+    } finally {
+      this.isLoading.set(false);
+    }
   }
 
   /**
@@ -156,7 +193,7 @@ export class ClientService {
             list.map(c => (c.id === optimisticClient.id ? real : c))
           );
           this.isSaving.set(false);
-          this.toast.success(`✅ Cliente "${real.name}" registrado correctamente`);
+          this.toast.success(`Cliente "${real.name}" registrado correctamente`);
           resolve(real);
         },
         error: (err) => {
@@ -178,71 +215,98 @@ export class ClientService {
   }
 
   /**
-   * ✏️ Actualizar cliente existente
+   * ✏️ Actualizar cliente existente (fire-and-forget compatible)
    */
   updateClient(id: string, data: Partial<Omit<Client, 'id'>>): void {
-    const original = this.clientsSignal().find(c => c.id === id);
-    if (!original) return;
+    this.updateClientAsync(id, data).catch(() => {});
+  }
 
-    this.isSaving.set(true);
+  /**
+   * ✏️ Actualizar cliente existente - ASINCRONO (resuelve con cliente guardado o rechaza con rollback)
+   */
+  updateClientAsync(id: string, data: Partial<Omit<Client, 'id'>>): Promise<Client> {
+    return new Promise((resolve, reject) => {
+      const original = this.clientsSignal().find(c => c.id === id);
+      if (!original) {
+        reject(new Error('Cliente no encontrado'));
+        return;
+      }
 
-    // Actualizar optimistamente
-    const updated: Client = { ...original, ...data, updatedAt: new Date().toISOString() };
-    this.clientsSignal.update(list =>
-      list.map(c => (c.id === id ? updated : c))
-    );
+      this.isSaving.set(true);
 
-    this.api.put<any>(`clientes/${id}`, this.mapToRequest({ ...original, ...data })).subscribe({
-      next: (saved) => {
-        const real = this.mapToClient(saved);
-        this.clientsSignal.update(list =>
-          list.map(c => (c.id === id ? real : c))
-        );
-        this.isSaving.set(false);
-        this.toast.success(`✅ Cliente "${real.name}" actualizado`);
-      },
-      error: (err) => {
-        console.error('❌ Error actualizando cliente:', err);
-        // Rollback
-        this.clientsSignal.update(list =>
-          list.map(c => (c.id === id ? original : c))
-        );
-        this.isSaving.set(false);
-        this.errorHandler.handleError(
-          new Error('No se pudo actualizar el cliente. Los cambios fueron revertidos.'),
-          'Actualización de cliente',
-          'high'
-        );
-      },
+      const updated: Client = { ...original, ...data, updatedAt: new Date().toISOString() };
+      this.clientsSignal.update(list =>
+        list.map(c => (c.id === id ? updated : c))
+      );
+
+      this.api.put<any>(`clientes/${id}`, this.mapToRequest({ ...original, ...data })).subscribe({
+        next: (saved) => {
+          const real = this.mapToClient(saved);
+          this.clientsSignal.update(list =>
+            list.map(c => (c.id === id ? real : c))
+          );
+          this.isSaving.set(false);
+          this.toast.success(`Cliente "${real.name}" actualizado`);
+          resolve(real);
+        },
+        error: (err) => {
+          console.error('❌ Error actualizando cliente:', err);
+          this.clientsSignal.update(list =>
+            list.map(c => (c.id === id ? original : c))
+          );
+          this.isSaving.set(false);
+          this.errorHandler.handleError(
+            new Error('No se pudo actualizar el cliente. Los cambios fueron revertidos.'),
+            'Actualización de cliente',
+            'high'
+          );
+          reject(err);
+        },
+      });
     });
   }
 
   /**
-   * 🗑️ Eliminar cliente
+   * 🗑️ Eliminar cliente (fire-and-forget compatible)
    */
   deleteClient(id: string): void {
-    const original = this.clientsSignal().find(c => c.id === id);
-    if (!original) return;
+    this.deleteClientAsync(id).catch(() => {});
+  }
 
-    // Quitar de la UI inmediatamente (optimista)
-    this.clientsSignal.update(list => list.filter(c => c.id !== id));
+  /**
+   * 🗑️ Eliminar cliente - ASINCRONO (resuelve boolean tras confirmación real del servidor)
+   */
+  deleteClientAsync(id: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      const original = this.clientsSignal().find(c => c.id === id);
+      if (!original) {
+        resolve(false);
+        return;
+      }
 
-    this.api.delete<any>(`clientes/${id}`).subscribe({
-      next: () => {
-        this.toast.success(`🗑️ Cliente "${original.name}" eliminado`);
-      },
-      error: (err) => {
-        console.error('❌ Error eliminando cliente:', err);
-        // Rollback: restaurar cliente
-        this.clientsSignal.update(list => [...list, original].sort((a, b) =>
-          a.name.localeCompare(b.name)
-        ));
-        this.errorHandler.handleError(
-          new Error('No se pudo eliminar el cliente.'),
-          'Eliminación de cliente',
-          'high'
-        );
-      },
+      this.isSaving.set(true);
+      this.clientsSignal.update(list => list.filter(c => c.id !== id));
+
+      this.api.delete<any>(`clientes/${id}`).subscribe({
+        next: () => {
+          this.isSaving.set(false);
+          this.toast.success(`Cliente "${original.name}" eliminado`);
+          resolve(true);
+        },
+        error: (err) => {
+          console.error('❌ Error eliminando cliente:', err);
+          this.clientsSignal.update(list => [...list, original].sort((a, b) =>
+            a.name.localeCompare(b.name)
+          ));
+          this.isSaving.set(false);
+          this.errorHandler.handleError(
+            new Error('No se pudo eliminar el cliente.'),
+            'Eliminación de cliente',
+            'high'
+          );
+          resolve(false);
+        },
+      });
     });
   }
 
@@ -280,22 +344,23 @@ export class ClientService {
    * Adaptar respuesta del backend al modelo frontend
    */
   private mapToClient(raw: any): Client {
-    // 🚀 ATENCIÓN: El Backend (Java) devuelve el dinero gastado en la propiedad "totalPurchases"
-    // Mientras que el Frontend maneja el dinero en "totalSpent". Ajustamos el desfase de DTO aquí.
-    const totalSpent = raw.totalSpent ?? raw.totalPurchases ?? raw.total_purchases ?? 0;
-    
+    // El Backend (Java) devuelve el dinero gastado en "totalPurchases"
+    // y las tallas/estilo/notas dentro de List<String> "preferences".
+    const totalSpent = Number(raw.totalSpent ?? raw.totalPurchases ?? raw.total_purchases ?? 0) || 0;
+    const decoded = decodeClientPreferences(raw.preferences);
+
     return {
       id: String(raw.id),
       name: raw.name ?? raw.nombre ?? '',
       phone: raw.phone ?? raw.telefono ?? '',
       email: raw.email ?? undefined,
       address: raw.address ?? raw.direccion ?? undefined,
-      sizeTop: raw.sizeTop ?? raw.size_top ?? undefined,
-      sizeBottom: raw.sizeBottom ?? raw.size_bottom ?? undefined,
-      stylePreference: raw.stylePreference ?? raw.style_preference ?? undefined,
-      notes: raw.notes ?? raw.notas ?? undefined,
+      sizeTop: decoded.sizeTop ?? raw.sizeTop ?? raw.size_top ?? undefined,
+      sizeBottom: decoded.sizeBottom ?? raw.sizeBottom ?? raw.size_bottom ?? undefined,
+      stylePreference: decoded.stylePreference ?? raw.stylePreference ?? raw.style_preference ?? undefined,
+      notes: decoded.notes ?? raw.notes ?? raw.notas ?? undefined,
       totalSpent,
-      totalPurchases: raw.totalPurchasesCount ?? 0, // Si algún día Java envía cantidad, lo tomará de aquí
+      totalPurchases: raw.totalPurchasesCount ?? 0,
       lastPurchaseDate: raw.lastPurchaseDate ?? raw.last_purchase_date ?? undefined,
       tier: this.calculateTier(totalSpent),
       createdAt: raw.createdAt ?? raw.created_at ?? undefined,
@@ -304,18 +369,20 @@ export class ClientService {
   }
 
   /**
-   * Adaptar modelo frontend a request para el backend
+   * Adaptar modelo frontend al record exacto ClienteRequest de Spring Boot
    */
   private mapToRequest(data: Partial<Client>): Record<string, any> {
     return {
       name: data.name,
       phone: data.phone,
-      email: data.email ?? null,
-      address: data.address ?? null,
-      sizeTop: data.sizeTop ?? null,
-      sizeBottom: data.sizeBottom ?? null,
-      stylePreference: data.stylePreference ?? null,
-      notes: data.notes ?? null,
+      email: data.email || null,
+      address: data.address || null,
+      preferences: encodeClientPreferences({
+        sizeTop: data.sizeTop,
+        sizeBottom: data.sizeBottom,
+        stylePreference: data.stylePreference,
+        notes: data.notes,
+      }),
     };
   }
 

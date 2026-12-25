@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import QRCode from 'qrcode';
 import { Client } from '../../../../core/models';
 import { SettingsService } from '../../../../core/services/settings.service';
+import { printThermalReceipt } from '../../../../core/utils/thermal-receipt-printer';
 import { M3DialogComponent } from '../../../../shared/components/dialog/dialog.component';
 import { M3ButtonComponent } from '../../../../shared/components/button/button.component';
 import {
@@ -53,14 +54,6 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
   plin: 'Confirma la transferencia Plin recibida antes de emitir el comprobante.',
   card: 'Verifica la aprobación en el terminal POS (Visa / Mastercard) antes de emitir.',
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 /**
  * 3-Phase Material 3 Expressive Checkout Dialog for Retail POS:
@@ -734,154 +727,41 @@ export class PosCheckoutDialogComponent {
     const receipt = this.completedSale();
     if (!receipt || typeof document === 'undefined') return;
 
-    const businessName = escapeHtml(this.settingsService.config()?.businessName || 'DENRAF');
-    const ruc = escapeHtml(this.settingsService.config()?.ruc || '20123456789');
-    const address = escapeHtml(this.settingsService.config()?.address || 'Jr. La Moda 123, Huancayo');
-    const docTitle =
-      receipt.documentType === 'boleta'
-        ? 'BOLETA DE VENTA ELECTRÓNICA'
-        : 'NOTA DE VENTA COMERCIAL';
-    const dateStr = receipt.createdAt.toLocaleString('es-PE', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    const itemsHtml = receipt.items
-      .map((item) => {
-        const lineTotal = (item.product.price * item.quantity).toFixed(2);
-        const variantLine = item.variant
-          ? `<div class="sub">${escapeHtml(item.variant.size)} · ${escapeHtml(item.variant.color)}</div>`
-          : '';
-        const noteLine = item.note ? `<div class="sub italic">Nota: ${escapeHtml(item.note)}</div>` : '';
-        return `
-          <tr>
-            <td class="qty">${item.quantity}x</td>
-            <td class="desc">${escapeHtml(item.product.name)}${variantLine}${noteLine}</td>
-            <td class="amt">S/ ${lineTotal}</td>
-          </tr>`;
-      })
-      .join('');
-
-    const discountRow =
-      receipt.discountAmount > 0
-        ? `<div class="row"><span>Descuento (${receipt.discountPercent}%)</span><span>-S/ ${receipt.discountAmount.toFixed(2)}</span></div>`
-        : '';
-
-    const changeRow =
-      receipt.changeDue > 0
-        ? `<div class="row bold"><span>Vuelto</span><span>S/ ${receipt.changeDue.toFixed(2)}</span></div>`
-        : '';
-
-    const qrBlock = this.qrCode()
-      ? `<div class="qr"><img src="${this.qrCode()}" alt="QR" /></div>`
-      : '';
-
-    const html = `<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml(receipt.saleNumber)}</title>
-  <style>
-    @page { size: 80mm auto; margin: 4mm; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0 auto;
-      padding: 8px 6px;
-      width: 72mm;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      color: #111;
-      background: #fff;
-      font-size: 11px;
-      line-height: 1.4;
-    }
-    .center { text-align: center; }
-    .brand { font-size: 14px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-    .doc { font-size: 11px; font-weight: 700; margin-top: 6px; }
-    .num { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; margin-top: 2px; }
-    .muted { color: #555; font-size: 10px; }
-    .divider { border-top: 1px dashed #999; margin: 8px 0; }
-    .row { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0; }
-    .bold { font-weight: 700; }
-    .total { font-size: 14px; font-weight: 800; margin-top: 4px; }
-    table { width: 100%; border-collapse: collapse; }
-    td { vertical-align: top; padding: 3px 0; }
-    .qty { width: 24px; font-weight: 700; }
-    .desc { padding-right: 6px; }
-    .amt { text-align: right; font-weight: 600; white-space: nowrap; }
-    .sub { font-size: 9.5px; color: #555; }
-    .italic { font-style: italic; }
-    .qr { text-align: center; margin-top: 10px; }
-    .qr img { width: 84px; height: 84px; }
-    .thanks { text-align: center; font-size: 10px; font-weight: 600; margin-top: 6px; }
-  </style>
-</head>
-<body>
-  <div class="center">
-    <div class="brand">${businessName}</div>
-    <div class="muted">R.U.C. ${ruc}</div>
-    <div class="muted">${address}</div>
-    <div class="doc">${docTitle}</div>
-    <div class="num">${escapeHtml(receipt.saleNumber)}</div>
-  </div>
-  <div class="divider"></div>
-  <div class="row"><span>Fecha: ${escapeHtml(dateStr)}</span><span>Caja: 01</span></div>
-  <div class="row"><span>Cliente: ${escapeHtml(receipt.clientName)}</span><span>Canal: ${escapeHtml(receipt.channelLabel)}</span></div>
-  ${receipt.clientPhone ? `<div class="muted">Tel: ${escapeHtml(receipt.clientPhone)}</div>` : ''}
-  <div class="divider"></div>
-  <table>
-    <tbody>${itemsHtml}</tbody>
-  </table>
-  <div class="divider"></div>
-  ${discountRow}
-  <div class="row"><span>Op. Gravada</span><span>S/ ${receipt.subtotal.toFixed(2)}</span></div>
-  <div class="row"><span>I.G.V. (${this.taxPercent()}%)</span><span>S/ ${receipt.tax.toFixed(2)}</span></div>
-  <div class="row total"><span>TOTAL A PAGAR</span><span>S/ ${receipt.total.toFixed(2)}</span></div>
-  <div class="divider"></div>
-  <div class="row"><span>Forma de pago</span><span class="bold">${escapeHtml(receipt.paymentLabel)}</span></div>
-  <div class="row"><span>Importe recibido</span><span>S/ ${receipt.amountPaid.toFixed(2)}</span></div>
-  ${changeRow}
-  ${qrBlock}
-  <div class="thanks">¡Gracias por su compra!</div>
-</body>
-</html>`;
-
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(iframe);
-
-    const frameDoc = iframe.contentDocument || iframe.contentWindow?.document;
-    const frameWin = iframe.contentWindow;
-    if (!frameDoc || !frameWin) {
-      iframe.remove();
-      return;
-    }
-
-    frameDoc.open();
-    frameDoc.write(html);
-    frameDoc.close();
-
-    const cleanup = () => {
-      setTimeout(() => iframe.remove(), 300);
-    };
-
-    frameWin.onafterprint = cleanup;
-    setTimeout(() => {
-      frameWin.focus();
-      frameWin.print();
-      this.printed.emit();
-      setTimeout(() => {
-        if (document.body.contains(iframe)) iframe.remove();
-      }, 60_000);
-    }, 150);
+    const config = this.settingsService.config();
+    printThermalReceipt(
+      {
+        businessName: config?.businessName || 'DENRAF',
+        ruc: config?.ruc || '20123456789',
+        address: config?.address || 'Jr. La Moda 123, Huancayo',
+        documentTitle:
+          receipt.documentType === 'boleta'
+            ? 'BOLETA DE VENTA ELECTRÓNICA'
+            : 'NOTA DE VENTA COMERCIAL',
+        saleNumber: receipt.saleNumber,
+        createdAt: receipt.createdAt,
+        clientName: receipt.clientName,
+        clientPhone: receipt.clientPhone || undefined,
+        channelLabel: receipt.channelLabel,
+        items: receipt.items.map((item) => ({
+          name: item.product.name,
+          quantity: item.quantity,
+          lineTotal: item.product.price * item.quantity,
+          variantLabel: item.variant ? `${item.variant.size} · ${item.variant.color}` : undefined,
+          note: item.note || undefined,
+        })),
+        discountAmount: receipt.discountAmount,
+        discountLabel: `Descuento (${receipt.discountPercent}%)`,
+        subtotal: receipt.subtotal,
+        tax: receipt.tax,
+        taxPercent: this.taxPercent(),
+        total: receipt.total,
+        paymentLabel: receipt.paymentLabel,
+        amountPaid: receipt.amountPaid,
+        changeDue: receipt.changeDue,
+        qrDataUrl: this.qrCode() || undefined,
+      },
+      () => this.printed.emit()
+    );
   }
 
   sendReceiptWhatsApp(): void {

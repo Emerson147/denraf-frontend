@@ -1,167 +1,473 @@
-import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
+import QRCode from 'qrcode';
 import { Sale } from '../../../../core/models';
-import { formatPaymentMethodLabel } from '../../domain/sales.rules';
+import { SettingsService } from '../../../../core/services/settings.service';
+import { printThermalReceipt } from '../../../../core/utils/thermal-receipt-printer';
+import { M3DialogComponent } from '../../../../shared/components/dialog/dialog.component';
+import { M3ButtonComponent } from '../../../../shared/components/button/button.component';
+import {
+  formatPaymentMethodLabel,
+  formatSaleAuditClipboard,
+  formatSpanishDate,
+  formatSpanishTime,
+  getPaymentMethodIcon,
+  isSaleCancelled,
+  parseSaleNotesMetadata,
+  resolveSaleStatusBadge,
+} from '../../domain/sales.rules';
 
+/**
+ * Boutique M3 Expressive Sale Receipt & Audit Dialog.
+ * Uses variant="basic" + showCloseButton="false" + customClass="sale-detail-dialog" so there is
+ * zero empty top header, a single close trigger inside the aurora hero, and real parsed channel/cash lines.
+ */
 @Component({
   selector: 'app-sale-detail-modal',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, M3DialogComponent, M3ButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      :host ::ng-deep dialog.m3-dialog.sale-detail-dialog {
+        width: min(444px, calc(100vw - 1.5rem));
+        border: none;
+      }
+
+      :host ::ng-deep dialog.m3-dialog.sale-detail-dialog .m3-dialog-body {
+        scrollbar-gutter: auto;
+      }
+
+      @keyframes saleSoftFade {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      .sale-soft-fade {
+        animation: saleSoftFade var(--md-sys-motion-duration-short4, 200ms)
+          var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) both;
+      }
+
+      .sale-aurora-surface {
+        background-color: var(--md-sys-color-surface-container-low);
+        background-image: linear-gradient(
+          135deg,
+          color-mix(in oklch, var(--md-sys-color-primary-container) 76%, var(--md-sys-color-surface)) 0%,
+          color-mix(in oklch, var(--md-sys-color-primary-container) 40%, var(--md-sys-color-surface-container-low)) 55%,
+          color-mix(in oklch, var(--md-sys-color-primary-container) 66%, var(--md-sys-color-surface-container)) 100%
+        );
+        --m3-aurora-opacity-low: 0.56;
+        --m3-aurora-opacity-high: 0.84;
+      }
+
+      .sale-aurora-surface .m3-aurora-orb-1 {
+        --m3-orb-color: oklch(68% 0.16 var(--seed-hue) / 0.38);
+      }
+
+      .sale-aurora-surface .m3-aurora-orb-2 {
+        --m3-orb-color: oklch(80% 0.12 var(--seed-hue) / 0.32);
+      }
+
+      .sale-aurora-surface .m3-aurora-orb-3 {
+        --m3-orb-color: oklch(54% 0.14 var(--seed-hue) / 0.25);
+      }
+
+      .sale-aurora-cancelled {
+        background-color: color-mix(in oklch, var(--md-sys-color-error-container) 55%, var(--md-sys-color-surface));
+      }
+    `,
+  ],
   template: `
-    @if (sale(); as currentSale) {
-      <div
-        class="fixed inset-0 z-50 flex justify-center items-center bg-stone-900/40 dark:bg-black/60 backdrop-blur-[6px] animate-in fade-in"
-        (click)="closed.emit()"
-      >
-        <div
-          class="relative w-full max-w-[400px] mx-4 bg-white dark:bg-[#1c1c1c] shadow-2xl animate-in zoom-in-95 font-sans border border-stone-200/50 dark:border-stone-700/50"
-          style="
-            clip-path: polygon(
-              0 10px, 5% 0, 10% 10px, 15% 0, 20% 10px, 25% 0, 30% 10px, 35% 0, 40% 10px, 45% 0,
-              50% 10px, 55% 0, 60% 10px, 65% 0, 70% 10px, 75% 0, 80% 10px, 85% 0, 90% 10px, 95% 0,
-              100% 10px, 100% calc(100% - 10px), 95% 100%, 90% calc(100% - 10px), 85% 100%,
-              80% calc(100% - 10px), 75% 100%, 70% calc(100% - 10px), 65% 100%, 60% calc(100% - 10px),
-              55% 100%, 50% calc(100% - 10px), 45% 100%, 40% calc(100% - 10px), 35% 100%,
-              30% calc(100% - 10px), 25% 100%, 20% calc(100% - 10px), 15% 100%, 10% calc(100% - 10px),
-              5% 100%, 0 calc(100% - 10px)
-            );
-          "
-          (click)="$event.stopPropagation()"
-        >
-          <div class="pt-12 px-8 pb-6 flex flex-col items-center text-center relative">
-            <button
-              type="button"
-              (click)="closed.emit()"
-              class="absolute top-4 right-4 h-9 w-9 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-center transition-all text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 focus:outline-none focus:ring-2 focus:ring-stone-400"
-              aria-label="Cerrar recibo"
-            >
-              <span class="material-symbols-outlined text-lg">close</span>
-            </button>
+    <m3-dialog
+      variant="basic"
+      size="sm"
+      [open]="!!sale()"
+      [managedClose]="true"
+      [showCloseButton]="false"
+      [viewTransitionName]="viewTransitionName()"
+      customClass="sale-detail-dialog"
+      [headline]="''"
+      (closeRequested)="closed.emit()"
+    >
+      @if (sale(); as currentSale) {
+        @let meta = metadata();
+        <div class="space-y-3.5 sale-soft-fade">
+          <!-- Boutique Hero Status Banner (Single Clean Close Trigger) -->
+          <div
+            class="relative rounded-m3-xl p-5 overflow-hidden text-center"
+            [class]="cancelled() ? 'sale-aurora-cancelled' : 'm3-aurora-glow sale-aurora-surface'"
+          >
+            @if (!cancelled()) {
+              <div class="m3-aurora-layer" aria-hidden="true">
+                <div class="m3-aurora-orb m3-aurora-orb-1"></div>
+                <div class="m3-aurora-orb m3-aurora-orb-2"></div>
+                <div class="m3-aurora-orb m3-aurora-orb-3"></div>
+              </div>
+            }
 
-            <div class="w-14 h-14 bg-stone-900 dark:bg-stone-100 rounded-2xl flex items-center justify-center text-white dark:text-stone-900 mb-5 shadow-lg transform rotate-3">
-              <span class="material-symbols-outlined text-2xl">receipt_long</span>
+            <div class="absolute top-2.5 right-2.5 z-20">
+              <m3-button
+                [iconOnly]="true"
+                variant="text"
+                size="sm"
+                icon="close"
+                ariaLabel="Cerrar comprobante"
+                (action)="closed.emit()"
+              />
             </div>
 
-            <h2 class="text-xl font-display font-semibold tracking-tighter text-stone-900 dark:text-white uppercase">
-              {{ currentSale.saleNumber }}
-            </h2>
-            <time
-              class="mt-2 px-3 py-1 bg-stone-100 dark:bg-stone-800 rounded-full text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-[0.2em] font-bold"
-              [attr.datetime]="currentSale.date"
-            >
-              {{ currentSale.date | date : 'dd MMMM, yyyy · HH:mm' }}
-            </time>
-          </div>
-
-          <div class="relative mx-6 border-t-2 border-dashed border-stone-200 dark:border-stone-700">
-            <div class="absolute -left-[14px] -top-[14px] w-7 h-7 bg-stone-900/40 dark:bg-black/60 rounded-full backdrop-blur-sm shadow-inner"></div>
-            <div class="absolute -right-[14px] -top-[14px] w-7 h-7 bg-stone-900/40 dark:bg-black/60 rounded-full backdrop-blur-sm shadow-inner"></div>
-          </div>
-
-          <dl class="px-8 py-6 grid grid-cols-2 gap-6 text-[11px]">
-            <div>
-              <dt class="text-stone-400 uppercase tracking-[0.2em] mb-1 font-bold text-[10px]">Titular</dt>
-              <dd class="font-black text-stone-900 dark:text-stone-100 text-sm uppercase truncate">
-                {{ currentSale.customer?.name || 'Cliente General' }}
-              </dd>
-            </div>
-            <div class="text-right">
-              <dt class="text-stone-400 uppercase tracking-[0.2em] mb-1 font-bold text-[10px]">Método</dt>
-              <dd class="flex items-center justify-end gap-1.5 font-black text-stone-900 dark:text-stone-100 text-sm uppercase">
-                <span class="material-symbols-outlined text-[14px]">payments</span>
-                {{ paymentLabel(currentSale.paymentMethod) }}
-              </dd>
-            </div>
-          </dl>
-
-          <div class="px-8 pb-8 space-y-5">
-            <div class="flex justify-between text-[10px] text-stone-400 uppercase tracking-[0.2em] font-black pb-2 border-b border-stone-100 dark:border-stone-800">
-              <span>Concepto</span>
-              <span>Subtotal</span>
-            </div>
-
-            @for (item of currentSale.items; track item.productId + (item.variantId || '')) {
-              <div class="flex justify-between items-start hover:bg-stone-50 dark:hover:bg-stone-800/30 p-1.5 -mx-1.5 rounded transition-colors">
-                <div class="flex flex-col gap-0.5">
-                  <div class="flex items-baseline gap-2">
-                    <span class="text-xs font-black text-stone-900 dark:text-white tabular-nums">{{ item.quantity }}x</span>
-                    <span class="text-xs font-bold text-stone-700 dark:text-stone-300 uppercase tracking-tight leading-tight">{{ item.productName }}</span>
-                  </div>
-                  <div class="text-[10px] text-stone-400 ml-7 flex flex-wrap gap-x-2">
-                    <span>P. Unit: S/ {{ item.unitPrice | number : '1.2-2' }}</span>
-                    @if (item.size) {
-                      <span>Talle: {{ item.size }}</span>
-                    }
-                    @if (item.color) {
-                      <span>Color: {{ item.color }}</span>
-                    }
-                  </div>
-                </div>
-                <span class="font-mono text-xs font-bold text-stone-900 dark:text-stone-100 mt-0.5 tabular-nums">
-                  S/ {{ item.subtotal | number : '1.2-2' }}
+            <div class="relative z-10 flex flex-col items-center gap-1.5">
+              <span
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-m3-full text-[11px] font-bold uppercase tracking-wider shadow-xs"
+                [class]="statusBadge().class"
+              >
+                <span class="material-symbols-rounded text-[15px]" aria-hidden="true">
+                  {{ cancelled() ? 'block' : (currentSale.status === 'pending' ? 'schedule' : 'check_circle') }}
                 </span>
+                <span>{{ statusBadge().label }}</span>
+              </span>
+
+              <p
+                class="text-3xl font-display font-bold tabular-nums leading-none mt-1"
+                [class]="cancelled() ? 'text-error line-through opacity-80' : 'text-main'"
+              >
+                S/ {{ currentSale.total | number: '1.2-2' }}
+              </p>
+
+              <div class="flex flex-wrap items-center justify-center gap-1.5 mt-0.5">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-surface-lowest/85 backdrop-blur-sm text-[11px] font-semibold text-main">
+                  <span class="material-symbols-rounded text-[14px] text-primary" aria-hidden="true">
+                    {{ paymentIcon(currentSale.paymentMethod) }}
+                  </span>
+                  <span>{{ paymentLabel(currentSale.paymentMethod) }}</span>
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-surface-lowest/85 backdrop-blur-sm text-[11px] font-semibold text-muted">
+                  <span>{{ meta.channelLabel }}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modern Boutique Receipt Body -->
+          <div class="rounded-m3-xl bg-surface-lowest p-4 space-y-3">
+            <!-- Business + Copyable Sale Number -->
+            <div class="flex items-start justify-between gap-3 pb-3 border-b border-outline-sub/45">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="h-9 w-9 rounded-m3-md bg-primary text-on-primary font-display font-bold text-xs grid place-items-center shrink-0">
+                  DR
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-display font-bold uppercase tracking-wide text-main truncate">
+                    {{ settingsService.config()?.businessName || 'DENRAF' }}
+                  </p>
+                  <p class="text-[10px] text-muted truncate">
+                    RUC {{ settingsService.config()?.ruc || '20123456789' }}
+                  </p>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <button
+                  type="button"
+                  (click)="copyAuditSummary(currentSale)"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-m3-xs bg-primary-box/70 hover:bg-primary-box text-on-primary-box text-[10px] font-bold uppercase m3-transition-fast cursor-pointer"
+                  title="Copiar resumen contable completo"
+                >
+                  <span class="material-symbols-rounded text-[12px]" aria-hidden="true">
+                    {{ copied() ? 'check' : 'content_copy' }}
+                  </span>
+                  <span>{{ copied() ? 'Copiado' : (meta.documentLabel || 'Copiar') }}</span>
+                </button>
+                <p class="text-xs font-mono font-bold text-main mt-0.5">{{ currentSale.saleNumber }}</p>
+              </div>
+            </div>
+
+            <!-- Client, Vendor & Spanish Timestamp -->
+            <div class="grid grid-cols-2 gap-2 text-[11px] pb-2.5 border-b border-outline-sub/35">
+              <div class="min-w-0">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Cliente</p>
+                <p class="font-semibold text-main truncate mt-0.5">
+                  {{ currentSale.customer?.name || 'Clientes Varios' }}
+                </p>
+                @if (currentSale.customer?.phone) {
+                  <p class="text-[10px] text-muted tabular-nums">{{ currentSale.customer?.phone }}</p>
+                }
+              </div>
+              <div class="text-right min-w-0">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Fecha y atención</p>
+                <p class="font-semibold text-main tabular-nums mt-0.5">
+                  {{ formatDate(currentSale.date) }} · {{ formatTime(currentSale.date) }}
+                </p>
+                <p class="text-[10px] text-muted truncate">Por {{ vendorName() }}</p>
+              </div>
+            </div>
+
+            <!-- Sold Garments -->
+            <div class="space-y-2 max-h-44 overflow-y-auto m3-scrollbar pr-0.5">
+              @for (item of currentSale.items; track item.productId + (item.variantId || '') + $index) {
+                <div class="flex items-start justify-between gap-2 text-xs">
+                  <div class="flex items-start gap-2 min-w-0">
+                    <span class="font-bold text-primary tabular-nums shrink-0">{{ item.quantity }}×</span>
+                    <div class="min-w-0">
+                      <p class="font-medium text-main leading-snug truncate">{{ item.productName }}</p>
+                      <p class="text-[10px] text-muted truncate">
+                        S/ {{ item.unitPrice | number: '1.2-2' }} c/u
+                        @if (item.size) {
+                          <span> · Talla {{ item.size }}</span>
+                        }
+                        @if (item.color) {
+                          <span> · {{ item.color }}</span>
+                        }
+                      </p>
+                    </div>
+                  </div>
+                  <span class="font-semibold text-main tabular-nums shrink-0">
+                    S/ {{ (item.subtotal || item.unitPrice * item.quantity) | number: '1.2-2' }}
+                  </span>
+                </div>
+              }
+            </div>
+
+            @if (meta.cleanNote) {
+              <div class="rounded-m3-md bg-surface-low px-3 py-2 text-[11px] text-muted">
+                <span class="font-semibold text-main">Nota:</span> {{ meta.cleanNote }}
+              </div>
+            }
+
+            <!-- Fiscal Breakdown -->
+            <div class="pt-2.5 border-t border-dashed border-outline-sub/60 space-y-1 text-[11px]">
+              @if (currentSale.discount > 0) {
+                <div class="flex justify-between text-success font-semibold">
+                  <span>Descuento aplicado</span>
+                  <span class="tabular-nums">-S/ {{ currentSale.discount | number: '1.2-2' }}</span>
+                </div>
+              }
+              <div class="flex justify-between text-muted">
+                <span>Op. Gravada</span>
+                <span class="tabular-nums">S/ {{ currentSale.subtotal | number: '1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-muted">
+                <span>IGV ({{ taxPercent() }}%)</span>
+                <span class="tabular-nums">S/ {{ currentSale.tax | number: '1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-main font-bold text-xs pt-1.5 border-t border-outline-sub/35">
+                <span>Total {{ cancelled() ? '(Anulado)' : 'pagado' }}</span>
+                <span class="tabular-nums">S/ {{ currentSale.total | number: '1.2-2' }}</span>
+              </div>
+              @if (meta.amountPaid !== undefined) {
+                <div class="flex justify-between text-muted pt-1">
+                  <span>Recibido ({{ paymentLabel(currentSale.paymentMethod) }})</span>
+                  <span class="tabular-nums">S/ {{ meta.amountPaid | number: '1.2-2' }}</span>
+                </div>
+              }
+              @if (meta.changeDue && meta.changeDue > 0) {
+                <div class="flex justify-between text-success font-semibold">
+                  <span>Vuelto entregado</span>
+                  <span class="tabular-nums">S/ {{ meta.changeDue | number: '1.2-2' }}</span>
+                </div>
+              }
+            </div>
+
+            <!-- QR Verification Footer -->
+            @if (qrCode()) {
+              <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-outline-sub/35">
+                <div class="min-w-0">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-muted">
+                    Registro verificado
+                  </p>
+                  <p class="text-[10px] text-muted truncate mt-0.5">
+                    {{ settingsService.config()?.address || 'Jr. La Moda 123, Huancayo' }}
+                  </p>
+                </div>
+                <img
+                  [src]="qrCode()"
+                  alt="Código QR del comprobante"
+                  class="h-12 w-12 rounded-m3-sm bg-white p-1 shrink-0"
+                />
               </div>
             }
           </div>
-
-          <div class="px-8 pt-6 pb-10 bg-stone-50/80 dark:bg-white/5 relative backdrop-blur-sm">
-            <div class="absolute top-0 left-4 right-4 border-t-2 border-dashed border-stone-200 dark:border-stone-700"></div>
-
-            <dl class="space-y-2 mb-5 text-[11px]">
-              <div class="flex justify-between font-bold text-stone-400 uppercase tracking-wide">
-                <dt>Base imponible</dt>
-                <dd class="text-stone-600 dark:text-stone-300 tabular-nums">S/ {{ currentSale.subtotal | number : '1.2-2' }}</dd>
-              </div>
-              @if (currentSale.discount > 0) {
-                <div class="flex justify-between font-bold text-red-500 uppercase tracking-wide">
-                  <dt>Descuento</dt>
-                  <dd class="tabular-nums">- S/ {{ currentSale.discount | number : '1.2-2' }}</dd>
-                </div>
-              }
-              <div class="flex justify-between font-bold text-stone-400 uppercase tracking-wide">
-                <dt>IGV</dt>
-                <dd class="text-stone-600 dark:text-stone-300 tabular-nums">
-                  S/ {{ currentSale.total - currentSale.subtotal | number : '1.2-2' }}
-                </dd>
-              </div>
-            </dl>
-
-            <div class="flex justify-between items-center border-t-2 border-stone-800 dark:border-white pt-5">
-              <span class="text-sm font-black text-stone-900 dark:text-white uppercase tracking-[0.2em]">Total</span>
-              <dd class="text-2xl font-display font-semibold text-stone-900 dark:text-white tracking-tighter tabular-nums">
-                S/ {{ currentSale.total | number : '1.2-2' }}
-              </dd>
-            </div>
-
-            <div class="mt-8 flex flex-col items-center gap-5">
-              <button
-                type="button"
-                (click)="printRequested.emit(currentSale)"
-                class="flex items-center gap-2 px-4 py-2 bg-stone-900 dark:bg-white text-white dark:text-stone-900 rounded-full text-xs font-bold uppercase tracking-wider hover:scale-105 transition-transform focus:outline-none focus:ring-2 focus:ring-stone-500"
-                aria-label="Imprimir ticket"
-              >
-                <span class="material-symbols-outlined text-sm">print</span>
-                Imprimir
-              </button>
-              <div class="flex flex-col items-center gap-1">
-                <div class="h-1 w-16 bg-stone-200 dark:bg-stone-700 rounded-full"></div>
-                <p class="text-[9px] font-black text-stone-400 uppercase tracking-[0.4em]">DenRaf · Zen Enterprise</p>
-              </div>
-            </div>
-          </div>
         </div>
+      }
+
+      <div dialog-actions class="flex flex-wrap items-center justify-between gap-2 w-full">
+        @if (sale(); as currentSale) {
+          <div>
+            @if (currentSale.status === 'completed') {
+              <m3-button
+                variant="text"
+                size="sm"
+                icon="block"
+                customClass="!text-error"
+                (action)="cancelRequested.emit(currentSale)"
+              >
+                Anular
+              </m3-button>
+            }
+          </div>
+
+          <div class="flex items-center gap-2">
+            <m3-button variant="tonal" size="sm" icon="print" (action)="printThermal(currentSale)">
+              Imprimir
+            </m3-button>
+            @if (currentSale.customer?.phone) {
+              <m3-button variant="tonal" size="sm" icon="chat" (action)="sendWhatsApp(currentSale)">
+                WhatsApp
+              </m3-button>
+            }
+            <m3-button variant="filled" size="sm" (action)="closed.emit()">
+              Listo
+            </m3-button>
+          </div>
+        }
       </div>
-    }
+    </m3-dialog>
   `,
 })
 export class SaleDetailModalComponent {
-  sale = input<Sale | null>(null);
+  readonly settingsService = inject(SettingsService);
 
-  closed = output<void>();
-  printRequested = output<Sale>();
+  readonly sale = input<Sale | null>(null);
+  readonly vendorName = input<string>('Sistema');
+  readonly viewTransitionName = input<string | null>(null);
+
+  readonly closed = output<void>();
+  readonly printRequested = output<Sale>();
+  readonly cancelRequested = output<Sale>();
+
+  readonly qrCode = signal<string>('');
+  readonly copied = signal(false);
+  readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent || 18);
+  readonly cancelled = computed(() => isSaleCancelled(this.sale()?.status));
+  readonly statusBadge = computed(() => resolveSaleStatusBadge(this.sale()?.status || 'completed'));
+  readonly metadata = computed(() =>
+    this.sale()
+      ? parseSaleNotesMetadata(this.sale()!)
+      : { channelKey: 'tienda' as const, channelLabel: 'Tienda', cleanNote: '' }
+  );
+
+  constructor() {
+    effect(() => {
+      const current = this.sale();
+      this.copied.set(false);
+      if (current) {
+        this.generateQr(current);
+      } else {
+        this.qrCode.set('');
+      }
+    });
+  }
+
+  formatDate(date: Date | string): string {
+    return formatSpanishDate(date);
+  }
+
+  formatTime(date: Date | string): string {
+    return formatSpanishTime(date);
+  }
 
   paymentLabel(method: string): string {
     return formatPaymentMethodLabel(method);
+  }
+
+  paymentIcon(method: string): string {
+    return getPaymentMethodIcon(method);
+  }
+
+  copyAuditSummary(sale: Sale): void {
+    const text = formatSaleAuditClipboard(sale, this.vendorName(), this.taxPercent());
+    navigator?.clipboard?.writeText(text).catch(() => {});
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 1800);
+  }
+
+  printThermal(sale: Sale): void {
+    const config = this.settingsService.config();
+    const meta = parseSaleNotesMetadata(sale);
+    printThermalReceipt(
+      {
+        businessName: config?.businessName || 'DENRAF',
+        ruc: config?.ruc || '20123456789',
+        address: config?.address || 'Jr. La Moda 123, Huancayo',
+        documentTitle: 'COMPROBANTE DE VENTA',
+        saleNumber: sale.saleNumber,
+        createdAt: new Date(sale.date),
+        clientName: sale.customer?.name || 'Clientes Varios',
+        clientPhone: sale.customer?.phone || undefined,
+        channelLabel: meta.channelLabel,
+        items: sale.items.map((item) => ({
+          name: item.productName,
+          quantity: item.quantity,
+          lineTotal: item.subtotal || item.unitPrice * item.quantity,
+          variantLabel: [item.size, item.color].filter(Boolean).join(' · ') || undefined,
+        })),
+        discountAmount: sale.discount,
+        subtotal: sale.subtotal,
+        tax: sale.tax,
+        taxPercent: this.taxPercent(),
+        total: sale.total,
+        paymentLabel: this.paymentLabel(sale.paymentMethod),
+        amountPaid: meta.amountPaid,
+        changeDue: meta.changeDue,
+        qrDataUrl: this.qrCode() || undefined,
+        statusBanner: isSaleCancelled(sale.status) ? 'ANULADA' : undefined,
+      },
+      () => this.printRequested.emit(sale)
+    );
+  }
+
+  sendWhatsApp(sale: Sale): void {
+    const phone = sale.customer?.phone;
+    if (!phone) return;
+    const businessName = this.settingsService.config()?.businessName || 'DENRAF';
+    const address = this.settingsService.config()?.address || 'Jr. La Moda 123, Huancayo';
+    const dateStr = `${this.formatDate(sale.date)} ${this.formatTime(sale.date)}`;
+
+    let message = `Hola *${sale.customer?.name || 'Cliente'}*, te compartimos tu comprobante de *${businessName}*.\n\n`;
+    message += `Comprobante: *${sale.saleNumber}*\n`;
+    message += `Fecha: ${dateStr}\n\n*Detalle:*\n`;
+    for (const item of sale.items) {
+      const variant = [item.size, item.color].filter(Boolean).join(' - ');
+      const lineTotal = (item.subtotal || item.unitPrice * item.quantity).toFixed(2);
+      message += `• ${item.quantity}x ${item.productName}${variant ? ` (${variant})` : ''} — S/ ${lineTotal}\n`;
+    }
+    if (sale.discount > 0) {
+      message += `\nDescuento: -S/ ${sale.discount.toFixed(2)}\n`;
+    }
+    message += `Op. Gravada: S/ ${sale.subtotal.toFixed(2)}\n`;
+    message += `IGV (${this.taxPercent()}%): S/ ${sale.tax.toFixed(2)}\n`;
+    message += `*TOTAL: S/ ${sale.total.toFixed(2)}*\n`;
+    message += `Pago: ${this.paymentLabel(sale.paymentMethod)}\n\n_${address}_`;
+
+    const cleanPhone = phone.replace(/\D/g, '');
+    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
+  }
+
+  private async generateQr(sale: Sale): Promise<void> {
+    try {
+      const businessName = this.settingsService.config()?.businessName || 'DENRAF';
+      const content = `${businessName} ${sale.saleNumber}\nTotal: S/${sale.total.toFixed(2)}\n${sale.items.length} items`;
+      const url = await QRCode.toDataURL(content, {
+        width: 136,
+        margin: 1,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#000000', light: '#ffffff' },
+      });
+      this.qrCode.set(url);
+    } catch {
+      this.qrCode.set('');
+    }
   }
 }

@@ -1,44 +1,90 @@
-import { Component, Input, Output, EventEmitter, signal, computed, inject } from '@angular/core';
+import {
+  Component,
+  Input,
+  Output,
+  EventEmitter,
+  ElementRef,
+  ViewChild,
+  ViewChildren,
+  QueryList,
+  signal,
+  computed,
+  inject,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ExportService } from '../../../core/services/export.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { toLocalDateString } from '../../../core/utils/date.utils';
 import { ClickOutsideDirective } from '../../directives/click-outside/click-outside.component';
 import { ThemeService } from '../../../core/theme/theme.service';
+import { M3ButtonComponent } from '../../components/button/button.component';
+
+function sanitizeSheetName(raw: string): string {
+  return raw.replace(/[:\\/?*[\]]/g, '').trim().slice(0, 31) || 'Hoja';
+}
+
+function isCurrencyHeader(header: string): boolean {
+  const lower = header.toLowerCase();
+  return (
+    lower.includes('(s/)') ||
+    lower.includes('total') ||
+    lower.includes('subtotal') ||
+    lower.includes('gravada') ||
+    lower.includes('igv') ||
+    lower.includes('descuento') ||
+    lower.includes('ingresos') ||
+    lower.includes('precio') ||
+    lower.includes('prom')
+  );
+}
 
 export interface ExportOption {
   id: string;
   label: string;
   icon: string;
   description: string;
-  format: 'excel' | 'pdf' | 'csv' | 'print';
+  format: 'excel' | 'pdf' | 'csv';
 }
 
 @Component({
   selector: 'app-ui-export-menu',
   standalone: true,
-  imports: [CommonModule, ClickOutsideDirective],
+  imports: [CommonModule, ClickOutsideDirective, M3ButtonComponent],
   templateUrl: './ui-export-menu.component.html',
   styleUrl: './ui-export-menu.component.css',
 })
 export class UiExportMenuComponent {
   @Input() data: any = [];
   @Input() type: 'dashboard' | 'sales' | 'inventory' | 'clients' | 'reports' = 'sales';
-  @Input() mini: boolean = false; // Modo compacto para botón flotante
-  @Output() pdfExport = new EventEmitter<void>(); // Emitir para PDF personalizado
-  @Output() excelExport = new EventEmitter<void>(); // Emitir para Excel personalizado
+  @Input() mini: boolean = false;
+  @Output() pdfExport = new EventEmitter<void>();
+  @Output() excelExport = new EventEmitter<void>();
 
   isOpen = signal(false);
+  @ViewChild('triggerWrap') triggerWrap?: ElementRef<HTMLElement>;
+  @ViewChildren('menuItemBtn') menuItemBtns?: QueryList<ElementRef<HTMLButtonElement>>;
+
   private exportService = inject(ExportService);
+  private toastService = inject(ToastService);
   themeService = inject(ThemeService);
   isDarkMode = computed(() => this.themeService.darkMode());
 
-  // Opciones según el tipo de datos
+  get recordCount(): number {
+    if (Array.isArray(this.data)) return this.data.length;
+    if (this.data && typeof this.data === 'object') {
+      const firstList = Object.values(this.data).find((v) => Array.isArray(v)) as unknown[] | undefined;
+      return firstList?.length ?? 0;
+    }
+    return 0;
+  }
+
   get exportOptions(): ExportOption[] {
-    const baseOptions: ExportOption[] = [
+    return [
       {
         id: 'excel',
         label: 'Excel',
         icon: 'description',
-        description: 'Exportar a .xlsx',
+        description: 'Libro editable .xlsx',
         format: 'excel',
       },
       {
@@ -52,58 +98,93 @@ export class UiExportMenuComponent {
         id: 'pdf',
         label: 'PDF',
         icon: 'picture_as_pdf',
-        description: 'Documento portable',
+        description: 'Reporte ejecutivo portable',
         format: 'pdf',
       },
     ];
-
-    // Agregar opción de impresión para ventas
-    if (this.type === 'sales') {
-      baseOptions.push({
-        id: 'print',
-        label: 'Imprimir',
-        icon: 'print',
-        description: 'Ticket térmico',
-        format: 'print',
-      });
-    }
-
-    return baseOptions;
   }
 
   toggleDropdown(): void {
-    this.isOpen.update((v) => !v);
+    const next = !this.isOpen();
+    this.isOpen.set(next);
+    if (next) {
+      setTimeout(() => this.focusMenuItem(0), 0);
+    }
   }
 
-  closeDropdown(): void {
+  closeDropdown(restoreFocus = false): void {
+    if (!this.isOpen()) return;
     this.isOpen.set(false);
+    if (restoreFocus) {
+      const btn = this.triggerWrap?.nativeElement?.querySelector('button');
+      btn?.focus();
+    }
   }
 
-  handleExport(option: ExportOption): void {
-    if (!this.data) {
-      alert('No hay datos para exportar');
+  onTriggerKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!this.isOpen()) {
+        this.isOpen.set(true);
+        const index = event.key === 'ArrowUp' ? this.exportOptions.length - 1 : 0;
+        setTimeout(() => this.focusMenuItem(index), 0);
+      }
+    } else if (event.key === 'Escape' && this.isOpen()) {
+      event.preventDefault();
+      this.closeDropdown(true);
+    }
+  }
+
+  onMenuKeydown(event: KeyboardEvent): void {
+    const items = this.menuItemBtns?.toArray() ?? [];
+    if (items.length === 0) return;
+    const currentIndex = items.findIndex((ref) => ref.nativeElement === document.activeElement);
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeDropdown(true);
       return;
     }
 
-    const timestamp = new Date().toISOString().split('T')[0];
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.focusMenuItem((currentIndex + 1) % items.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.focusMenuItem((currentIndex - 1 + items.length) % items.length);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      this.focusMenuItem(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      this.focusMenuItem(items.length - 1);
+    } else if (event.key === 'Tab') {
+      this.closeDropdown(false);
+    }
+  }
+
+  private focusMenuItem(index: number): void {
+    const items = this.menuItemBtns?.toArray() ?? [];
+    items[index]?.nativeElement?.focus();
+  }
+
+  handleExport(option: ExportOption): void {
+    if (!this.data || this.recordCount === 0) {
+      this.toastService.warning('No hay registros disponibles para exportar');
+      this.closeDropdown(true);
+      return;
+    }
+
+    const timestamp = toLocalDateString(new Date());
     const filename = `${this.type}-${timestamp}`;
-
-    // Detectar si es un objeto con múltiples secciones (reporte completo)
     const isMultiSectionReport = !Array.isArray(this.data) && typeof this.data === 'object';
-
-    console.log('Exportando:', {
-      option,
-      type: this.type,
-      isMultiSection: isMultiSectionReport,
-      sections: isMultiSectionReport ? Object.keys(this.data).length : null,
-    });
 
     switch (option.format) {
       case 'excel':
         if (this.excelExport.observed) {
           this.excelExport.emit();
         } else if (isMultiSectionReport) {
-          // Exportar con múltiples hojas
           this.exportMultiSectionToExcel(this.data, filename);
         } else {
           this.exportService.exportToExcel(this.data as any[], filename);
@@ -112,7 +193,6 @@ export class UiExportMenuComponent {
 
       case 'csv':
         if (isMultiSectionReport) {
-          // Exportar todas las secciones concatenadas
           this.exportMultiSectionToCSV(this.data, filename);
         } else {
           this.exportService.exportToCSV(this.data as any[], filename);
@@ -120,56 +200,55 @@ export class UiExportMenuComponent {
         break;
 
       case 'pdf':
-        // Para ventas, emitir evento para PDF Zen personalizado
         if (this.type === 'sales' && this.pdfExport.observed) {
           this.pdfExport.emit();
         } else if (isMultiSectionReport) {
-          // Exportar todas las secciones en un PDF
           this.exportMultiSectionToPDF(this.data, filename);
         } else {
           const columns = this.getColumnsForType();
           this.exportService.exportToPDF(this.data as any[], columns, {
             filename,
             title: this.getTitleForType(),
-            orientation: (this.data as any[]).length > 50 ? 'portrait' : 'portrait',
+            orientation: 'portrait',
           });
         }
         break;
-
-      case 'print':
-        alert('Para imprimir tickets, usa el botón de impresión individual en cada venta');
-        break;
     }
 
-    this.closeDropdown();
+    this.closeDropdown(true);
   }
 
   private exportMultiSectionToExcel(data: any, filename: string): void {
     import('exceljs')
       .then((ExcelJS) => {
         const workbook = new ExcelJS.default.Workbook();
+        workbook.creator = 'DenRaf';
+        workbook.created = new Date();
 
-        // Crear una hoja por cada sección
         Object.keys(data).forEach((sectionName) => {
           const sectionData = data[sectionName];
-          if (!sectionData || sectionData.length === 0) return;
+          if (!Array.isArray(sectionData) || sectionData.length === 0) return;
 
-          const sheetName = sectionName.substring(0, 31);
-          const worksheet = workbook.addWorksheet(sheetName);
+          const sheetName = sanitizeSheetName(sectionName);
+          const worksheet = workbook.addWorksheet(sheetName, {
+            views: [{ state: 'frozen', ySplit: 1 }],
+          });
 
-          // Headers
           const headers = Object.keys(sectionData[0]);
           const headerRow = worksheet.addRow(headers);
 
-          // Estilo del header (stone-900 con texto blanco)
-          headerRow.eachCell((cell) => {
-            cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+          headerRow.eachCell((cell, colNumber) => {
+            const headerLabel = headers[colNumber - 1] || '';
+            cell.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
             cell.fill = {
               type: 'pattern',
               pattern: 'solid',
-              fgColor: { argb: 'FF1C1917' }, // stone-900
+              fgColor: { argb: 'FF1C1917' },
             };
-            cell.alignment = { vertical: 'middle', horizontal: 'left' };
+            cell.alignment = {
+              vertical: 'middle',
+              horizontal: isCurrencyHeader(headerLabel) ? 'right' : 'left',
+            };
             cell.border = {
               top: { style: 'thin', color: { argb: 'FFE7E5E4' } },
               bottom: { style: 'thin', color: { argb: 'FFE7E5E4' } },
@@ -177,37 +256,52 @@ export class UiExportMenuComponent {
               right: { style: 'thin', color: { argb: 'FFE7E5E4' } },
             };
           });
-          headerRow.height = 20;
+          headerRow.height = 22;
 
-          // Datos
           sectionData.forEach((rowData: any, rowIndex: number) => {
-            const dataRow = worksheet.addRow(Object.values(rowData));
+            const dataRow = worksheet.addRow(headers.map((h) => rowData[h] ?? ''));
             const isEven = rowIndex % 2 === 0;
+            const isAnulada = String(rowData['Estado'] || '').toLowerCase() === 'anulada';
 
             dataRow.eachCell((cell, colNumber) => {
-              const columnHeader = headers[colNumber - 1];
+              const columnHeader = headers[colNumber - 1] || '';
               const cellValue = cell.value;
 
-              let fillColor = isEven ? 'FFFAFAF9' : 'FFFFFFFF'; // stone-50 alternado
-              let textColor = 'FF44403C'; // stone-700
+              let fillColor = isAnulada
+                ? 'FFFEF2F2'
+                : isEven
+                  ? 'FFFAFAF9'
+                  : 'FFFFFFFF';
+              let textColor = isAnulada ? 'FF991B1B' : 'FF44403C';
               let isBold = false;
 
-              // Colores especiales para ABC
               if (
                 (sectionName === 'Análisis ABC' || sectionName === 'Resumen ABC') &&
                 (columnHeader === 'Clasificación' || columnHeader === 'Clase')
               ) {
                 if (cellValue === 'A') {
-                  fillColor = 'FFECFDF5'; // green-50
-                  textColor = 'FF166534'; // green-800
+                  fillColor = 'FFECFDF5';
+                  textColor = 'FF166534';
                   isBold = true;
                 } else if (cellValue === 'B') {
-                  fillColor = 'FFFEFCE8'; // yellow-50
-                  textColor = 'FFA16207'; // yellow-800
+                  fillColor = 'FFFEFCE8';
+                  textColor = 'FFA16207';
                 } else if (cellValue === 'C') {
-                  fillColor = 'FFFAFAF9'; // stone-50
-                  textColor = 'FF78716C'; // stone-500
+                  fillColor = 'FFFAFAF9';
+                  textColor = 'FF78716C';
                 }
+              }
+
+              // Real numeric currency formatting so Excel formulas (=SUM, pivots) work natively
+              const isMetricCurrencyRow =
+                sectionName === 'Resumen Ejecutivo' &&
+                columnHeader === 'Valor' &&
+                typeof cellValue === 'number' &&
+                String(rowData['Métrica'] || '').includes('(S/)');
+
+              if (typeof cellValue === 'number' && (isCurrencyHeader(columnHeader) || isMetricCurrencyRow)) {
+                cell.numFmt = '"S/ "#,##0.00';
+                isBold = columnHeader.toLowerCase().includes('total') || isMetricCurrencyRow;
               }
 
               cell.font = {
@@ -233,21 +327,26 @@ export class UiExportMenuComponent {
               };
             });
 
-            dataRow.height = 16;
+            dataRow.height = 18;
           });
 
-          // Ajustar anchos de columna
-          worksheet.columns.forEach((column, idx) => {
-            let maxLength = 10;
+          if (headers.length > 0 && sectionData.length > 0) {
+            worksheet.autoFilter = {
+              from: { row: 1, column: 1 },
+              to: { row: sectionData.length + 1, column: headers.length },
+            };
+          }
+
+          worksheet.columns.forEach((column) => {
+            let maxLength = 12;
             column.eachCell!({ includeEmpty: false }, (cell) => {
-              const cellLength = cell.value ? String(cell.value).length : 0;
+              const cellLength = cell.value !== null && cell.value !== undefined ? String(cell.value).length : 0;
               if (cellLength > maxLength) maxLength = cellLength;
             });
-            column.width = Math.min(maxLength + 2, 50);
+            column.width = Math.min(maxLength + 4, 48);
           });
         });
 
-        // Descargar archivo
         workbook.xlsx.writeBuffer().then((buffer: any) => {
           const blob = new Blob([buffer], {
             type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -262,45 +361,40 @@ export class UiExportMenuComponent {
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
-
-          console.log('✅ Excel profesional exportado:', filename);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          this.toastService.success('Excel (.xlsx) contable descargado');
         });
       })
       .catch((error) => {
         console.error('Error exportando Excel:', error);
-        alert('Error al generar Excel. Verifica que exceljs esté instalado.');
+        this.toastService.error('No se pudo generar el archivo Excel.');
       });
   }
 
   private exportMultiSectionToCSV(data: any, filename: string): void {
-    let csvContent = '';
+    // Prepend UTF-8 BOM so Windows Excel renders Spanish accents (ñ, á, é, í, ó, ú, °) cleanly
+    let csvContent = '\uFEFF';
 
-    // Concatenar todas las secciones
     Object.keys(data).forEach((sectionName, index) => {
+      const sectionData = data[sectionName];
+      if (!Array.isArray(sectionData) || sectionData.length === 0) return;
       if (index > 0) csvContent += '\n\n';
 
-      // Título de sección
       csvContent += `"=== ${sectionName} ==="\n`;
+      const headers = Object.keys(sectionData[0]);
+      csvContent += headers.map((h) => `"${h.replace(/"/g, '""')}"`).join(',') + '\n';
 
-      const sectionData = data[sectionName];
-      if (sectionData.length > 0) {
-        // Headers
-        const headers = Object.keys(sectionData[0]);
-        csvContent += headers.join(',') + '\n';
-
-        // Datos
-        sectionData.forEach((row: any) => {
-          const values = headers.map((header) => {
-            const value = row[header];
-            const escaped = String(value).replace(/"/g, '""');
-            return `"${escaped}"`;
-          });
-          csvContent += values.join(',') + '\n';
+      sectionData.forEach((row: any) => {
+        const values = headers.map((header) => {
+          const value = row[header] ?? '';
+          if (typeof value === 'number') return String(value);
+          const escaped = String(value).replace(/"/g, '""');
+          return `"${escaped}"`;
         });
-      }
+        csvContent += values.join(',') + '\n';
+      });
     });
 
-    // Descargar
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
@@ -312,8 +406,8 @@ export class UiExportMenuComponent {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-
-    console.log('✅ CSV multi-sección exportado:', filename);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.toastService.success('Archivo CSV (UTF-8) descargado');
   }
 
   private exportMultiSectionToPDF(data: any, filename: string): void {
@@ -378,6 +472,7 @@ export class UiExportMenuComponent {
           
           let reportTitle = 'Reporte Ejecutivo';
           if (this.type === 'sales') reportTitle = 'Historial de Ventas';
+          if (this.type === 'inventory') reportTitle = 'Inventario de Productos';
           if (this.type === 'dashboard') reportTitle = 'Dashboard Analítico';
           if (this.type === 'reports') reportTitle = 'Reporte Empresarial';
 
@@ -517,7 +612,7 @@ export class UiExportMenuComponent {
       })
       .catch((error) => {
         console.error('Error exportando PDF:', error);
-        alert('Error al generar PDF. Intenta con Excel o CSV.');
+        this.toastService.error('No se pudo generar el PDF. Intenta con Excel o CSV.');
       });
   }
 

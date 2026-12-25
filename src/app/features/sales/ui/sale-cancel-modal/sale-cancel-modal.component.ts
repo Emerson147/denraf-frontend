@@ -1,84 +1,129 @@
 import { Component, ChangeDetectionStrategy, input, output, signal, effect } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { Sale } from '../../../../core/models';
+import { M3DialogComponent } from '../../../../shared/components/dialog/dialog.component';
+import { M3ButtonComponent } from '../../../../shared/components/button/button.component';
+import { M3TextFieldComponent } from '../../../../shared/components/text-field/text-field.component';
+import { M3CheckboxComponent } from '../../../../shared/components/checkbox/checkbox.component';
+import { M3ChipComponent } from '../../../../shared/components/chip/chip.component';
 
 export interface CancelSaleConfirmation {
   reason: string;
   restoreStock: boolean;
 }
 
+const QUICK_REASONS = ['Devolución', 'Error de cobro', 'Cambio de talla'] as const;
+
 @Component({
   selector: 'app-sale-cancel-modal',
   standalone: true,
-  imports: [FormsModule],
+  imports: [
+    CommonModule,
+    M3DialogComponent,
+    M3ButtonComponent,
+    M3TextFieldComponent,
+    M3CheckboxComponent,
+    M3ChipComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      :host ::ng-deep dialog.m3-dialog.sale-cancel-dialog {
+        width: min(440px, calc(100vw - 1.5rem));
+        border: none;
+      }
+    `,
+  ],
   template: `
-    @if (isOpen()) {
-      <div
-        class="fixed inset-0 z-50 flex justify-center items-center bg-stone-900/40 dark:bg-black/60 backdrop-blur-sm animate-in fade-in"
-        (click)="closed.emit()"
-      >
-        <div
-          class="bg-white dark:bg-[#1c1c1e] w-[400px] rounded-3xl p-6 shadow-2xl animate-in zoom-in-95 text-center"
-          (click)="$event.stopPropagation()"
-        >
-          <div class="h-14 w-14 rounded-2xl bg-stone-100 dark:bg-stone-800 mx-auto flex items-center justify-center mb-5 text-stone-900 dark:text-white">
-            <span class="material-symbols-outlined text-2xl">block</span>
-          </div>
-          <h3 class="text-xl font-bold mb-2 tracking-tight text-stone-900 dark:text-white">
-            Anular esta Venta
-          </h3>
-          <p class="text-sm text-stone-500 mb-6 px-4">
-            Se invalidará la factura y los fondos no contarán en los balances contables.
-          </p>
-
-          <input
-            [ngModel]="reason()"
-            (ngModelChange)="reason.set($event)"
-            placeholder="Motivo (Ej: Devolución, Error)"
-            class="w-full mb-4 px-4 py-3 bg-stone-100 dark:bg-stone-800 border-none rounded-xl text-sm focus:ring-2 focus:ring-red-500/30 placeholder:text-stone-400"
-          />
-
-          <label class="flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-800/50 rounded-xl mb-6 cursor-pointer text-left hover:bg-stone-100 transition-colors">
-            <input
-              type="checkbox"
-              [ngModel]="restoreStock()"
-              (ngModelChange)="restoreStock.set($event)"
-              class="w-5 h-5 rounded border-stone-300 text-stone-900 focus:ring-stone-900"
-            />
-            <div>
-              <p class="text-sm font-semibold">Devolver inventario</p>
-              <p class="text-xs text-stone-500">Volver a sumar stock de los artículos vendidos</p>
+    <m3-dialog
+      variant="expressive"
+      size="sm"
+      tone="error"
+      icon="block"
+      headline="Anular venta"
+      subtitle="Esta acción invalidará el comprobante en los balances contables."
+      [open]="isOpen()"
+      [managedClose]="true"
+      [viewTransitionName]="viewTransitionName()"
+      customClass="sale-cancel-dialog"
+      (closeRequested)="closed.emit()"
+    >
+      <div class="space-y-4">
+        @if (sale(); as target) {
+          <div class="rounded-m3-lg bg-error-box/45 px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-mono text-xs font-bold text-on-error-box truncate">{{ target.saleNumber }}</p>
+              <p class="text-[11px] text-on-error-box/80 truncate">
+                {{ target.customer?.name || 'Clientes Varios' }} · {{ target.items.length }}
+                {{ target.items.length === 1 ? 'prenda' : 'prendas' }}
+              </p>
             </div>
-          </label>
-          <div class="flex gap-3">
-            <button
-              type="button"
-              (click)="closed.emit()"
-              class="flex-1 py-3 bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-semibold rounded-xl hover:bg-stone-200 transition-colors"
-            >
-              Atrás
-            </button>
-            <button
-              type="button"
-              (click)="submit()"
-              class="flex-1 py-3 bg-stone-900 dark:bg-white text-white dark:text-stone-900 font-bold rounded-xl hover:bg-red-600 hover:text-white dark:hover:bg-red-600 dark:hover:text-white shadow-md hover:shadow-red-600/20 transition-all active:scale-95"
-            >
-              Anular Ahora
-            </button>
+            <span class="font-display font-bold text-sm text-on-error-box tabular-nums shrink-0">
+              S/ {{ target.total | number: '1.2-2' }}
+            </span>
           </div>
+        }
+
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            @for (preset of quickReasons; track preset) {
+              <m3-chip
+                type="assist"
+                (action)="reason.set(preset)"
+              >
+                {{ preset }}
+              </m3-chip>
+            }
+          </div>
+
+          <m3-text-field
+            variant="outlined"
+            label="Motivo de anulación"
+            placeholder="Ej: Devolución, error en método de pago..."
+            leadingIcon="edit_note"
+            [value]="reason()"
+            (valueChange)="reason.set($event)"
+          />
+        </div>
+
+        <div class="rounded-m3-lg bg-surface-low px-3 py-2.5">
+          <m3-checkbox
+            label="Devolver stock al inventario"
+            description="Sumará automáticamente las unidades vendidas al catálogo"
+            [checked]="restoreStock()"
+            (checkedChange)="restoreStock.set($event)"
+          />
         </div>
       </div>
-    }
+
+      <div dialog-actions class="flex items-center justify-end gap-2 w-full">
+        <m3-button variant="text" size="sm" (action)="closed.emit()">
+          Cancelar
+        </m3-button>
+        <m3-button
+          variant="filled"
+          size="sm"
+          icon="block"
+          customClass="!bg-error !text-on-error"
+          (action)="submit()"
+        >
+          Confirmar anulación
+        </m3-button>
+      </div>
+    </m3-dialog>
   `,
 })
 export class SaleCancelModalComponent {
-  isOpen = input.required<boolean>();
+  readonly isOpen = input.required<boolean>();
+  readonly sale = input<Sale | null>(null);
+  readonly viewTransitionName = input<string | null>(null);
 
-  confirmed = output<CancelSaleConfirmation>();
-  closed = output<void>();
+  readonly confirmed = output<CancelSaleConfirmation>();
+  readonly closed = output<void>();
 
-  reason = signal('');
-  restoreStock = signal(true);
+  readonly quickReasons = QUICK_REASONS;
+  readonly reason = signal('');
+  readonly restoreStock = signal(true);
 
   constructor() {
     effect(() => {
@@ -91,7 +136,7 @@ export class SaleCancelModalComponent {
 
   submit(): void {
     this.confirmed.emit({
-      reason: this.reason().trim() || 'Sin motivo',
+      reason: this.reason().trim() || 'Sin motivo especificado',
       restoreStock: this.restoreStock(),
     });
   }

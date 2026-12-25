@@ -1,8 +1,15 @@
-import { Injectable, signal, computed, inject, effect, untracked } from '@angular/core';
-import { Product } from '../models';
+import { Injectable, signal, computed, inject, effect, untracked, DestroyRef } from '@angular/core';
+import { Product, ProductVariant } from '../models';
 import { ErrorHandlerService } from './error-handler.service';
 import { BackendAuthService } from './backend-auth.service';
 import { ProductPort } from '../../features/inventory/domain/product.port';
+
+const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
+
+export interface VariantStockHint {
+  readonly size?: string;
+  readonly color?: string;
+}
 
 /**
  * Reactive Product catalog facade delegating persistence to ProductPort (Hexagonal Architecture).
@@ -14,6 +21,8 @@ export class ProductService {
   private errorHandler = inject(ErrorHandlerService);
   private productPort = inject(ProductPort);
   private authService = inject(BackendAuthService);
+  private destroyRef = inject(DestroyRef);
+  private syncChannel: BroadcastChannel | null = null;
 
   // Fuente única de verdad - Todos los productos del sistema
   private productsSignal = signal<Product[]>([]);
@@ -36,6 +45,23 @@ export class ProductService {
         }
       });
     });
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        this.syncChannel = new BroadcastChannel(SALES_SYNC_CHANNEL);
+        this.syncChannel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+          if (event.data?.type === 'sales-changed' && this.authService.isAuthenticated()) {
+            this.forceSync().catch(() => {});
+          }
+        };
+        this.destroyRef.onDestroy(() => {
+          this.syncChannel?.close();
+          this.syncChannel = null;
+        });
+      } catch {
+        this.syncChannel = null;
+      }
+    }
   }
 
   /**
@@ -112,10 +138,43 @@ export class ProductService {
   }
 
   /**
-   * Actualizar stock de un producto
-   * ⚠️ CRÍTICO: Este método se llama desde SalesService al registrar ventas
+   * Resolves a variant inside a product by exact ID first, then falls back to normalized (size, color).
    */
-  updateStock(productId: string, quantityChange: number, variantId?: string): boolean {
+  findMatchingVariant(
+    product: Product,
+    variantId?: string,
+    hint?: VariantStockHint
+  ): ProductVariant | undefined {
+    const variants = product.variants;
+    if (!variants || variants.length === 0) return undefined;
+
+    if (variantId) {
+      const byId = variants.find((v) => v.id === variantId);
+      if (byId) return byId;
+    }
+
+    const targetSize = (hint?.size || '').trim().toLowerCase();
+    const targetColor = (hint?.color || '').trim().toLowerCase();
+    if (targetSize || targetColor) {
+      return variants.find((v) => {
+        const sizeMatches = !targetSize || v.size.trim().toLowerCase() === targetSize;
+        const colorMatches = !targetColor || v.color.trim().toLowerCase() === targetColor;
+        return sizeMatches && colorMatches;
+      });
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Actualizar stock de un producto (soporta variantId o fallback por talla/color)
+   */
+  updateStock(
+    productId: string,
+    quantityChange: number,
+    variantId?: string,
+    variantHint?: VariantStockHint
+  ): boolean {
     return (
       this.errorHandler.handleSyncOperation(
         () => {
@@ -129,18 +188,21 @@ export class ProductService {
           const product = products[index];
           let updatedProduct = { ...product };
 
-          // Si se especifica variantId, actualizar stock de la variante
-          if (variantId && product.variants) {
-            const variantIndex = product.variants.findIndex(v => v.id === variantId);
-            
+          // Si el producto tiene variantes, resolver por ID o fallback por talla/color
+          const hasVariants = !!(product.variants && product.variants.length > 0);
+          if (hasVariants && (variantId || variantHint?.size || variantHint?.color)) {
+            const matched = this.findMatchingVariant(product, variantId, variantHint);
+            const variantIndex = matched
+              ? product.variants!.findIndex((v) => v.id === matched.id)
+              : -1;
+
             if (variantIndex === -1) {
-              throw new Error(`Variante no encontrada: ${variantId}`);
+              throw new Error(`Variante no encontrada: ${variantId || `${variantHint?.size}/${variantHint?.color}`}`);
             }
 
-            const variant = product.variants[variantIndex];
+            const variant = product.variants![variantIndex];
             const newVariantStock = variant.stock + quantityChange;
 
-            // No permitir stock negativo en variante
             if (newVariantStock < 0) {
               throw new Error(
                 `Stock insuficiente para ${product.name} (${variant.size}/${variant.color}). Stock actual: ${
@@ -149,24 +211,21 @@ export class ProductService {
               );
             }
 
-            // Actualizar variante
-            const updatedVariants = [...product.variants];
+            const updatedVariants = [...product.variants!];
             updatedVariants[variantIndex] = {
               ...variant,
-              stock: newVariantStock
+              stock: newVariantStock,
             };
 
             updatedProduct = {
               ...product,
               variants: updatedVariants,
-              stock: updatedVariants.reduce((sum, v) => sum + v.stock, 0), // Recalcular stock total
+              stock: updatedVariants.reduce((sum, v) => sum + v.stock, 0),
               updatedAt: new Date(),
             };
           } else {
-            // Actualizar stock del producto principal (sin variantes)
             const newStock = product.stock + quantityChange;
 
-            // No permitir stock negativo
             if (newStock < 0) {
               throw new Error(
                 `Stock insuficiente para ${product.name}. Stock actual: ${
@@ -182,14 +241,11 @@ export class ProductService {
             };
           }
 
-          // Actualizar el array inmutablemente
           const updatedProducts = [...products];
           updatedProducts[index] = updatedProduct;
 
-          // Optimista
           this.productsSignal.set(updatedProducts);
 
-          // Sincronizar cambio de stock con Backend en background
           this.productPort.update(productId, updatedProduct).catch((err) => {
             console.error('❌ Error al actualizar stock en el servidor:', err);
           });
@@ -200,6 +256,56 @@ export class ProductService {
         'No se pudo actualizar el stock del producto'
       ) || false
     );
+  }
+
+  /**
+   * Persists a stock delta directly against the backend and updates local catalog state.
+   */
+  async updateStockAsync(
+    productId: string,
+    quantityChange: number,
+    variantId?: string,
+    variantHint?: VariantStockHint
+  ): Promise<boolean> {
+    const products = this.productsSignal();
+    const index = products.findIndex((p) => p.id === productId);
+    if (index === -1) return false;
+
+    const product = products[index];
+    let updatedProduct: Product;
+    const hasVariants = !!(product.variants && product.variants.length > 0);
+
+    if (hasVariants) {
+      const matched =
+        this.findMatchingVariant(product, variantId, variantHint) ?? product.variants![0];
+      const variantIndex = product.variants!.findIndex((v) => v.id === matched.id);
+      if (variantIndex === -1) return false;
+
+      const variant = product.variants![variantIndex];
+      const newVariantStock = Math.max(0, variant.stock + quantityChange);
+      const updatedVariants = [...product.variants!];
+      updatedVariants[variantIndex] = { ...variant, stock: newVariantStock };
+
+      updatedProduct = {
+        ...product,
+        variants: updatedVariants,
+        stock: updatedVariants.reduce((sum, v) => sum + v.stock, 0),
+        updatedAt: new Date(),
+      };
+    } else {
+      updatedProduct = {
+        ...product,
+        stock: Math.max(0, product.stock + quantityChange),
+        updatedAt: new Date(),
+      };
+    }
+
+    const updatedProducts = [...products];
+    updatedProducts[index] = updatedProduct;
+    this.productsSignal.set(updatedProducts);
+
+    await this.productPort.update(productId, updatedProduct);
+    return true;
   }
 
   /**

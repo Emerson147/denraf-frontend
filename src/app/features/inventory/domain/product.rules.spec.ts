@@ -1,10 +1,17 @@
 import { Product } from '../../../core/models';
 import {
+  buildInventoryExportSections,
   calculateProductStock,
+  computeInventorySummary,
+  computeStockStatusCounts,
   extractUniqueSizesAndColors,
   filterProducts,
+  getProductMarginPercent,
   isProductFormValid,
   paginateProducts,
+  resolveColorSwatch,
+  resolveProductStockStatus,
+  sortProducts,
 } from './product.rules';
 import { mapProductDtoToDomain } from '../infrastructure/product.mapper';
 
@@ -44,7 +51,7 @@ describe('product.rules & product.mapper', () => {
     expect(isProductFormValid({ name: 'Casaca', costPrice: 50, salePrice: 90, variants: [] })).toBe(false);
   });
 
-  it('extracts unique sizes/colors, filters, and paginates products', () => {
+  it('extracts unique sizes/colors, filters by brand/barcode/stockStatus, and paginates', () => {
     const { sizes, colors } = extractUniqueSizesAndColors([
       { id: '1', size: 'S', color: 'Negro', stock: 1 },
       { id: '2', size: 'S', color: 'Blanco', stock: 2 },
@@ -58,15 +65,94 @@ describe('product.rules & product.mapper', () => {
         id: `p-${idx}`,
         name: idx === 11 ? 'Jean Especial' : `Polo ${idx}`,
         category: idx === 11 ? 'Jeans' : 'Polos',
+        brand: idx === 11 ? 'VOLCAT' : 'DENRAF',
+        barcode: idx === 11 ? 'BAR-999888' : `BAR-000${idx}`,
         price: 70,
         cost: 30,
-        stock: 5,
+        stock: idx === 0 ? 0 : idx === 1 ? 3 : 12,
+        minStock: 5,
       })
     );
 
     expect(filterProducts(list, 'Jeans', null, 'especial')).toHaveLength(1);
+    expect(filterProducts(list, null, null, 'BAR-999888')).toHaveLength(1);
+    expect(filterProducts(list, null, null, 'volcat')).toHaveLength(1);
+    expect(filterProducts(list, null, null, '', 'out')).toHaveLength(1);
+    expect(filterProducts(list, null, null, '', 'low')).toHaveLength(1);
+    expect(filterProducts(list, null, null, '', 'healthy')).toHaveLength(10);
+
     const page2 = paginateProducts(list, 2, 10);
     expect(page2.items).toHaveLength(2);
     expect(page2.totalPages).toBe(2);
+  });
+
+  it('computes real-time inventory KPIs, status counts, sorting, swatches, and export sections', () => {
+    const products: Product[] = [
+      mapProductDtoToDomain({
+        id: 'p1',
+        name: 'Casaca Bomber',
+        category: 'General',
+        price: 100,
+        cost: 60,
+        stock: 0,
+        minStock: 5,
+        variants: [{ id: 'v1', size: 'S', color: 'Negro', stock: 0 }],
+      }),
+      mapProductDtoToDomain({
+        id: 'p2',
+        name: 'Pantalon Cargo',
+        category: 'Pantalones',
+        price: 120,
+        cost: 60,
+        stock: 0,
+        minStock: 5,
+        variants: [
+          { id: 'v2', size: 'M', color: 'Azul', stock: 3 },
+          { id: 'v3', size: 'L', color: 'Verde', stock: 7 },
+        ],
+      }),
+      mapProductDtoToDomain({
+        id: 'p3',
+        name: 'Abrigo Lino',
+        category: 'Casacas',
+        price: 200,
+        cost: 100,
+        stock: 4,
+        minStock: 5,
+        variants: [{ id: 'v4', size: 'M', color: 'Beige', stock: 4 }],
+      }),
+    ];
+
+    expect(resolveProductStockStatus(products[0])).toBe('out');
+    expect(resolveProductStockStatus(products[1])).toBe('healthy');
+    expect(resolveProductStockStatus(products[2])).toBe('low');
+    expect(getProductMarginPercent(products[0])).toBe(40);
+    expect(resolveColorSwatch('Negro')).toBe('#18181b');
+    expect(resolveColorSwatch('ColorDesconocido')).toBe('var(--md-sys-color-primary)');
+
+    const summary = computeInventorySummary(products);
+    expect(summary.totalSkus).toBe(3);
+    expect(summary.totalVariants).toBe(4);
+    expect(summary.totalUnits).toBe(14);
+    expect(summary.healthyCount).toBe(1);
+    expect(summary.lowCount).toBe(1);
+    expect(summary.outCount).toBe(1);
+    expect(summary.costValue).toBe(1000);
+    expect(summary.retailValue).toBe(2000);
+    expect(summary.projectedProfit).toBe(1000);
+
+    const counts = computeStockStatusCounts(products);
+    expect(counts).toEqual({ all: 3, healthy: 1, low: 1, out: 1 });
+
+    expect(sortProducts(products, 'stock', 'desc')[0].id).toBe('p2');
+    expect(sortProducts(products, 'price', 'desc')[0].id).toBe('p3');
+    expect(sortProducts(products, 'value', 'desc')[0].id).toBe('p2');
+
+    const sections = buildInventoryExportSections(products);
+    expect(sections['Resumen Ejecutivo']).toHaveLength(10);
+    expect(sections['Catálogo Productos']).toHaveLength(3);
+    expect(sections['Matriz Variantes']).toHaveLength(4);
+    expect(sections['Catálogo Productos'][0]['Estado']).toBe('Agotado');
+    expect(typeof sections['Catálogo Productos'][1]['Valor Costo (S/)']).toBe('number');
   });
 });

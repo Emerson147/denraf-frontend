@@ -1,152 +1,206 @@
 import { Injectable, inject } from '@angular/core';
 import { Sale } from '../../../core/models';
 import { LoggerService } from '../../../core/services/logger.service';
+import { SettingsService } from '../../../core/services/settings.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { toLocalDateString } from '../../../core/utils/date.utils';
 import { SalesSummary } from '../domain/sales.models';
-import { formatPaymentMethodLabel } from '../domain/sales.rules';
+import {
+  computeAccountingSummary,
+  formatPaymentMethodLabel,
+  formatSpanishDate,
+  formatSpanishTime,
+  isSaleCancelled,
+  parseSaleNotesMetadata,
+} from '../domain/sales.rules';
 
 export type VendorNameResolver = (vendedorId?: string) => string;
 
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function slugifyAscii(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'periodo';
+}
+
 /**
- * Infrastructure adapter responsible for building multi-section sales export datasets
- * and generating the Zen PDF report via lazy-loaded jsPDF.
+ * Infrastructure adapter responsible for building accounting-accurate multi-section sales export
+ * datasets (Excel/CSV with real numeric currency values) and generating the Zen PDF report.
+ * Cancelled sales are excluded from revenue/ranking aggregations and clearly marked in full ledgers.
  */
 @Injectable({
   providedIn: 'root',
 })
 export class SalesReportExporterService {
-  private logger = inject(LoggerService);
-  private toastService = inject(ToastService);
+  private readonly logger = inject(LoggerService);
+  private readonly toastService = inject(ToastService);
+  private readonly settingsService = inject(SettingsService);
 
   buildExportSections(
     sales: readonly Sale[],
-    summary: SalesSummary,
+    _summary: SalesSummary,
     periodLabel: string,
     getVendorName: VendorNameResolver
   ): Record<string, Record<string, unknown>[]> {
-    const ventasCompletadas = sales.filter((s) => s.status === 'completed');
-    const ventasAnuladas = sales.filter((s) => s.status === 'cancelled');
+    const accounting = computeAccountingSummary(sales);
+    const validSales = sales.filter((s) => !isSaleCancelled(s.status));
+    const taxPercent = this.settingsService.config()?.taxPercent || 18;
 
-    const byPaymentMethod: Record<string, number> = {};
-    sales.forEach((s) => {
-      const method = formatPaymentMethodLabel(s.paymentMethod);
-      byPaymentMethod[method] = (byPaymentMethod[method] || 0) + 1;
-    });
-    const metodoPago = Object.entries(byPaymentMethod)
-      .map(([method, count]) => `${method}: ${count}`)
-      .join(', ');
-
-    const resumenEjecutivo = [
-      { Métrica: 'Período', Valor: periodLabel },
-      { Métrica: 'Total Ventas', Valor: summary.count.toString() },
-      { Métrica: 'Ventas Completadas', Valor: ventasCompletadas.length.toString() },
-      { Métrica: 'Ventas Anuladas', Valor: ventasAnuladas.length.toString() },
-      { Métrica: 'Ingresos Totales', Valor: `S/ ${summary.total.toFixed(2)}` },
-      { Métrica: 'Ticket Promedio', Valor: `S/ ${summary.average.toFixed(2)}` },
-      { Métrica: 'Métodos de Pago', Valor: metodoPago },
-      { Métrica: 'Fecha Generación', Valor: new Date().toLocaleString('es-PE') },
-    ];
-
+    const byPaymentMethod: Record<string, { count: number; total: number }> = {};
+    const byChannel: Record<string, { count: number; total: number }> = {};
     const byVendedor: Record<string, { count: number; total: number }> = {};
-    sales.forEach((s) => {
+    const productMap = new Map<string, { name: string; quantity: number; revenue: number }>();
+
+    for (const s of validSales) {
+      const method = formatPaymentMethodLabel(s.paymentMethod);
+      if (!byPaymentMethod[method]) byPaymentMethod[method] = { count: 0, total: 0 };
+      byPaymentMethod[method].count++;
+      byPaymentMethod[method].total += s.total;
+
+      const meta = parseSaleNotesMetadata(s);
+      if (!byChannel[meta.channelLabel]) byChannel[meta.channelLabel] = { count: 0, total: 0 };
+      byChannel[meta.channelLabel].count++;
+      byChannel[meta.channelLabel].total += s.total;
+
       const vendedor = getVendorName(s.vendedorId);
       if (!byVendedor[vendedor]) byVendedor[vendedor] = { count: 0, total: 0 };
       byVendedor[vendedor].count++;
       byVendedor[vendedor].total += s.total;
-    });
-    const resumenVendedores = Object.entries(byVendedor).map(([vendedor, stats]) => ({
-      Vendedor: vendedor,
-      'N° Ventas': stats.count,
-      'Total Vendido': `S/ ${stats.total.toFixed(2)}`,
-      Promedio: `S/ ${(stats.total / stats.count).toFixed(2)}`,
-    }));
 
-    const ventasListado = sales.map((sale) => ({
-      'N° Venta': sale.saleNumber,
-      Fecha: new Date(sale.date).toLocaleDateString('es-PE'),
-      Hora: new Date(sale.date).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }),
-      Vendedor: getVendorName(sale.vendedorId),
-      Cliente: sale.customer?.name || 'Cliente General',
-      Teléfono: sale.customer?.phone || '-',
-      Productos: sale.items.map((i) => `${i.quantity}x ${i.productName}`).join(', '),
-      'N° Items': sale.items.reduce((sum, i) => sum + i.quantity, 0),
-      Subtotal: `S/ ${sale.subtotal.toFixed(2)}`,
-      IGV: `S/ ${(sale.total - sale.subtotal).toFixed(2)}`,
-      Descuento: sale.discount > 0 ? `S/ ${sale.discount.toFixed(2)}` : '-',
-      Total: `S/ ${sale.total.toFixed(2)}`,
-      'Método Pago': formatPaymentMethodLabel(sale.paymentMethod),
-      'Tipo Venta':
-        sale.saleType === 'feria-acobamba'
-          ? 'Feria Acobamba'
-          : sale.saleType === 'feria-paucara'
-            ? 'Feria Paucara'
-            : 'Tienda',
-      Estado:
-        sale.status === 'completed'
-          ? 'Completada'
-          : sale.status === 'pending'
-            ? 'Pendiente'
-            : 'Anulada',
-      Notas: sale.notes || '-',
-    }));
+      for (const item of s.items) {
+        const lineRevenue = item.subtotal || item.unitPrice * item.quantity;
+        const existing = productMap.get(item.productId);
+        if (existing) {
+          existing.quantity += item.quantity;
+          existing.revenue += lineRevenue;
+        } else {
+          productMap.set(item.productId, {
+            name: item.productName,
+            quantity: item.quantity,
+            revenue: lineRevenue,
+          });
+        }
+      }
+    }
+
+    const metodoPagoResumen = Object.entries(byPaymentMethod)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([method, stats]) => `${method}: S/ ${stats.total.toFixed(2)} (${stats.count})`)
+      .join(' · ');
+
+    const resumenEjecutivo: Record<string, unknown>[] = [
+      { Métrica: 'Período', Valor: periodLabel },
+      { Métrica: 'Ventas Válidas', Valor: accounting.count },
+      { Métrica: 'Ventas Anuladas', Valor: accounting.cancelledCount },
+      { Métrica: 'Monto Anulado (S/)', Valor: round2(accounting.cancelledTotal) },
+      { Métrica: 'Op. Gravada (S/)', Valor: round2(accounting.subtotal) },
+      { Métrica: `IGV ${taxPercent}% (S/)`, Valor: round2(accounting.tax) },
+      { Métrica: 'Descuentos (S/)', Valor: round2(accounting.discount) },
+      { Métrica: 'Venta Neta Activa (S/)', Valor: round2(accounting.total) },
+      { Métrica: 'Ticket Promedio (S/)', Valor: round2(accounting.average) },
+      { Métrica: 'Efectivo en Caja (S/)', Valor: round2(accounting.cashTotal) },
+      { Métrica: 'Cobros Digitales (S/)', Valor: round2(accounting.digitalTotal) },
+      { Métrica: 'Unidades Vendidas', Valor: accounting.totalUnits },
+      { Métrica: 'Detalle Métodos de Pago', Valor: metodoPagoResumen || '-' },
+      { Métrica: 'Fecha Generación', Valor: `${formatSpanishDate(new Date())} ${formatSpanishTime(new Date())}` },
+    ];
+
+    const safeTotal = Math.max(0.01, accounting.total);
+
+    const resumenCanales = Object.entries(byChannel)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([canal, stats]) => ({
+        Canal: canal,
+        'N° Ventas': stats.count,
+        'Total (S/)': round2(stats.total),
+        '% Ingresos': `${((stats.total / safeTotal) * 100).toFixed(1)}%`,
+      }));
+
+    const resumenVendedores = Object.entries(byVendedor)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([vendedor, stats]) => ({
+        Vendedor: vendedor,
+        'N° Ventas': stats.count,
+        'Total Vendido (S/)': round2(stats.total),
+        'Ticket Prom. (S/)': round2(stats.total / Math.max(1, stats.count)),
+        '% Ingresos': `${((stats.total / safeTotal) * 100).toFixed(1)}%`,
+      }));
+
+    const ventasListado = sales.map((sale) => {
+      const meta = parseSaleNotesMetadata(sale);
+      const cancelled = isSaleCancelled(sale.status);
+      return {
+        'N° Venta': sale.saleNumber,
+        Comprobante: meta.documentLabel || 'Comprobante',
+        Fecha: formatSpanishDate(sale.date),
+        Hora: formatSpanishTime(sale.date),
+        Canal: meta.channelLabel,
+        Vendedor: getVendorName(sale.vendedorId),
+        Cliente: sale.customer?.name || 'Clientes Varios',
+        Teléfono: sale.customer?.phone || '-',
+        Prendas: sale.items.map((i) => `${i.quantity}x ${i.productName}`).join(', '),
+        Unidades: sale.items.reduce((sum, i) => sum + i.quantity, 0),
+        'Op. Gravada (S/)': round2(sale.subtotal),
+        'IGV (S/)': round2(sale.tax),
+        'Descuento (S/)': round2(sale.discount || 0),
+        'Total (S/)': round2(sale.total),
+        'Método Pago': formatPaymentMethodLabel(sale.paymentMethod),
+        Estado: cancelled ? 'Anulada' : sale.status === 'pending' ? 'Pendiente' : 'Completada',
+        Notas: meta.cleanNote || '-',
+      };
+    });
 
     const detalleProductos: Record<string, unknown>[] = [];
-    sales.forEach((sale) => {
-      sale.items.forEach((item) => {
+    for (const sale of validSales) {
+      const meta = parseSaleNotesMetadata(sale);
+      for (const item of sale.items) {
+        const lineSubtotal = item.subtotal || item.unitPrice * item.quantity;
         detalleProductos.push({
           'N° Venta': sale.saleNumber,
-          Fecha: new Date(sale.date).toLocaleDateString('es-PE'),
+          Fecha: formatSpanishDate(sale.date),
+          Canal: meta.channelLabel,
           Vendedor: getVendorName(sale.vendedorId),
           Producto: item.productName,
           Talla: item.size || '-',
           Color: item.color || '-',
           Cantidad: item.quantity,
-          'Precio Unit.': `S/ ${item.unitPrice.toFixed(2)}`,
-          Subtotal: `S/ ${item.subtotal.toFixed(2)}`,
-          Cliente: sale.customer?.name || 'Cliente General',
+          'Precio Unit. (S/)': round2(item.unitPrice),
+          'Subtotal (S/)': round2(lineSubtotal),
+          Cliente: sale.customer?.name || 'Clientes Varios',
         });
-      });
-    });
+      }
+    }
 
-    const productMap = new Map<string, { name: string; quantity: number; revenue: number }>();
-    sales.forEach((sale) => {
-      sale.items.forEach((item) => {
-        const existing = productMap.get(item.productId);
-        if (existing) {
-          existing.quantity += item.quantity;
-          existing.revenue += item.subtotal;
-        } else {
-          productMap.set(item.productId, {
-            name: item.productName,
-            quantity: item.quantity,
-            revenue: item.subtotal,
-          });
-        }
-      });
-    });
     const topProductos = Array.from(productMap.values())
-      .sort((a, b) => b.quantity - a.quantity)
+      .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 20)
       .map((p, idx) => ({
         '#': idx + 1,
         Producto: p.name,
         'Unidades Vendidas': p.quantity,
-        Ingresos: `S/ ${p.revenue.toFixed(2)}`,
+        'Ingresos (S/)': round2(p.revenue),
+        '% Ingresos': `${((p.revenue / safeTotal) * 100).toFixed(1)}%`,
       }));
 
     return {
       'Resumen Ejecutivo': resumenEjecutivo,
-      'Resumen por Vendedor': resumenVendedores,
       'Detalle de Ventas': ventasListado,
       'Detalle Productos': detalleProductos,
+      'Resumen por Canal': resumenCanales,
+      'Resumen por Vendedor': resumenVendedores,
       'Top Productos': topProductos,
     };
   }
 
   async exportZenPdf(
     sales: readonly Sale[],
-    summary: SalesSummary,
+    _summary: SalesSummary,
     periodLabel: string,
     getVendorName: VendorNameResolver
   ): Promise<void> {
@@ -180,11 +234,15 @@ export class SalesReportExporterService {
       amber600: [217, 119, 6] as [number, number, number],
       emerald600: [5, 150, 105] as [number, number, number],
       rose600: [225, 29, 72] as [number, number, number],
+      indigo700: [55, 48, 163] as [number, number, number],
       white: [255, 255, 255] as [number, number, number],
     };
 
     const margin = { left: 16, right: 16, top: 20 };
     const contentWidth = pw - margin.left - margin.right;
+    const taxPercent = this.settingsService.config()?.taxPercent || 18;
+    const businessName = this.settingsService.config()?.businessName || 'DenRaf';
+    const ruc = this.settingsService.config()?.ruc || '20123456789';
 
     const drawLine = (yPos: number, color = colors.stone200, thickness = 0.3) => {
       doc.setDrawColor(...color);
@@ -199,7 +257,7 @@ export class SalesReportExporterService {
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(...colors.stone900);
       doc.text(title, margin.left + 8, yPos);
-      return yPos + 8;
+      return yPos + 7.5;
     };
 
     const checkPageBreak = (neededSpace: number): number => {
@@ -210,23 +268,24 @@ export class SalesReportExporterService {
       return y;
     };
 
-    const safeCount = Math.max(1, summary.count);
-    const safeTotal = Math.max(1, summary.total);
+    const accounting = computeAccountingSummary(sales);
+    const validSales = sales.filter((s) => !isSaleCancelled(s.status));
+    const ventasCompletadas = validSales.filter((s) => s.status === 'completed');
+    const ventasPendientes = validSales.filter((s) => s.status === 'pending');
 
-    const ventasCompletadas = sales.filter((s) => s.status === 'completed');
-    const ventasAnuladas = sales.filter((s) => s.status === 'cancelled');
-    const totalCompletadas = ventasCompletadas.reduce((sum, s) => sum + s.total, 0);
+    const safeTotal = Math.max(0.01, accounting.total);
+    const safeCount = Math.max(1, accounting.count);
 
     const byPaymentMethod: Record<string, { count: number; total: number }> = {};
     const byVendedor: Record<string, { count: number; total: number }> = {};
-    const byTipoVenta: Record<string, { count: number; total: number }> = {};
+    const byCanal: Record<string, { count: number; total: number }> = {};
     const customerMap = new Map<string, { name: string; count: number; total: number }>();
     const sizeMap = new Map<string, number>();
     const colorMap = new Map<string, number>();
     const productMap = new Map<string, { name: string; qty: number; revenue: number }>();
-    let totalItemsSold = 0;
 
-    sales.forEach((s) => {
+    // Aggregate strictly over valid (non-cancelled) sales so every table reconciles with net total
+    for (const s of validSales) {
       const method = formatPaymentMethodLabel(s.paymentMethod);
       if (!byPaymentMethod[method]) byPaymentMethod[method] = { count: 0, total: 0 };
       byPaymentMethod[method].count++;
@@ -237,17 +296,12 @@ export class SalesReportExporterService {
       byVendedor[vendedor].count++;
       byVendedor[vendedor].total += s.total;
 
-      const tipo =
-        s.saleType === 'feria-acobamba'
-          ? 'Feria Acobamba'
-          : s.saleType === 'feria-paucara'
-            ? 'Feria Paucara'
-            : 'Tienda';
-      if (!byTipoVenta[tipo]) byTipoVenta[tipo] = { count: 0, total: 0 };
-      byTipoVenta[tipo].count++;
-      byTipoVenta[tipo].total += s.total;
+      const meta = parseSaleNotesMetadata(s);
+      if (!byCanal[meta.channelLabel]) byCanal[meta.channelLabel] = { count: 0, total: 0 };
+      byCanal[meta.channelLabel].count++;
+      byCanal[meta.channelLabel].total += s.total;
 
-      const customerName = s.customer?.name || 'Cliente General';
+      const customerName = s.customer?.name || 'Clientes Varios';
       const existingCustomer = customerMap.get(customerName) || {
         name: customerName,
         count: 0,
@@ -257,149 +311,193 @@ export class SalesReportExporterService {
       existingCustomer.total += s.total;
       customerMap.set(customerName, existingCustomer);
 
-      s.items.forEach((item) => {
-        totalItemsSold += item.quantity;
+      for (const item of s.items) {
+        const lineRevenue = item.subtotal || item.unitPrice * item.quantity;
         if (item.size) sizeMap.set(item.size, (sizeMap.get(item.size) || 0) + item.quantity);
         if (item.color) colorMap.set(item.color, (colorMap.get(item.color) || 0) + item.quantity);
 
         const existingProduct = productMap.get(item.productId);
         if (existingProduct) {
           existingProduct.qty += item.quantity;
-          existingProduct.revenue += item.subtotal;
+          existingProduct.revenue += lineRevenue;
         } else {
           productMap.set(item.productId, {
             name: item.productName,
             qty: item.quantity,
-            revenue: item.subtotal,
+            revenue: lineRevenue,
           });
         }
-      });
-    });
+      }
+    }
 
     const topCustomers = Array.from(customerMap.values())
       .sort((a, b) => b.total - a.total)
       .slice(0, 10);
     const topProducts = Array.from(productMap.values())
-      .sort((a, b) => b.qty - a.qty)
+      .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 15);
 
-    // Página 1: Portada + Resumen Ejecutivo
+    // Página 1: Portada + 4 KPIs Contables
     y = 22;
-    doc.setFontSize(22);
+    doc.setFontSize(20);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...colors.stone900);
-    doc.text('Historial de Ventas', margin.left, y);
+    doc.text('Historial de Ventas · Reporte Contable', margin.left, y);
     y += 6;
 
-    doc.setFontSize(10);
+    doc.setFontSize(9.5);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...colors.stone500);
-    doc.text('DenRaf · Reporte detallado de transacciones', margin.left, y);
-    y += 10;
-
-    drawLine(y, colors.stone300, 0.5);
+    doc.text(`${businessName} · RUC ${ruc} · Excluye anulaciones en totales y rankings`, margin.left, y);
     y += 8;
 
-    doc.setFontSize(9);
-    doc.setTextColor(...colors.stone600);
-    const dateGenerated = new Date().toLocaleString('es-PE', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    doc.text(`Generado: ${dateGenerated}`, margin.left, y);
-    doc.text(`Período: ${periodLabel}`, pw / 2, y);
-    y += 12;
+    drawLine(y, colors.stone300, 0.5);
+    y += 7;
 
-    const metricBoxWidth = (contentWidth - 10) / 3;
-    const metricBoxHeight = 28;
-    const metrics = [
-      { label: 'Total Ventas', value: summary.count.toString(), unit: 'transacciones', color: colors.stone700 },
-      { label: 'Ingresos', value: `S/ ${summary.total.toLocaleString('es-PE', { minimumFractionDigits: 2 })}`, unit: '', color: colors.amber600 },
-      { label: 'Ticket Promedio', value: `S/ ${summary.average.toFixed(2)}`, unit: '', color: colors.teal600 },
+    doc.setFontSize(8.5);
+    doc.setTextColor(...colors.stone600);
+    const now = new Date();
+    doc.text(`Generado: ${formatSpanishDate(now)} · ${formatSpanishTime(now)}`, margin.left, y);
+    doc.text(`Período: ${periodLabel}`, pw / 2, y);
+    y += 10;
+
+    // 4 Fiscal KPI Boxes
+    const gap = 3.5;
+    const boxW = (contentWidth - gap * 3) / 4;
+    const boxH = 27;
+    const fiscalCards = [
+      {
+        label: 'VENTA NETA',
+        value: `S/ ${accounting.total.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        sub: `${accounting.count} comprobantes válidos`,
+        color: colors.indigo700,
+      },
+      {
+        label: `IGV ${taxPercent}%`,
+        value: `S/ ${accounting.tax.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        sub: `Base S/ ${accounting.subtotal.toFixed(2)}`,
+        color: colors.stone900,
+      },
+      {
+        label: 'EFECTIVO / DIGITAL',
+        value: `S/ ${accounting.cashTotal.toFixed(0)} / ${accounting.digitalTotal.toFixed(0)}`,
+        sub: `${accounting.total > 0 ? Math.round((accounting.cashTotal / accounting.total) * 100) : 0}% efec. en caja`,
+        color: colors.emerald600,
+      },
+      {
+        label: 'TICKET PROMEDIO',
+        value: `S/ ${accounting.average.toFixed(2)}`,
+        sub:
+          accounting.discount > 0
+            ? `Dctos S/ ${accounting.discount.toFixed(2)}`
+            : `${accounting.totalUnits} prendas vendidas`,
+        color: colors.teal700,
+      },
     ];
 
-    metrics.forEach((metric, idx) => {
-      const x = margin.left + idx * (metricBoxWidth + 5);
+    fiscalCards.forEach((metric, idx) => {
+      const x = margin.left + idx * (boxW + gap);
       doc.setFillColor(...colors.stone100);
-      doc.roundedRect(x, y, metricBoxWidth, metricBoxHeight, 3, 3, 'F');
-      doc.setFontSize(8);
-      doc.setFont('helvetica', 'normal');
+      doc.roundedRect(x, y, boxW, boxH, 3, 3, 'F');
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'bold');
       doc.setTextColor(...colors.stone500);
-      doc.text(metric.label.toUpperCase(), x + 5, y + 8);
-      doc.setFontSize(14);
+      doc.text(metric.label, x + 3.5, y + 7);
+      doc.setFontSize(11.5);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(...metric.color);
-      doc.text(metric.value, x + 5, y + 18);
-      if (metric.unit) {
-        doc.setFontSize(7);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(...colors.stone400);
-        doc.text(metric.unit, x + 5, y + 24);
-      }
+      doc.text(metric.value, x + 3.5, y + 16);
+      doc.setFontSize(7);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...colors.stone500);
+      doc.text(metric.sub, x + 3.5, y + 22.5);
     });
-    y += metricBoxHeight + 12;
+    y += boxH + 10;
 
-    drawLine(y - 4, colors.stone200, 0.2);
-    y += 4;
+    drawLine(y - 3, colors.stone200, 0.2);
+    y += 3;
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
-    const ventasPendientes = sales.filter((s) => s.status === 'pending').length;
     doc.setTextColor(...colors.emerald600);
-    doc.text(`[OK] Completadas: ${ventasCompletadas.length} (S/ ${totalCompletadas.toFixed(2)})`, margin.left, y);
+    doc.text(`[OK] Completadas: ${ventasCompletadas.length} (S/ ${accounting.total.toFixed(2)})`, margin.left, y);
     doc.setTextColor(...colors.rose600);
-    doc.text(`[X] Anuladas: ${ventasAnuladas.length}`, margin.left + 80, y);
+    doc.text(
+      `[X] Anuladas: ${accounting.cancelledCount}${accounting.cancelledTotal > 0 ? ` (S/ ${accounting.cancelledTotal.toFixed(2)} rev.)` : ''}`,
+      margin.left + 74,
+      y
+    );
     doc.setTextColor(...colors.stone500);
-    doc.text(`[...] Pendientes: ${ventasPendientes}`, margin.left + 120, y);
-    y += 12;
+    doc.text(`[...] Pendientes: ${ventasPendientes.length}`, margin.left + 138, y);
+    y += 10;
 
-    // KPIs
+    // Indicadores clave
     y = drawSectionHeader('Indicadores Clave de Desempeño', y);
-    const avgItemsPerSale = summary.count > 0 ? totalItemsSold / summary.count : 0;
+    const avgItemsPerSale = accounting.count > 0 ? accounting.totalUnits / accounting.count : 0;
+    const completionRate = sales.length > 0 ? (ventasCompletadas.length / sales.length) * 100 : 0;
     autoTable(doc, {
       startY: y,
       body: [
-        ['Unidades Totales Vendidas', `${totalItemsSold} unidades`, 'Volumen total de productos'],
-        ['Promedio Ítems por Ticket', `${avgItemsPerSale.toFixed(1)} productos`, 'Diversidad de compra'],
-        ['Tasa de Ventas Completadas', `${((ventasCompletadas.length / safeCount) * 100).toFixed(1)}%`, 'Efectividad de cierre'],
-        ['Clientes Atendidos', `${customerMap.size} clientes`, 'Alcance de audiencia'],
+        ['Unidades Totales Vendidas', `${accounting.totalUnits} prendas`, 'Volumen neto sin anulaciones'],
+        ['Promedio Prendas por Ticket', `${avgItemsPerSale.toFixed(1)} prendas`, 'Tamaño medio de cesta'],
+        ['Tasa de Ventas Completadas', `${completionRate.toFixed(1)}%`, `${ventasCompletadas.length} de ${sales.length} operaciones`],
+        ['Clientes Atendidos', `${customerMap.size} clientes`, 'Alcance en el período'],
       ],
       theme: 'plain',
       styles: { fontSize: 8, cellPadding: 2, textColor: colors.stone700 },
-      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50 }, 1: { textColor: colors.teal700, fontStyle: 'bold', cellWidth: 40 } },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 52 },
+        1: { textColor: colors.teal700, fontStyle: 'bold', cellWidth: 38 },
+      },
       margin: { left: margin.left },
     });
-    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
 
-    // Métodos de pago
-    y = drawSectionHeader('Métodos de Pago', y);
-    autoTable(doc, {
-      startY: y,
-      head: [['Método', 'N° Ventas', 'Total', '%']],
-      body: Object.entries(byPaymentMethod).map(([method, stats]) => [
+    // Métodos de pago (porcentaje sobre ingresos reales y encabezados alineados)
+    y = drawSectionHeader('Cuadre por Métodos de Pago', y);
+    const paymentRows = Object.entries(byPaymentMethod)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([method, stats]) => [
         method,
         stats.count.toString(),
         `S/ ${stats.total.toFixed(2)}`,
-        `${((stats.count / safeCount) * 100).toFixed(1)}%`,
-      ]),
+        `${((stats.total / safeTotal) * 100).toFixed(1)}%`,
+      ]);
+    autoTable(doc, {
+      startY: y,
+      head: [['Método', 'N° Ventas', 'Total', '% Ingresos']],
+      body: paymentRows.length > 0 ? paymentRows : [['Sin ventas válidas', '0', 'S/ 0.00', '0.0%']],
       theme: 'plain',
-      headStyles: { fillColor: colors.stone100, textColor: colors.stone700, fontStyle: 'bold', fontSize: 8, cellPadding: 3 },
+      headStyles: {
+        fillColor: colors.stone100,
+        textColor: colors.stone700,
+        fontStyle: 'bold',
+        fontSize: 8,
+        cellPadding: 3,
+      },
       styles: { fontSize: 8, cellPadding: 2.5, textColor: colors.stone700 },
-      columnStyles: { 0: { cellWidth: 45 }, 1: { halign: 'center', cellWidth: 25 }, 2: { halign: 'right', cellWidth: 35, fontStyle: 'bold' }, 3: { halign: 'center', cellWidth: 20 } },
+      columnStyles: {
+        0: { cellWidth: 46, halign: 'left' },
+        1: { cellWidth: 26, halign: 'center' },
+        2: { cellWidth: 36, halign: 'right', fontStyle: 'bold' },
+        3: { cellWidth: 26, halign: 'right' },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'head') {
+          if (data.column.index === 1) data.cell.styles.halign = 'center';
+          if (data.column.index === 2 || data.column.index === 3) data.cell.styles.halign = 'right';
+        }
+      },
       margin: { left: margin.left, right: margin.right },
-      tableWidth: contentWidth * 0.7,
+      tableWidth: 134,
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
 
     // Ranking de clientes
-    y = checkPageBreak(50);
+    y = checkPageBreak(45);
     y = drawSectionHeader('Ranking de Mejores Clientes', y);
     autoTable(doc, {
       startY: y,
-      head: [['#', 'Cliente', 'Visitas', 'Total Invertido', '%']],
+      head: [['#', 'Cliente', 'Compras', 'Total Invertido', '% Ingresos']],
       body: topCustomers.map((c, idx) => [
         (idx + 1).toString(),
         c.name,
@@ -409,24 +507,28 @@ export class SalesReportExporterService {
       ]),
       theme: 'striped',
       headStyles: { fillColor: colors.stone900, textColor: colors.white, fontSize: 8 },
-      styles: { fontSize: 8, cellPadding: 2 },
-      columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'center' } },
+      styles: { fontSize: 8, cellPadding: 2.2 },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        2: { halign: 'center', cellWidth: 22 },
+        3: { halign: 'right', fontStyle: 'bold', cellWidth: 36 },
+        4: { halign: 'right', cellWidth: 24 },
+      },
       margin: { left: margin.left, right: margin.right },
-      tableWidth: contentWidth * 0.9,
     });
-    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
 
     // Variantes
-    y = checkPageBreak(50);
+    y = checkPageBreak(45);
     y = drawSectionHeader('Preferencia de Variantes (Tallas y Colores)', y);
-    const sizeData = Array.from(sizeMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const colorData = Array.from(colorMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const maxLen = Math.max(sizeData.length, colorData.length);
+    const sizeData = Array.from(sizeMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const colorData = Array.from(colorMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const maxLen = Math.max(1, sizeData.length, colorData.length);
     const variantRows: string[][] = [];
     for (let i = 0; i < maxLen; i++) {
       variantRows.push([
-        sizeData[i] ? `${sizeData[i][0]} (${sizeData[i][1]} und)` : '',
-        colorData[i] ? `${colorData[i][0]} (${colorData[i][1]} und)` : '',
+        sizeData[i] ? `${sizeData[i][0]} (${sizeData[i][1]} und)` : '—',
+        colorData[i] ? `${colorData[i][0]} (${colorData[i][1]} und)` : '—',
       ]);
     }
     autoTable(doc, {
@@ -437,37 +539,45 @@ export class SalesReportExporterService {
       headStyles: { fillColor: colors.stone100, textColor: colors.stone700, fontStyle: 'bold', fontSize: 8 },
       styles: { fontSize: 8, cellPadding: 2.5, textColor: colors.stone600 },
       margin: { left: margin.left, right: margin.right },
-      tableWidth: contentWidth * 0.7,
+      tableWidth: contentWidth * 0.72,
     });
-    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
 
-    // Tipos de venta
+    // Resumen por Canal de Venta (parseado real: Tienda / Feria / Envío)
     y = checkPageBreak(40);
-    y = drawSectionHeader('Resumen por Tipo de Venta', y);
-    autoTable(doc, {
-      startY: y,
-      head: [['Tipo Venta', 'N° Ventas', 'Total', '% Ingresos']],
-      body: Object.entries(byTipoVenta).map(([tipo, stats]) => [
-        tipo,
+    y = drawSectionHeader('Resumen por Canal de Venta', y);
+    const channelRows = Object.entries(byCanal)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([canal, stats]) => [
+        canal,
         stats.count.toString(),
         `S/ ${stats.total.toFixed(2)}`,
         `${((stats.total / safeTotal) * 100).toFixed(1)}%`,
-      ]),
+      ]);
+    autoTable(doc, {
+      startY: y,
+      head: [['Canal', 'N° Ventas', 'Total', '% Ingresos']],
+      body: channelRows.length > 0 ? channelRows : [['Sin ventas válidas', '0', 'S/ 0.00', '0.0%']],
       theme: 'striped',
       headStyles: { fillColor: colors.stone700, textColor: colors.white, fontStyle: 'bold', fontSize: 8 },
       styles: { fontSize: 8, cellPadding: 2.5 },
-      columnStyles: { 0: { cellWidth: 50 }, 1: { halign: 'center', cellWidth: 25 }, 2: { halign: 'right', cellWidth: 35, fontStyle: 'bold' }, 3: { halign: 'center', cellWidth: 25 } },
+      columnStyles: {
+        0: { cellWidth: 46 },
+        1: { halign: 'center', cellWidth: 26 },
+        2: { halign: 'right', cellWidth: 36, fontStyle: 'bold' },
+        3: { halign: 'right', cellWidth: 26 },
+      },
       margin: { left: margin.left, right: margin.right },
-      tableWidth: contentWidth * 0.8,
+      tableWidth: 134,
     });
-    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
 
-    // Vendedores
+    // Rendimiento por Vendedor
     y = checkPageBreak(40);
     y = drawSectionHeader('Rendimiento por Vendedor', y);
     autoTable(doc, {
       startY: y,
-      head: [['#', 'Vendedor', 'N° Ventas', 'Total Vendido', 'Ticket Prom.', '% Total']],
+      head: [['#', 'Vendedor', 'N° Ventas', 'Total Vendido', 'Ticket Prom.', '% Ingresos']],
       body: Object.entries(byVendedor)
         .sort((a, b) => b[1].total - a[1].total)
         .map(([vendedor, stats], idx) => [
@@ -475,59 +585,83 @@ export class SalesReportExporterService {
           vendedor,
           stats.count.toString(),
           `S/ ${stats.total.toFixed(2)}`,
-          `S/ ${(stats.total / stats.count).toFixed(2)}`,
+          `S/ ${(stats.total / Math.max(1, stats.count)).toFixed(2)}`,
           `${((stats.total / safeTotal) * 100).toFixed(1)}%`,
         ]),
       theme: 'striped',
       headStyles: { fillColor: colors.stone900, textColor: colors.white, fontStyle: 'bold', fontSize: 8, cellPadding: 3 },
       styles: { fontSize: 8, cellPadding: 2.5, textColor: colors.stone700 },
       alternateRowStyles: { fillColor: colors.stone50 },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        2: { halign: 'center' },
+        3: { halign: 'right', fontStyle: 'bold' },
+        4: { halign: 'right' },
+        5: { halign: 'right' },
+      },
       margin: { left: margin.left, right: margin.right },
     });
-    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
 
     // Top productos
-    y = checkPageBreak(60);
+    y = checkPageBreak(55);
     y = drawSectionHeader('Top Productos Vendidos', y);
     autoTable(doc, {
       startY: y,
-      head: [['#', 'Producto', 'Unidades', 'Ingresos']],
+      head: [['#', 'Producto', 'Unidades', 'Ingresos', '% Ingresos']],
       body: topProducts.map((p, idx) => [
         (idx + 1).toString(),
         p.name.length > 35 ? p.name.substring(0, 35) + '...' : p.name,
         p.qty.toString(),
         `S/ ${p.revenue.toFixed(2)}`,
+        `${((p.revenue / safeTotal) * 100).toFixed(1)}%`,
       ]),
       theme: 'striped',
       headStyles: { fillColor: colors.teal700, textColor: colors.white, fontStyle: 'bold', fontSize: 8, cellPadding: 3 },
       styles: { fontSize: 8, cellPadding: 2.5, textColor: colors.stone700 },
       alternateRowStyles: { fillColor: colors.stone50 },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        2: { halign: 'center', cellWidth: 22 },
+        3: { halign: 'right', fontStyle: 'bold', cellWidth: 32 },
+        4: { halign: 'right', cellWidth: 24 },
+      },
       margin: { left: margin.left, right: margin.right },
     });
 
-    // Listado completo de ventas
+    // Listado completo de ventas (incluye Canal + Op. Gravada + IGV + Estado)
     doc.addPage();
     y = drawSectionHeader(`Listado Completo de Ventas (${sales.length} registros)`, margin.top);
     autoTable(doc, {
       startY: y,
-      head: [['N° Venta', 'Fecha', 'Hora', 'Vendedor', 'Cliente', 'Items', 'Pago', 'Total', 'Estado']],
-      body: sales.map((s) => [
-        s.saleNumber,
-        new Date(s.date).toLocaleDateString('es-PE'),
-        new Date(s.date).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }),
-        getVendorName(s.vendedorId),
-        (s.customer?.name || 'General').length > 18
-          ? (s.customer?.name || 'General').substring(0, 18) + '...'
-          : s.customer?.name || 'General',
-        s.items.length.toString(),
-        formatPaymentMethodLabel(s.paymentMethod),
-        `S/ ${s.total.toFixed(2)}`,
-        s.status === 'completed' ? 'OK' : s.status === 'cancelled' ? 'ANUL' : 'PEND',
-      ]),
+      head: [['N° Venta', 'Fecha', 'Canal', 'Cliente', 'Pago', 'Base', 'IGV', 'Total', 'Estado']],
+      body: sales.map((s) => {
+        const meta = parseSaleNotesMetadata(s);
+        const cancelled = isSaleCancelled(s.status);
+        return [
+          s.saleNumber,
+          `${formatSpanishDate(s.date).slice(0, 6)} ${formatSpanishTime(s.date)}`,
+          meta.channelLabel,
+          (s.customer?.name || 'Varios').length > 16
+            ? (s.customer?.name || 'Varios').substring(0, 16) + '...'
+            : s.customer?.name || 'Varios',
+          formatPaymentMethodLabel(s.paymentMethod),
+          `S/ ${s.subtotal.toFixed(2)}`,
+          `S/ ${s.tax.toFixed(2)}`,
+          `S/ ${s.total.toFixed(2)}`,
+          cancelled ? 'ANUL' : s.status === 'pending' ? 'PEND' : 'OK',
+        ];
+      }),
       theme: 'striped',
-      headStyles: { fillColor: colors.stone900, textColor: colors.white, fontStyle: 'bold', fontSize: 7, cellPadding: 2.5 },
+      headStyles: { fillColor: colors.stone900, textColor: colors.white, fontStyle: 'bold', fontSize: 7, cellPadding: 2.4 },
       styles: { fontSize: 7, cellPadding: 2, overflow: 'linebreak', textColor: colors.stone700 },
       alternateRowStyles: { fillColor: colors.stone50 },
+      columnStyles: {
+        5: { halign: 'right' },
+        6: { halign: 'right' },
+        7: { halign: 'right', fontStyle: 'bold' },
+        8: { halign: 'center', fontStyle: 'bold' },
+      },
       margin: { top: margin.top, left: margin.left, right: margin.right },
       didParseCell: (data) => {
         if (data.column.index === 8 && data.section === 'body') {
@@ -537,37 +671,41 @@ export class SalesReportExporterService {
         }
       },
     });
-    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 15;
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
 
-    // Detalle de productos por venta
-    y = checkPageBreak(30);
-    if (y < 50) {
-      doc.addPage();
-      y = margin.top;
-    }
-    y = drawSectionHeader('Detalle de Productos por Venta', y);
+    // Detalle de productos por venta (incluye Talla + Color)
+    y = checkPageBreak(35);
+    y = drawSectionHeader('Detalle de Prendas por Venta (Solo ventas válidas)', y);
     const detalleData: string[][] = [];
-    sales.forEach((sale) => {
-      sale.items.forEach((item) => {
+    for (const sale of validSales) {
+      for (const item of sale.items) {
+        const lineSubtotal = item.subtotal || item.unitPrice * item.quantity;
         detalleData.push([
           sale.saleNumber,
-          new Date(sale.date).toLocaleDateString('es-PE'),
-          item.productName.length > 28 ? item.productName.substring(0, 28) + '...' : item.productName,
+          formatSpanishDate(sale.date),
+          item.productName.length > 26 ? item.productName.substring(0, 26) + '...' : item.productName,
           item.size || '-',
+          item.color || '-',
           item.quantity.toString(),
           `S/ ${item.unitPrice.toFixed(2)}`,
-          `S/ ${item.subtotal.toFixed(2)}`,
+          `S/ ${lineSubtotal.toFixed(2)}`,
         ]);
-      });
-    });
+      }
+    }
     autoTable(doc, {
       startY: y,
-      head: [['N° Venta', 'Fecha', 'Producto', 'Talla', 'Cant.', 'P. Unit.', 'Subtotal']],
+      head: [['N° Venta', 'Fecha', 'Prenda', 'Talla', 'Color', 'Cant.', 'P. Unit.', 'Subtotal']],
       body: detalleData,
       theme: 'striped',
-      headStyles: { fillColor: colors.stone700, textColor: colors.white, fontStyle: 'bold', fontSize: 7, cellPadding: 2.5 },
-      styles: { fontSize: 6.5, cellPadding: 1.8, textColor: colors.stone600 },
+      headStyles: { fillColor: colors.stone700, textColor: colors.white, fontStyle: 'bold', fontSize: 7, cellPadding: 2.3 },
+      styles: { fontSize: 6.8, cellPadding: 1.8, textColor: colors.stone600 },
       alternateRowStyles: { fillColor: colors.stone50 },
+      columnStyles: {
+        3: { halign: 'center' },
+        5: { halign: 'center' },
+        6: { halign: 'right' },
+        7: { halign: 'right', fontStyle: 'bold' },
+      },
       margin: { left: margin.left, right: margin.right },
     });
 
@@ -581,12 +719,13 @@ export class SalesReportExporterService {
       doc.setFontSize(7);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(...colors.stone400);
-      doc.text(`DenRaf · Historial de Ventas · ${periodLabel}`, margin.left, ph - 10);
+      doc.text(`${businessName} · Historial Contable · ${periodLabel} (${safeCount} válidas)`, margin.left, ph - 10);
       doc.text(`Página ${p} de ${totalPages}`, pw - margin.right, ph - 10, { align: 'right' });
     }
 
-    const filename = `ventas-denraf-${periodLabel.toLowerCase().replace(/\s+/g, '-')}-${toLocalDateString(new Date())}.pdf`;
+    const filename = `ventas-denraf-${slugifyAscii(periodLabel)}-${toLocalDateString(now)}.pdf`;
     doc.save(filename);
-    this.logger.log('PDF Zen exportado:', filename);
+    this.toastService.success('Reporte PDF contable descargado');
+    this.logger.log('PDF contable exportado:', filename);
   }
 }

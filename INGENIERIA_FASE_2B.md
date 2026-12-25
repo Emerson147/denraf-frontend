@@ -2,7 +2,7 @@
 
 > Documento técnico de referencia y estudio mediante ingeniería inversa para la **Fase 2B (Migración incremental de módulos de negocio a M3 Expressive)**.
 >
-> **Estado actual:** Fase 2B.1 (**Dashboard + Primitivos Compartidos + Gráficos OKLCH Reactivos**) y Fase 2B.2 (**Punto de Venta M3 Expressive + Sincronización en Tiempo Real con Dashboard**) completadas sobre la rama `feat/refactoring-dashboard`.
+> **Estado actual:** Fase 2B.1 (**Dashboard + Primitivos Compartidos + Gráficos OKLCH Reactivos**), Fase 2B.2 (**Punto de Venta M3 Expressive + Sincronización en Tiempo Real**) y Fase 2B.3 (**Historial de Ventas M3 Expressive + Auditoría y Comprobantes Boutique**) completadas sobre la rama `feat/refactoring-dashboard`.
 
 ---
 
@@ -122,10 +122,11 @@ classDiagram
 
 | Métrica | Cierre Fase 2A | Fase 2B.1 (Dashboard) | Observación |
 |---|---|---|---|
-| **Initial Raw Size** | `852.47 kB` | `841.40 kB` | `-11.07 kB` raw acumulados en Fase 2B |
-| **Initial Estimated Transfer** | `170.01 kB` | `167.77 kB` | `-2.24 kB` comprimidos |
-| **Lazy chunk `dashboard-page-component`** | — | `41.04 kB` (`10.45 kB` transfer) | Incluye Bento M3, `<m3-card>`, `<m3-chip>`, `<m3-tabs>` con glider GPU y transición direccional Shared-Axis X |
-| **Lazy chunk `pos-page-component`** | `65.43 kB` | `98.04 kB` (`22.64 kB` transfer) | Edición Retail M3 Expressive completa: catálogo editorial `4:5`, Nota Comercial con canal/comprobante/descuentos reales, selector Hero Talla→Color, Pasarela de Cobro en 3 fases y Container Transform en los 4 diálogos |
+| **Initial Raw Size** | `852.47 kB` | `848.45 kB` | `-4.02 kB` raw acumulados en Fase 2B |
+| **Initial Estimated Transfer** | `170.01 kB` | `169.77 kB` | `-0.24 kB` comprimidos |
+| **Lazy chunk `dashboard-page-component`** | — | `30.78 kB` (`7.76 kB` transfer) | Incluye Bento M3, `<m3-card>`, `<m3-chip>`, `<m3-tabs>` con glider GPU y transición direccional Shared-Axis X |
+| **Lazy chunk `pos-page-component`** | `65.43 kB` | `94.58 kB` (`21.71 kB` transfer) | Catálogo editorial `4:5`, Nota Comercial, selector Hero Talla→Color, Pasarela en 3 fases y Container Transform en los 4 disparadores (impresora 80mm compartida) |
+| **Lazy chunk `sales-history-component`** | `49.05 kB` | `62.88 kB` (`15.48 kB` transfer) | Historial M3 Expressive con filtros de estado/pago, comprobante boutique con QR/impresión 80mm compartida y modal de anulación con Container Transform |
 | **Errores / Warnings nuevos** | `0` | `0` | Sin avisos de presupuesto CSS ni de compilación |
 
 ### 5.2 Suite de pruebas unitarias (`npx ng test --watch=false`)
@@ -135,7 +136,8 @@ classDiagram
 | **Base Fase 0 + 1 + 2A (Dominio, Shell, Kit M3)** | 28 | 160 | 160/160 PASS |
 | **Nuevos Tests Fase 2B.1 (`dashboard-page.component.spec.ts` + `period-selector.component.spec.ts`)** | 2 | 7 | 7/7 PASS |
 | **Nuevos Tests Fase 2B.2 (`pos.facade.spec.ts` ampliado + `ui-ticket.component.spec.ts`)** | 1 nuevo + 1 ampliado | 7 | 7/7 PASS |
-| **TOTAL VERIFICADO** | **31** | **174** | **174/174 PASS** |
+| **Nuevos Tests Fase 2B.3 (`sales.rules.spec.ts`, `sales-history.component.spec.ts`, `sales-report-exporter.service.spec.ts`)** | 2 nuevos + 1 ampliado | 8 | 8/8 PASS |
+| **TOTAL VERIFICADO** | **33** | **182** | **182/182 PASS** |
 
 ---
 
@@ -187,6 +189,30 @@ sequenceDiagram
 - **Contexto:** `UiTicketComponent` es consumido tanto en caja (`PosPageComponent`) como en reimpresión (`SalesHistoryComponent`), y previamente disparaba `closeTicket` (cobro) al hacer clic en el backdrop.
 - **Decisión:** Migrar el recibo a `<m3-dialog [managedClose]="true">` con `mode: 'checkout' | 'reprint'` (default `'reprint'`), garantizando que en `checkout` cualquier cierre por backdrop/Escape emita únicamente `cancelTicket` y que el botón de confirmación quede bloqueado mientras `submitting` sea `true`.
 - **Consecuencias:** Elimina cobros accidentales y envíos duplicados a `POST /ventas` sin romper la reimpresión desde el historial de ventas.
+
+---
+
+## 8. Fase 2B.3 — Historial de Ventas M3 Expressive y Primitivos Compartidos
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Impresión Térmica 80mm Compartida** | Extracción de `printThermalReceipt()` con iframe aislado para eliminar duplicación entre POS e Historial y evitar bloqueos de popups (`window.open`) | `src/app/core/utils/thermal-receipt-printer.ts` |
+| **Dominio y Filtros de Ventas** | Normalización de códigos de pago (`cash → Efectivo`, `card → Tarjeta`, `yape`, `plin`), canales (`feria-acobamba`, `feria-paucara`, `tienda`), `filterSales()` compuesto, `computeSalesCounts()` y badges semánticos M3 | `src/app/features/sales/domain/sales.rules.ts`, `src/app/core/services/sales.service.ts` |
+| **Exportación Contable (PDF + Excel + CSV) y A11y Teclado** | `SalesReportExporterService` excluye anulaciones en rankings/cuadres, incorpora 4 KPIs fiscales (Venta Neta, IGV, Efectivo/Digital, Ticket), canales reales parseados y columna Color; `UiExportMenuComponent` emite celdas numéricas Excel con `numFmt` moneda, encabezado congelado, autofiltro y CSV con BOM UTF-8 (`\uFEFF`); navegación por teclado WCAG 2.2 AA (`Skip-to-Content`, menús con `↑/↓/Home/End/Esc`, calendario M3 con flechas/`PageUp`/`PageDown`, tabla con `tabindex="0"`, `Enter`, `aria-sort` y `aria-live`) | `src/app/features/sales/infrastructure/sales-report-exporter.service.ts`, `src/app/shared/ui/ui-export-menu/ui-export-menu.component.*`, `src/app/shared/ui/m3-date-range-dialog/m3-date-range-dialog.component.ts`, `src/app/layout/main-layout.component.html` |
+| **Comprobante Boutique y Anulación M3** | `SaleDetailModalComponent` migrado al mismo lenguaje boutique del POS (sin borde, aureola monocromática OKLCH, QR, WhatsApp, impresión 80mm); `SaleCancelModalComponent` con `<m3-dialog tone="error">`, motivos rápidos con `<m3-chip>`, `<m3-text-field>` y `<m3-checkbox>` | `src/app/features/sales/ui/sale-detail-modal/sale-detail-modal.component.ts`, `src/app/features/sales/ui/sale-cancel-modal/sale-cancel-modal.component.ts` |
+| **Historial Contable Master-Detail M3** | Vista `w-full` con 4 KPIs fiscales reales (`Venta Neta`, `IGV 18%`, `Cuadre Efectivo vs Digital` con barra proporcional y `Anulaciones`), rango personalizado local, ordenamiento por columnas (`Comprobante / Fecha / Total / Estado`), filtro por canal real parseado (`parseSaleNotesMetadata`), fila de sumatoria contable al pie, Inspector Lateral vivo en `≥ xl` con navegación `↑`/`↓` y botón `Copiar #`, Container Transform en recibo/anulación y sincronización multi-pestaña vía `BroadcastChannel` | `src/app/features/sales/sales-history/sales-history.component.*` |
+
+---
+
+## 9. Fase 2B.4 — Inventario → Productos M3 Expressive
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Dominio de Inventario y Exportación Contable** | Nuevas reglas puras `computeInventorySummary()`, `computeStockStatusCounts()`, `resolveProductStockStatus()`, `getProductMarginPercent()`, `resolveColorSwatch()`, `sortProducts()` (`name \| stock \| price \| margin \| value`), `filterProducts()` ampliado a marca/código/estado de stock y `buildInventoryExportSections()` con 3 hojas contables (`Resumen Ejecutivo`, `Catálogo Productos`, `Matriz Variantes`) y celdas numéricas reales | `src/app/features/inventory/domain/product.rules.ts`, `src/app/features/inventory/domain/product.rules.spec.ts` |
+| **Wizard de Prenda M3 Expressive** | Migración completa de `ProductFormModalComponent` a `<m3-dialog variant="expressive" size="xl" [managedClose]="true">` con Container Transform (`product-form-transform`), `<m3-tabs>` en 3 pasos con transición Shared-Axis X, dropzone vertical `4:5` + `<m3-linear-progress>` Cloudinary, `minStock` configurable, corrección de marca por defecto (`DENRAF`), swatches reales de color, steppers `- / +` por variante y tarjeta de ganancia con aureola monocromática OKLCH | `src/app/features/inventory/ui/product-form-modal/product-form-modal.component.*`, `src/styles.css` |
+| **Catálogo de Productos Full-Width M3** | Eliminación de `ScrollingModule`, paleta legacy `stone-*`, botones muertos en lote, categorías hardcodeadas y `window.confirm()`; 4 KPIs reales en vivo (`Catálogo Activo`, `Existencias & Alertas` clicable, `Capital Invertido` y `Margen Promedio`), chips dinámicos por categoría (incluyendo `General`) y estado de stock con conteo vivo, búsqueda `[F2]`/`Esc`, tabla ordenable con `aria-sort` + matriz expandible `Talla × Color` con ajuste directo `- / +` persistido vía `ProductService.updateStockAsync()`, grilla vertical `4:5` alineada al POS, barra flotante de lote 100% funcional (`Exportar` selección `.xlsx` + `Archivar` masivo) y diálogo M3 `tone="error"` con Container Transform (`product-archive-transform`) | `src/app/features/inventory/productos-page/productos-page.component.*`, `src/app/shared/ui/ui-export-menu/ui-export-menu.component.ts` |
+
+- **Verificación Fase 2B.4:** `npm run build` (**0 errores**) y `npx ng test --watch=false` (**35/35 archivos, 189/189 tests PASS**).
 
 ---
 

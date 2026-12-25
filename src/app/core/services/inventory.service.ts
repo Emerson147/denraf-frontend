@@ -41,29 +41,26 @@ export class InventoryService {
   private productService = inject(ProductService);
 
   // ✅ Umbrales configurables
-  private readonly CRITICAL_THRESHOLD = 3;
-  private readonly LOW_THRESHOLD = 10;
-  private readonly OVERSTOCK_MULTIPLIER = 3;
+  private readonly DEFAULT_MIN_STOCK = 5;
+  private readonly CRITICAL_MAX_THRESHOLD = 3;
+  private readonly OVERSTOCK_COVERAGE_DAYS = 60;
   private readonly ANALYSIS_DAYS = 30;
-  
-  // 🆕 Umbrales para modelo de feria
-  private readonly DAYS_PER_FAIR = 3.5; // Promedio: 2 ferias por semana
-  private readonly FAIRS_FROZEN_THRESHOLD = 8; // >8 ferias = congelado
-  private readonly FAIRS_SLOW_THRESHOLD = 4; // 4-8 ferias = lento
 
   /**
    * Análisis completo de cada producto
    * ✅ SINCRONIZADO con ProductService (fuente única de verdad)
    */
   productAnalytics = computed<ProductAnalysis[]>(() => {
-    // Obtener productos y conjunto completo de ventas cargadas (sin truncar por paginación de tabla)
-    const products = this.productService.products();
-    const sales = this.salesService.allSales();
+    // Active catalog and non-cancelled sales within the rolling analysis window
+    const products = this.productService.products().filter((p) => p.status !== 'archived');
+    const sales = this.salesService.allSales().filter((sale) => {
+      const normalizedStatus = String(sale.status || '').toLowerCase();
+      return normalizedStatus !== 'cancelled' && normalizedStatus !== 'anulada';
+    });
     const today = new Date();
     const analysisStartDate = new Date(today.getTime() - this.ANALYSIS_DAYS * 24 * 60 * 60 * 1000);
 
     return products.map((product) => {
-      // Filtrar ventas de este producto en el período
       const productSales = sales.filter((sale) => {
         const saleDate = new Date(sale.date);
         return (
@@ -72,7 +69,6 @@ export class InventoryService {
         );
       });
 
-      // Calcular unidades vendidas y revenue
       let totalSold = 0;
       let revenue = 0;
 
@@ -85,41 +81,40 @@ export class InventoryService {
         });
       });
 
-      // Tasa de rotación (unidades por día)
       const rotationRate = totalSold / this.ANALYSIS_DAYS;
-
-      // Días hasta agotamiento
       const daysUntilStockout =
         rotationRate > 0 ? Math.floor(product.stock / rotationRate) : Infinity;
 
-      // Determinar estado del producto
+      const minStock = Math.max(1, product.minStock || this.DEFAULT_MIN_STOCK);
+      const criticalThreshold = Math.min(this.CRITICAL_MAX_THRESHOLD, minStock);
+
       let status: ProductAnalysis['status'];
-      if (product.stock === 0) {
+      if (product.stock <= 0 || product.stock <= criticalThreshold) {
         status = 'critical';
-      } else if (product.stock <= this.CRITICAL_THRESHOLD) {
-        status = 'critical';
-      } else if (product.stock <= this.LOW_THRESHOLD) {
+      } else if (product.stock <= minStock) {
         status = 'low';
-      } else if (product.stock > rotationRate * this.OVERSTOCK_MULTIPLIER && rotationRate > 0) {
+      } else if (
+        rotationRate > 0 &&
+        product.stock > rotationRate * this.OVERSTOCK_COVERAGE_DAYS
+      ) {
         status = 'overstocked';
       } else {
         status = 'healthy';
       }
 
-      // Nivel de demanda
       let demandLevel: ProductAnalysis['demandLevel'];
       if (rotationRate >= 1) {
-        demandLevel = 'high'; // Más de 1 unidad por día
+        demandLevel = 'high';
       } else if (rotationRate >= 0.3) {
-        demandLevel = 'medium'; // Entre 0.3 y 1 por día
+        demandLevel = 'medium';
       } else {
-        demandLevel = 'low'; // Menos de 0.3 por día
+        demandLevel = 'low';
       }
 
-      // Cantidad sugerida para reorden
-      // Fórmula: (rotación diaria * 30 días) - stock actual
+      // Target 30-day demand or at least 2x minStock when critically low/out
       const monthlyDemand = rotationRate * 30;
-      const reorderQuantity = Math.max(0, Math.ceil(monthlyDemand - product.stock));
+      const targetStock = Math.max(monthlyDemand, status === 'critical' || status === 'low' ? minStock * 2 : 0);
+      const reorderQuantity = Math.max(0, Math.ceil(targetStock - product.stock));
 
       return {
         product,
@@ -170,11 +165,14 @@ export class InventoryService {
 
       // Alerta de stock bajo
       if (status === 'low') {
+        const coverageLabel = Number.isFinite(daysUntilStockout)
+          ? `Stock bajo (~${daysUntilStockout} días de cobertura)`
+          : `Stock bajo (${product.stock} uds. vs mín. ${product.minStock || this.DEFAULT_MIN_STOCK})`;
         alerts.push({
           id: `alert-low-${product.id}`,
           product,
           alertType: 'low',
-          message: `Stock bajo. ${daysUntilStockout} días hasta agotamiento`,
+          message: coverageLabel,
           priority: 'medium',
           createdAt: new Date(),
         });
@@ -204,9 +202,9 @@ export class InventoryService {
    */
   metrics = computed<InventoryMetrics>(() => {
     const analytics = this.productAnalytics();
-    const products = this.productService.products();
+    const products = this.productService.products().filter((p) => p.status !== 'archived');
 
-    const totalValue = products.reduce((sum: number, p: any) => sum + p.cost * p.stock, 0);
+    const totalValue = products.reduce((sum: number, p: Product) => sum + p.cost * p.stock, 0);
     const rotations = analytics.map((a) => a.rotationRate).filter((r) => r > 0);
     const averageRotation =
       rotations.length > 0 ? rotations.reduce((sum, r) => sum + r, 0) / rotations.length : 0;
@@ -218,7 +216,7 @@ export class InventoryService {
       criticalProducts: analytics.filter((a) => a.status === 'critical').length,
       lowStockProducts: analytics.filter((a) => a.status === 'low').length,
       overstockedProducts: analytics.filter((a) => a.status === 'overstocked').length,
-      outOfStockProducts: products.filter((p: any) => p.stock === 0).length,
+      outOfStockProducts: products.filter((p: Product) => p.stock === 0).length,
     };
   });
 

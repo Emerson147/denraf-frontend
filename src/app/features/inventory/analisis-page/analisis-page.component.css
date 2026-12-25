@@ -1,14 +1,85 @@
-/* Scrollbar — slim & invisible until hover */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
+/* Unified Gemini / Login-style OKLCH Breathing Halo (3 overlapping orbs fused into one central core) */
+.analysis-capital-hero {
+  background-color: var(--md-sys-color-surface-container-low);
+  --m3-aurora-opacity-low: 0.52;
+  --m3-aurora-opacity-high: 0.84;
 }
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
+
+.analysis-capital-hero .m3-aurora-layer {
+  filter: saturate(1.18);
 }
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(168, 162, 158, 0.2);
-  border-radius: 10px;
+
+.analysis-capital-hero .m3-aurora-orb {
+  aspect-ratio: 1.4 / 1;
+  border-radius: 50%;
+  filter: blur(52px);
+  background: radial-gradient(
+    closest-side,
+    var(--m3-orb-color) 0%,
+    color-mix(in oklch, var(--m3-orb-color) 72%, transparent) 38%,
+    color-mix(in oklch, var(--m3-orb-color) 28%, transparent) 68%,
+    transparent 100%
+  );
 }
-.custom-scrollbar:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(168, 162, 158, 0.4);
+
+/* All 3 orbs overlap around the same central axis so they fuse into one organic halo (never separated blobs) */
+.analysis-capital-hero .m3-aurora-orb-1 {
+  top: -32%;
+  left: 22%;
+  width: 440px;
+  --m3-orb-color: oklch(68% 0.19 var(--seed-hue) / 0.42);
+  animation: m3AuroraOrbOne 5.4s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+.analysis-capital-hero .m3-aurora-orb-2 {
+  top: -18%;
+  left: 34%;
+  width: 390px;
+  --m3-orb-color: oklch(74% 0.17 calc(var(--seed-hue) - 24) / 0.36);
+  animation: m3AuroraOrbTwo 6.8s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+.analysis-capital-hero .m3-aurora-orb-3 {
+  top: -24%;
+  left: 14%;
+  width: 360px;
+  --m3-orb-color: oklch(64% 0.18 calc(var(--seed-hue) + 22) / 0.32);
+  animation: m3AuroraOrbThree 8.0s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+:host-context(html.dark) .analysis-capital-hero,
+:host-context(html[data-theme='dark']) .analysis-capital-hero {
+  background-color: color-mix(in oklch, var(--md-sys-color-surface-container-lowest) 84%, var(--md-sys-color-surface-container-low));
+  --m3-aurora-opacity-low: 0.72;
+  --m3-aurora-opacity-high: 0.98;
+}
+
+:host-context(html.dark) .analysis-capital-hero .m3-aurora-orb-1,
+:host-context(html[data-theme='dark']) .analysis-capital-hero .m3-aurora-orb-1 {
+  --m3-orb-color: oklch(62% 0.22 var(--seed-hue) / 0.56);
+}
+
+:host-context(html.dark) .analysis-capital-hero .m3-aurora-orb-2,
+:host-context(html[data-theme='dark']) .analysis-capital-hero .m3-aurora-orb-2 {
+  --m3-orb-color: oklch(68% 0.20 calc(var(--seed-hue) - 26) / 0.46);
+}
+
+:host-context(html.dark) .analysis-capital-hero .m3-aurora-orb-3,
+:host-context(html[data-theme='dark']) .analysis-capital-hero .m3-aurora-orb-3 {
+  --m3-orb-color: oklch(54% 0.20 calc(var(--seed-hue) + 24) / 0.44);
+}
+
+/* Compact secondary sub-filter pills so main M3 Tabs remain the clear visual hierarchy */
+.subfilter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.75rem;
+  padding: 0 0.65rem;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  transition: background-color 160ms ease, color 160ms ease;
+  cursor: pointer;
 }

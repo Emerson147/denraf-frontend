@@ -237,51 +237,172 @@ export class ApexChartConfigService {
     categories: string[];
     height?: number;
     horizontal?: boolean;
+    formatType?: 'currency' | 'quantity' | 'decimal';
+    valueSuffix?: string;
+    colors?: string[];
+    showLegend?: boolean;
   }): ApexOptions {
     const colors = this.getColors();
-    
+    const isDark = this.themeService.settledDarkMode();
+    const axisLabelColor = this.resolveCssColor(
+      '--md-sys-color-on-surface-variant',
+      isDark ? '#c4c6d0' : '#57534e'
+    );
+    const horizontal = Boolean(options.horizontal);
+    const formatType = options.formatType || 'currency';
+    const suffix = options.valueSuffix ?? '';
+
+    const formatNumeric = (value: number): string => {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return String(value ?? '');
+      if (formatType === 'currency') return `S/ ${value.toFixed(0)}`;
+      if (formatType === 'decimal') return `${value.toFixed(2)}${suffix}`;
+      return `${Math.round(value)}${suffix}`;
+    };
+
+    const base = this.getBaseConfig();
+
     return {
-      ...this.getBaseConfig(),
+      ...base,
       series: options.series,
       chart: {
-        ...this.getBaseConfig().chart,
+        ...base.chart,
         type: 'bar',
-        height: options.height || 350
+        height: options.height || 350,
       },
       plotOptions: {
         bar: {
-          borderRadius: 8,
-          horizontal: options.horizontal || false,
-          columnWidth: '60%',
+          borderRadius: 6,
+          horizontal,
+          columnWidth: options.series.length > 1 ? '64%' : '54%',
+          barHeight: '58%',
           dataLabels: {
-            position: 'top'
-          }
-        }
+            position: 'top',
+          },
+        },
       },
-      colors: [colors.primary, colors.accent, colors.success],
+      colors: options.colors ?? [colors.primary, colors.accent, colors.success],
+      legend: {
+        ...base.legend,
+        show: Boolean(options.showLegend),
+        position: 'top',
+        horizontalAlign: 'left',
+        fontSize: '11px',
+      },
       xaxis: {
         categories: options.categories,
         labels: {
           style: {
-            colors: '#a8a29e', // stone-400
-            fontSize: '12px'
-          }
+            colors: axisLabelColor,
+            fontSize: '11px',
+          },
+          ...(horizontal ? { formatter: (val: string) => formatNumeric(Number(val)) } : {}),
         },
         axisBorder: {
-          show: false
-        }
+          show: false,
+        },
+        axisTicks: {
+          show: false,
+        },
       },
       yaxis: {
         labels: {
           style: {
-            colors: '#a8a29e', // stone-400
-            fontSize: '12px'
+            colors: axisLabelColor,
+            fontSize: '11px',
           },
-          formatter: (value: number) => {
-            return `S/ ${value.toFixed(0)}`;
-          }
-        }
-      }
+          ...(horizontal ? {} : { formatter: (value: number) => formatNumeric(value) }),
+        },
+      },
+      tooltip: {
+        ...base.tooltip,
+        y: {
+          formatter: (value: number) => formatNumeric(value),
+        },
+      },
+    };
+  }
+
+  /**
+   * Configuración para gráfico radial multi-anillo (salud porcentual de inventario)
+   */
+  getRadialBarChartConfig(options: {
+    series: number[];
+    labels: string[];
+    totalLabel?: string;
+    totalValue?: string;
+    height?: number;
+    colors?: string[];
+  }): ApexOptions {
+    const isDark = this.themeService.settledDarkMode();
+    const palette = this.getColors();
+    const base = this.getBaseConfig();
+    const trackBg = this.resolveCssColor(
+      '--md-sys-color-surface-container-highest',
+      isDark ? '#27272a' : '#e7e5e4'
+    );
+    const mainText = this.resolveCssColor(
+      '--md-sys-color-on-surface',
+      isDark ? '#e4e2e6' : '#1c1917'
+    );
+    const mutedText = this.resolveCssColor(
+      '--md-sys-color-on-surface-variant',
+      isDark ? '#c4c6d0' : '#57534e'
+    );
+
+    return {
+      ...base,
+      series: options.series,
+      labels: options.labels,
+      chart: {
+        ...base.chart,
+        type: 'radialBar',
+        height: options.height || 260,
+      },
+      colors: options.colors ?? [palette.success, palette.warning, palette.danger, palette.info],
+      plotOptions: {
+        radialBar: {
+          hollow: {
+            size: '42%',
+          },
+          track: {
+            background: trackBg,
+            strokeWidth: '100%',
+            margin: 5,
+          },
+          dataLabels: {
+            name: {
+              fontSize: '12px',
+              color: mutedText,
+              offsetY: -6,
+            },
+            value: {
+              fontSize: '20px',
+              fontWeight: 700,
+              color: mainText,
+              offsetY: 4,
+              formatter: (val: number) => `${Math.round(val)}%`,
+            },
+            total: {
+              show: true,
+              label: options.totalLabel || 'Total',
+              color: mutedText,
+              fontSize: '11px',
+              fontWeight: 600,
+              formatter: () => options.totalValue ?? `${options.series.length}`,
+            },
+          },
+        },
+      },
+      stroke: {
+        lineCap: 'round',
+      },
+      legend: {
+        ...base.legend,
+        show: true,
+        position: 'bottom',
+        horizontalAlign: 'center',
+        fontSize: '11px',
+      },
     };
   }
 
@@ -290,28 +411,30 @@ export class ApexChartConfigService {
     labels: string[];
     height?: number;
     formatType?: 'currency' | 'quantity';
+    colors?: string[];
   }): ApexOptions {
     const isDark = this.themeService.settledDarkMode();
     const colors = this.getColors();
     const formatType = options.formatType || 'currency';
-    
+    const base = this.getBaseConfig();
+
     return {
-      ...this.getBaseConfig(),
+      ...base,
       series: options.series,
       chart: {
-        ...this.getBaseConfig().chart,
+        ...base.chart,
         type: 'donut',
-        height: options.height || 350
+        height: options.height || 350,
       },
       labels: options.labels,
-      colors: [
+      colors: options.colors ?? [
         colors.primary,
         colors.secondary,
         colors.accent,
         colors.success,
         colors.warning,
         colors.purple,
-        colors.amber
+        colors.amber,
       ],
       plotOptions: {
         pie: {

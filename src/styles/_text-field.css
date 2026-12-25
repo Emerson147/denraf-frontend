@@ -131,6 +131,18 @@
   /* Subtle and unobtrusive */
 }
 
+/* Remove native browser number spinners in M3 text fields */
+.m3-text-field-input[type='number']::-webkit-inner-spin-button,
+.m3-text-field-input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.m3-text-field-input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* --- INTEGRATED FLOATING LABEL (100% Internal, No Cutout) --- */
 .m3-text-field-label {
   position: absolute;

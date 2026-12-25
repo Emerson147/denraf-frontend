@@ -37,12 +37,14 @@ import {
   ProductSortDirection,
   ProductSortField,
   ProductStockStatus,
+  SizeVariantGroup,
   buildInventoryExportSections,
   computeInventorySummary,
   computeStockStatusCounts,
   filterProducts,
   getCategoryIcon,
   getProductMarginPercent,
+  groupVariantsBySize,
   paginateProducts,
   resolveColorSwatch,
   resolveProductStockStatus,
@@ -50,6 +52,7 @@ import {
 } from '../domain/product.rules';
 import {
   ProductFormModalComponent,
+  ProductFormStep,
   ProductSavePayload,
 } from '../ui/product-form-modal/product-form-modal.component';
 
@@ -140,9 +143,12 @@ export class ProductosPageComponent {
 
   // Dialog & Container Transform state
   readonly activeVt = signal<ProductVtName | null>(null);
+  readonly isSwitchingViewMode = signal(false);
   readonly formTriggerId = signal<string | null>(null);
+  readonly formInitialStep = signal<ProductFormStep>('INFO');
   readonly isDialogOpen = signal(false);
   readonly editingProduct = signal<Product | null>(null);
+  readonly isDuplicateMode = signal(false);
 
   readonly archiveDialogOpen = signal(false);
   readonly archiveTargets = signal<Product[]>([]);
@@ -311,9 +317,22 @@ export class ProductosPageComponent {
 
   onViewModeSelection(selection: string[]): void {
     const next = selection[0];
-    if (next === 'list' || next === 'grid') {
-      this.viewMode.set(next);
-    }
+    if ((next !== 'list' && next !== 'grid') || next === this.viewMode()) return;
+
+    this.isSwitchingViewMode.set(true);
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      () => this.viewMode.set(next),
+      () => this.isSwitchingViewMode.set(false),
+      { rootClass: 'vt-view-switch' }
+    );
+  }
+
+  productThumbVtName(productId: string, surface: 'list' | 'grid'): string | null {
+    if (!this.isSwitchingViewMode() || this.viewMode() !== surface) return null;
+    const safeId = productId.replace(/[^a-zA-Z0-9_-]/g, '');
+    return `prod-img-${safeId}`;
   }
 
   onPageSizeSelection(selection: string[]): void {
@@ -417,18 +436,35 @@ export class ProductosPageComponent {
   openCreate(): void {
     if (this.isDialogOpen()) return;
     this.editingProduct.set(null);
+    this.isDuplicateMode.set(false);
+    this.formInitialStep.set('INFO');
     this.formTriggerId.set('create');
     this.runContainerTransform('product-form-transform', () => {
       this.isDialogOpen.set(true);
     });
   }
 
-  openEdit(productId: string, triggerKey?: string): void {
+  openEdit(productId: string, triggerKey?: string, initialStep: ProductFormStep = 'INFO'): void {
     if (this.isDialogOpen()) return;
     const product = this.products().find((p) => p.id === productId);
     if (!product) return;
     this.editingProduct.set(product);
+    this.isDuplicateMode.set(false);
+    this.formInitialStep.set(initialStep);
     this.formTriggerId.set(triggerKey ?? `table:${product.id}`);
+    this.runContainerTransform('product-form-transform', () => {
+      this.isDialogOpen.set(true);
+    });
+  }
+
+  openDuplicate(productId: string, triggerKey?: string): void {
+    if (this.isDialogOpen()) return;
+    const product = this.products().find((p) => p.id === productId);
+    if (!product) return;
+    this.editingProduct.set(product);
+    this.isDuplicateMode.set(true);
+    this.formInitialStep.set('INFO');
+    this.formTriggerId.set(triggerKey ?? `dup-table:${product.id}`);
     this.runContainerTransform('product-form-transform', () => {
       this.isDialogOpen.set(true);
     });
@@ -441,6 +477,8 @@ export class ProductosPageComponent {
       () => this.isDialogOpen.set(false),
       () => {
         this.editingProduct.set(null);
+        this.isDuplicateMode.set(false);
+        this.formInitialStep.set('INFO');
         this.formTriggerId.set(null);
       },
       true
@@ -604,6 +642,10 @@ export class ProductosPageComponent {
 
   colorSwatch(color: string): string {
     return resolveColorSwatch(color);
+  }
+
+  groupedVariants(product: Product): SizeVariantGroup[] {
+    return groupVariantsBySize(product.variants);
   }
 
   uniqueSizesCount(product: Product): number {

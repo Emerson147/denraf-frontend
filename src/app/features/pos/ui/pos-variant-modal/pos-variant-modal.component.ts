@@ -13,6 +13,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Product, ProductVariant } from '../../../../core/models';
 import { M3ButtonComponent } from '../../../../shared/components/button/button.component';
+import { resolveColorSwatch } from '../../../inventory/domain/product.rules';
 
 export interface VariantConfirmPayload {
   readonly variant: ProductVariant;
@@ -37,35 +38,6 @@ const SIZE_ORDER: Record<string, number> = {
   XXXL: 8,
   UNICA: 99,
   ÚNICA: 99,
-};
-
-const COLOR_SWATCH_MAP: Record<string, string> = {
-  negro: '#18181b',
-  blanco: '#fafafa',
-  azul: '#2563eb',
-  'azul marino': '#1e3a8a',
-  celeste: '#38bdf8',
-  rojo: '#dc2626',
-  vino: '#7f1d1d',
-  guinda: '#881337',
-  amarillo: '#eab308',
-  mostaza: '#ca8a04',
-  verde: '#16a34a',
-  oliva: '#4d7c0f',
-  gris: '#71717a',
-  plomo: '#52525b',
-  beige: '#d6c7a9',
-  arena: '#d6c5a3',
-  crema: '#f5f0e1',
-  cafe: '#78350f',
-  café: '#78350f',
-  marron: '#78350f',
-  marrón: '#78350f',
-  rosa: '#f472b6',
-  rosado: '#f472b6',
-  morado: '#7c3aed',
-  lila: '#a78bfa',
-  naranja: '#f97316',
 };
 
 export function compareGarmentSizes(a: string, b: string): number {
@@ -427,8 +399,7 @@ export class PosVariantModalComponent {
   }
 
   colorSwatch(colorName: string): string {
-    const normalized = colorName.trim().toLowerCase();
-    return COLOR_SWATCH_MAP[normalized] ?? 'var(--md-sys-color-primary)';
+    return resolveColorSwatch(colorName);
   }
 
   inCartCount(variantId: string): number {

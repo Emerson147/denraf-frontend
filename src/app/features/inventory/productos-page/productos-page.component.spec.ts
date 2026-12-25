@@ -235,4 +235,20 @@ describe('ProductosPageComponent (Fase 2B.4 M3 Expressive)', () => {
     expect(comp.selectedProducts()).toEqual([]);
     expect(comp.products()).toHaveLength(1);
   });
+
+  it('switches view mode with View Transitions and opens wizard directly on VARIANTS step', () => {
+    const fixture = TestBed.createComponent(ProductosPageComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(comp.viewMode()).toBe('list');
+    comp.onViewModeSelection(['grid']);
+    expect(comp.viewMode()).toBe('grid');
+    expect(comp.isSwitchingViewMode()).toBe(false);
+
+    comp.openEdit('prod-2', 'variants:prod-2', 'VARIANTS');
+    expect(comp.isDialogOpen()).toBe(true);
+    expect(comp.formInitialStep()).toBe('VARIANTS');
+    expect(comp.isDuplicateMode()).toBe(false);
+  });
 });

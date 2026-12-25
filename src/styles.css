@@ -326,8 +326,66 @@ html.vt-running:not(.theme-transition):not(.vt-route-nav):not(.vt-profile-card):
 /* Anchored In-Place Profile Card & Search Palette Container Transforms (zero background flash) */
 html.vt-profile-card:not(.theme-transition),
 html.vt-profile-subview:not(.theme-transition),
-html.vt-search-palette:not(.theme-transition) {
+html.vt-search-palette:not(.theme-transition),
+html.vt-view-switch:not(.theme-transition) {
   view-transition-name: none;
+}
+
+/* Catalog List <-> Grid M3 Expressive View Transition:
+   Toolbar & card shell stay anchored; only the content stage crossfades softly while clean <img> morphs on top. */
+::view-transition-group(catalog-view-stage) {
+  animation-duration: var(--md-sys-motion-duration-medium3, 340ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  background-color: var(--md-sys-color-surface-container-low);
+  overflow: clip;
+}
+
+::view-transition-old(catalog-view-stage),
+::view-transition-new(catalog-view-stage) {
+  height: auto;
+  width: 100%;
+  object-fit: none;
+  object-position: top left;
+}
+
+::view-transition-old(catalog-view-stage) {
+  animation: m3FadeThroughOut var(--md-sys-motion-duration-short2, 110ms) var(--md-sys-motion-easing-emphasized-accelerate) both;
+}
+
+::view-transition-new(catalog-view-stage) {
+  animation: m3FadeThroughEnter var(--md-sys-motion-duration-medium1, 220ms) var(--md-sys-motion-easing-emphasized-decelerate) 45ms both;
+}
+
+.vt-prod-thumb {
+  view-transition-class: prod-thumb-morph;
+}
+
+::view-transition-group(.prod-thumb-morph) {
+  animation-duration: var(--md-sys-motion-duration-medium3, 340ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  overflow: clip;
+  z-index: 6;
+}
+
+::view-transition-image-pair(.prod-thumb-morph) {
+  isolation: isolate;
+}
+
+::view-transition-old(.prod-thumb-morph) {
+  animation: none;
+  opacity: 0;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(.prod-thumb-morph) {
+  animation: none;
+  opacity: 1;
+  mix-blend-mode: normal;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: top center;
 }
 
 /* Search Bar -> Command Palette Container Transform (click trigger only; Ctrl+K uses instant spring) */

@@ -48,13 +48,13 @@ export class NotificationEngineService {
       if (outOfStock.length > 0) {
         const names = outOfStock.slice(0, 3).map(p => p.name).join(', ');
         const extra = outOfStock.length > 3 ? ` y ${outOfStock.length - 3} más` : '';
-        
+
         this.notifications.error(
           'Productos sin stock',
           `${outOfStock.length} producto${outOfStock.length > 1 ? 's' : ''} agotado${outOfStock.length > 1 ? 's' : ''}: ${names}${extra}`,
-          { 
-            category: 'stock', 
-            actionLabel: 'Ver inventario', 
+          {
+            category: 'stock',
+            actionLabel: 'Ver inventario',
             actionRoute: '/inventario/productos',
             dedupeKey: `out-of-stock-${outOfStock.length}`
           }
@@ -69,10 +69,10 @@ export class NotificationEngineService {
         this.notifications.warning(
           'Stock bajo',
           `${lowStock.length} producto${lowStock.length > 1 ? 's' : ''} por debajo del mínimo: ${names}${extra}`,
-          { 
-            category: 'stock', 
+          {
+            category: 'stock',
             priority: 'important',
-            actionLabel: 'Ver inventario', 
+            actionLabel: 'Ver inventario',
             actionRoute: '/inventario/productos',
             dedupeKey: `low-stock-${lowStock.length}`
           }
@@ -96,7 +96,7 @@ export class NotificationEngineService {
         this.notifications.success(
           'Ventas de hoy',
           `${todaySales.length} venta${todaySales.length > 1 ? 's' : ''} — S/ ${todayRevenue.toLocaleString('es-PE', { minimumFractionDigits: 2 })}`,
-          { 
+          {
             category: 'sales',
             actionLabel: 'Ver historial',
             actionRoute: '/sales',
@@ -122,7 +122,7 @@ export class NotificationEngineService {
           this.notifications.warning(
             'Sin ventas ayer',
             'No se registró ninguna venta ayer. Revisa si hay algún problema.',
-            { 
+            {
               category: 'sales',
               priority: 'important',
               actionLabel: 'Ver reportes',
@@ -149,7 +149,7 @@ export class NotificationEngineService {
         this.notifications.info(
           'Producto estrella',
           `"${top.name}" lleva ${top.quantity} und. vendidas — S/ ${top.revenue.toLocaleString('es-PE', { minimumFractionDigits: 2 })}`,
-          { 
+          {
             category: 'sales',
             actionLabel: 'Ver reportes',
             actionRoute: '/reports',

@@ -32,6 +32,12 @@ export interface StockStatusCounts {
   readonly out: number;
 }
 
+export interface SizeVariantGroup {
+  readonly size: string;
+  readonly totalStock: number;
+  readonly variants: readonly ProductVariant[];
+}
+
 export const PRODUCT_CATEGORIES = [
   'General',
   'Casacas',
@@ -47,44 +53,143 @@ export const AVAILABLE_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 export const AVAILABLE_COLORS = [
   'Negro',
   'Blanco',
-  'Gris',
-  'Azul',
-  'Rojo',
-  'Verde',
-  'Amarillo',
+  'Crudo',
   'Beige',
-  'Rosa',
+  'Camel',
+  'Madera',
+  'Chocolate',
+  'Grafito',
+  'Acero',
+  'Sky',
+  'Denim',
+  'Marino',
+  'Oliva',
+  'Salvia',
+  'Vino',
+  'Terracota',
+  'Palo Rosa',
+  'Mostaza',
 ] as const;
 
 const GARMENT_COLOR_SWATCHES: Record<string, string> = {
   negro: '#18181b',
+  carbon: '#27272a',
+  carbón: '#27272a',
+  grafito: '#3f3f46',
+  plomo: '#52525b',
+  gris: '#71717a',
+  acero: '#64748b',
+  plata: '#a1a1aa',
+  perla: '#e4e4e7',
   blanco: '#fafafa',
-  azul: '#2563eb',
-  'azul marino': '#1e3a8a',
+  hueso: '#f5f2eb',
+  crudo: '#f0eadc',
+  crema: '#f5ecd7',
+  marfil: '#f6f0de',
+  arena: '#d9c7a8',
+  beige: '#d6c7a9',
+  taupe: '#9e8f80',
+  khaki: '#b8a98a',
+  caqui: '#b8a98a',
+  camel: '#c19a6b',
+  caramelo: '#b57b45',
+  madera: '#9c6644',
+  cedro: '#8b5a3c',
+  canela: '#a6633c',
+  cobre: '#b86b43',
+  bronce: '#8c6239',
+  cafe: '#6f4528',
+  café: '#6f4528',
+  marron: '#78350f',
+  marrón: '#78350f',
+  chocolate: '#4e2e1d',
+  sky: '#7dd3fc',
   celeste: '#38bdf8',
-  rojo: '#dc2626',
-  vino: '#7f1d1d',
+  cielo: '#7dd3fc',
+  bebe: '#93c5fd',
+  bebé: '#93c5fd',
+  denim: '#3b6ea5',
+  azul: '#2563eb',
+  electrico: '#1d4ed8',
+  eléctrico: '#1d4ed8',
+  marino: '#1e3a8a',
+  'azul marino': '#1e3a8a',
+  navy: '#1e3a8a',
+  petroleo: '#0f4c5c',
+  petróleo: '#0f4c5c',
+  turquesa: '#14b8a6',
+  aqua: '#2dd4bf',
+  menta: '#6ee7b7',
+  salvia: '#8fa893',
+  jade: '#10b981',
+  verde: '#16a34a',
+  esmeralda: '#059669',
+  botella: '#14532d',
+  oliva: '#556b2f',
+  militar: '#4b5320',
+  musgo: '#4d7c0f',
   amarillo: '#eab308',
   mostaza: '#ca8a04',
-  verde: '#16a34a',
-  oliva: '#4d7c0f',
-  gris: '#71717a',
-  plomo: '#52525b',
-  beige: '#d6c7a9',
-  crema: '#f5f0e1',
-  cafe: '#78350f',
-  café: '#78350f',
-  marrón: '#78350f',
-  rosa: '#f472b6',
-  morado: '#7c3aed',
+  dorado: '#d4af37',
   naranja: '#f97316',
+  durazno: '#fb923c',
+  coral: '#fb7185',
+  terracota: '#c2593f',
+  oxido: '#a8432a',
+  óxido: '#a8432a',
+  rojo: '#dc2626',
+  carmesi: '#be123c',
+  carmesí: '#be123c',
+  vino: '#722f37',
+  burdeos: '#6b1d2f',
+  guinda: '#7f1d1d',
+  'palo rosa': '#d49a9a',
+  rosa: '#f472b6',
+  rosado: '#f472b6',
+  fucsia: '#db2777',
+  magenta: '#c026d3',
+  lila: '#c084fc',
+  lavanda: '#a78bfa',
+  morado: '#7c3aed',
+  uva: '#581c87',
 };
 
 const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
+function stripDiacritics(raw: string): string {
+  return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/**
+ * Resolves a garment color name to an accurate textile swatch.
+ * Supports exact matches, partial fashion names (e.g. "Azul Sky", "Madera Oscuro"),
+ * and a deterministic muted HSL fallback so custom provider colors stay visually distinct.
+ */
 export function resolveColorSwatch(colorName?: string): string {
   const key = (colorName || '').trim().toLowerCase();
-  return GARMENT_COLOR_SWATCHES[key] ?? 'var(--md-sys-color-primary)';
+  if (!key) return 'var(--md-sys-color-primary)';
+
+  const exact = GARMENT_COLOR_SWATCHES[key];
+  if (exact) return exact;
+
+  const normalized = stripDiacritics(key);
+  const normalizedExact = GARMENT_COLOR_SWATCHES[normalized];
+  if (normalizedExact) return normalizedExact;
+
+  // Match compound fashion names like "Azul Sky", "Verde Militar", "Madera Claro"
+  const tokens = normalized.split(/[\s/-]+/).filter((t) => t.length >= 3);
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const match = GARMENT_COLOR_SWATCHES[tokens[i]];
+    if (match) return match;
+  }
+
+  // Deterministic garment-friendly muted HSL fallback for novel provider shades
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i++) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+  }
+  const hue = hash % 360;
+  return `hsl(${hue} 42% 52%)`;
 }
 
 /**
@@ -185,6 +290,48 @@ export function isProductFormValid(draft: ProductFormDraft): boolean {
     draft.variants.length > 0 &&
     draft.variants.every((v) => v.stock >= 0)
   );
+}
+
+/**
+ * Prunes phantom 0-stock matrix combinations generated when buying assorted color/size packs.
+ * Preserves all variants with stock > 0 plus any previously persisted variant IDs (so sold-out
+ * variants remain intact for returns/restocking). If every variant is new and 0-stock (catalog
+ * draft), keeps the matrix intact to satisfy the non-empty variant invariant.
+ */
+export function pruneEmptyMatrixVariants(
+  variants: readonly ProductVariant[],
+  persistedIds: ReadonlySet<string> = new Set()
+): ProductVariant[] {
+  const active = variants.filter((v) => v.stock > 0 || persistedIds.has(v.id));
+  return active.length > 0 ? active : [...variants];
+}
+
+/**
+ * Groups product variants by size in canonical garment order (XS -> XXL) with per-size subtotals.
+ */
+export function groupVariantsBySize(variants?: readonly ProductVariant[]): SizeVariantGroup[] {
+  if (!variants || variants.length === 0) return [];
+  const order = new Map<string, number>(AVAILABLE_SIZES.map((s, idx) => [s, idx]));
+  const buckets = new Map<string, ProductVariant[]>();
+
+  for (const variant of variants) {
+    const key = (variant.size || 'Única').trim();
+    const list = buckets.get(key) ?? [];
+    list.push(variant);
+    buckets.set(key, list);
+  }
+
+  return Array.from(buckets.entries())
+    .sort(([a], [b]) => {
+      const rankA = order.get(a) ?? 99;
+      const rankB = order.get(b) ?? 99;
+      return rankA !== rankB ? rankA - rankB : a.localeCompare(b, 'es');
+    })
+    .map(([size, items]) => {
+      const sortedItems = [...items].sort((a, b) => a.color.localeCompare(b.color, 'es'));
+      const totalStock = sortedItems.reduce((sum, v) => sum + (v.stock || 0), 0);
+      return { size, totalStock, variants: sortedItems };
+    });
 }
 
 /**

@@ -7,8 +7,10 @@ import {
   extractUniqueSizesAndColors,
   filterProducts,
   getProductMarginPercent,
+  groupVariantsBySize,
   isProductFormValid,
   paginateProducts,
+  pruneEmptyMatrixVariants,
   resolveColorSwatch,
   resolveProductStockStatus,
   sortProducts,
@@ -128,7 +130,12 @@ describe('product.rules & product.mapper', () => {
     expect(resolveProductStockStatus(products[2])).toBe('low');
     expect(getProductMarginPercent(products[0])).toBe(40);
     expect(resolveColorSwatch('Negro')).toBe('#18181b');
-    expect(resolveColorSwatch('ColorDesconocido')).toBe('var(--md-sys-color-primary)');
+    expect(resolveColorSwatch('Madera')).toBe('#9c6644');
+    expect(resolveColorSwatch('Sky')).toBe('#7dd3fc');
+    expect(resolveColorSwatch('Azul Sky')).toBe('#7dd3fc');
+    expect(resolveColorSwatch('Palo Rosa')).toBe('#d49a9a');
+    expect(resolveColorSwatch('TonoExotico99')).toMatch(/^hsl\(\d+ 42% 52%\)$/);
+    expect(resolveColorSwatch('')).toBe('var(--md-sys-color-primary)');
 
     const summary = computeInventorySummary(products);
     expect(summary.totalSkus).toBe(3);
@@ -154,5 +161,45 @@ describe('product.rules & product.mapper', () => {
     expect(sections['Matriz Variantes']).toHaveLength(4);
     expect(sections['Catálogo Productos'][0]['Estado']).toBe('Agotado');
     expect(typeof sections['Catálogo Productos'][1]['Valor Costo (S/)']).toBe('number');
+  });
+
+  it('prunes phantom 0-stock assortment variants while preserving persisted variants', () => {
+    const matrix = [
+      { id: 'v1', size: 'S', color: 'Negro', stock: 1 },
+      { id: 'v2', size: 'S', color: 'Madera', stock: 1 },
+      { id: 'v3', size: 'M', color: 'Negro', stock: 1 },
+      { id: 'v4', size: 'M', color: 'Madera', stock: 0 },
+      { id: 'v-sold', size: 'L', color: 'Sky', stock: 0 },
+    ];
+
+    // New assorted pack: drops 0-stock phantom combinations
+    const newPack = pruneEmptyMatrixVariants(matrix);
+    expect(newPack.map((v) => v.id)).toEqual(['v1', 'v2', 'v3']);
+
+    // Edit mode: preserves previously persisted sold-out variant v-sold
+    const editedPack = pruneEmptyMatrixVariants(matrix, new Set(['v-sold']));
+    expect(editedPack.map((v) => v.id)).toEqual(['v1', 'v2', 'v3', 'v-sold']);
+
+    // All-zero draft: preserves matrix instead of emptying it
+    const draft = [
+      { id: 'd1', size: 'S', color: 'Negro', stock: 0 },
+      { id: 'd2', size: 'M', color: 'Negro', stock: 0 },
+    ];
+    expect(pruneEmptyMatrixVariants(draft)).toHaveLength(2);
+  });
+
+  it('groups variants canonically by size with sorted colors and subtotals', () => {
+    const groups = groupVariantsBySize([
+      { id: '1', size: 'XXL', color: 'Negro', stock: 3 },
+      { id: '2', size: 'S', color: 'Negro', stock: 1 },
+      { id: '3', size: 'M', color: 'Negro', stock: 2 },
+      { id: '4', size: 'S', color: 'Blanco', stock: 4 },
+    ]);
+
+    expect(groups.map((g) => g.size)).toEqual(['S', 'M', 'XXL']);
+    expect(groups[0].totalStock).toBe(5);
+    expect(groups[0].variants.map((v) => v.color)).toEqual(['Blanco', 'Negro']);
+    expect(groups[1].totalStock).toBe(2);
+    expect(groups[2].totalStock).toBe(3);
   });
 });

@@ -432,78 +432,7 @@
     <main
       class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative bg-surface md:rounded-m3-xl md:shadow-m3-level0"
     >
-      <!-- Mobile Header (Aligned Google Workspace Mobile: Brand + Search + Theme + Bell + Profile Avatar) -->
-      <header
-        class="flex h-14 items-center justify-between bg-surface-low px-3.5 md:hidden shrink-0 z-20 border-b border-outline-sub"
-      >
-        <div class="flex items-center gap-2.5">
-          <button
-            type="button"
-            (click)="cycleBrandShape()"
-            aria-label="DenRaf Atelier"
-            class="m3-brand-seal relative h-8 w-8 grid place-items-center cursor-pointer"
-          >
-            <svg
-              viewBox="0 0 48 48"
-              class="m3-brand-seal-svg absolute inset-0 h-full w-full text-primary fill-current"
-              [style.transform]="brandShapeTransform()"
-              aria-hidden="true"
-            >
-              <path class="m3-brand-seal-path" [attr.d]="activeBrandPath()" />
-            </svg>
-            <span class="relative z-10 font-display font-extrabold text-[11px] text-on-primary">DR</span>
-          </button>
-          <span class="font-bold text-main tracking-tight">DenRaf</span>
-        </div>
-
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            (click)="openSearch()"
-            [class.invisible]="searchService.isOpen() && searchService.openSource() === 'trigger' && isMobileViewport()"
-            [style.view-transition-name]="searchService.isTransitioning() && !searchService.isOpen() && isMobileViewport() ? 'search-transform' : null"
-            aria-label="Buscar módulo o comando"
-            class="h-9 w-9 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
-          >
-            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">search</span>
-          </button>
-
-          <button
-            type="button"
-            (click)="themeService.toggleThemeMode($event)"
-            [attr.aria-label]="themeService.darkMode() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-            class="h-9 w-9 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
-          >
-            <span
-              data-theme-origin
-              class="material-symbols-rounded text-[20px]"
-              aria-hidden="true"
-            >
-              {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
-            </span>
-          </button>
-
-          <app-ui-notification-center />
-
-          <button
-            type="button"
-            (click)="openProfileDialog()"
-            [class.invisible]="profileDialogOpen()"
-            [style.view-transition-name]="profileDialogTransitioning() && !profileDialogOpen() && isMobileViewport() ? 'profile-card-transform' : null"
-            aria-label="Abrir perfil y preferencias"
-            aria-haspopup="dialog"
-            class="h-8 w-8 ml-0.5 rounded-full bg-primary-box text-on-primary-box font-bold text-[11px] grid place-items-center state-layer focus-ring-m3 cursor-pointer"
-          >
-            <span
-              [style.view-transition-name]="profileDialogTransitioning() && !profileDialogOpen() && isMobileViewport() ? 'profile-avatar' : null"
-            >
-              {{ userInitials() }}
-            </span>
-          </button>
-        </div>
-      </header>
-
-      <!-- Scrollable Route Stage (isolated above Mobile Bottom Bar — NEVER occludes mobile nav!) -->
+      <!-- Scrollable Route Stage (full-height on mobile — utilities live in "Más" sheet) -->
       <div
         id="route-stage"
         tabindex="-1"
@@ -583,6 +512,48 @@
         >
           <div class="flex justify-center pt-3 pb-1">
             <div class="w-9 h-1 rounded-full bg-outline-sub"></div>
+          </div>
+
+          <!-- Compact Mobile Utility Row (Profile + Search + Theme Toggle) -->
+          <div class="px-3 py-2 border-b border-outline-sub/55 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              (click)="closeMoreSheet(); openProfileDialog()"
+              class="flex items-center gap-2.5 min-w-0 py-1 px-1.5 rounded-m3-lg hover:bg-surface-low state-layer cursor-pointer"
+            >
+              <span class="h-8 w-8 rounded-full bg-primary-box text-on-primary-box font-bold text-[11px] grid place-items-center shrink-0">
+                {{ userInitials() }}
+              </span>
+              <div class="min-w-0 text-left">
+                <p class="text-xs font-bold text-main truncate leading-tight">
+                  {{ authService.currentUser()?.nombre || 'Usuario' }}
+                </p>
+                <p class="text-[10px] text-muted uppercase tracking-wider">
+                  {{ authService.currentUser()?.rol || 'STAFF' }}
+                </p>
+              </div>
+            </button>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                (click)="closeMoreSheet(); openSearch()"
+                aria-label="Buscar módulo o comando"
+                class="h-9 w-9 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-low state-layer focus-ring-m3 cursor-pointer"
+              >
+                <span class="material-symbols-rounded text-[20px]" aria-hidden="true">search</span>
+              </button>
+              <button
+                type="button"
+                (click)="themeService.toggleThemeMode($event)"
+                [attr.aria-label]="themeService.darkMode() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+                class="h-9 w-9 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-low state-layer focus-ring-m3 cursor-pointer"
+              >
+                <span data-theme-origin class="material-symbols-rounded text-[20px]" aria-hidden="true">
+                  {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
+                </span>
+              </button>
+            </div>
           </div>
 
           @if (moreSheetItems().length > 0) {

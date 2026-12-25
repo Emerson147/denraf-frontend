@@ -66,7 +66,7 @@
       <!-- Area Chart Card (8 cols — Borderless M3 Filled Tonal Surface) -->
       <m3-card variant="filled" surface="low" shape="xl" padding="lg"
         customClass="lg:col-span-8 flex flex-col relative overflow-hidden">
-        @if (isLoading()) {
+        @if (isLoading() || isRefreshing()) {
         <div class="absolute top-0 inset-x-0 z-10">
           <m3-linear-progress size="sm" [wavy]="true" ariaLabel="Actualizando métricas" />
         </div>

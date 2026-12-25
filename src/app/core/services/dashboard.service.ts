@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { DashboardResponse } from '../models';
 import { finalize, tap } from 'rxjs/operators';
 import { firstValueFrom } from 'rxjs';
@@ -11,19 +11,44 @@ interface DashboardQueryState {
   readonly endDate?: string;
 }
 
+const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
+
 @Injectable({
   providedIn: 'root',
 })
 export class DashboardService {
   private readonly api = inject(ApiService);
   private readonly toastService = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Estado reactivo (Signals)
   readonly dashboardData = signal<DashboardResponse | null>(null);
   readonly isLoading = signal<boolean>(false);
+  readonly isRefreshing = signal<boolean>(false);
   readonly error = signal<string | null>(null);
+  readonly lastSyncedAt = signal<Date | null>(null);
 
   private lastQuery: DashboardQueryState = { periodo: 'semana' };
+  private syncChannel: BroadcastChannel | null = null;
+
+  constructor() {
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        this.syncChannel = new BroadcastChannel(SALES_SYNC_CHANNEL);
+        this.syncChannel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+          if (event.data?.type === 'sales-changed' && this.dashboardData() !== null) {
+            void this.refreshSilent();
+          }
+        };
+        this.destroyRef.onDestroy(() => {
+          this.syncChannel?.close();
+          this.syncChannel = null;
+        });
+      } catch {
+        this.syncChannel = null;
+      }
+    }
+  }
 
   /**
    * Obtiene los datos del dashboard calculados por el backend.
@@ -32,11 +57,16 @@ export class DashboardService {
   async fetchDashboardData(
     periodo: string = 'semana',
     startDate?: string,
-    endDate?: string
+    endDate?: string,
+    silent: boolean = false
   ): Promise<void> {
     this.lastQuery = { periodo, startDate, endDate };
-    this.isLoading.set(true);
-    this.error.set(null);
+    if (silent) {
+      this.isRefreshing.set(true);
+    } else {
+      this.isLoading.set(true);
+      this.error.set(null);
+    }
 
     try {
       const endpoint = periodo === 'hoy' ? 'dashboard/hoy' : 'dashboard';
@@ -50,16 +80,26 @@ export class DashboardService {
             };
 
       const request = this.api.get<DashboardResponse>(endpoint, params).pipe(
-        tap((data) => this.dashboardData.set(data)),
-        finalize(() => this.isLoading.set(false))
+        tap((data) => {
+          this.dashboardData.set(data);
+          this.lastSyncedAt.set(new Date());
+          this.error.set(null);
+        }),
+        finalize(() => {
+          this.isLoading.set(false);
+          this.isRefreshing.set(false);
+        })
       );
 
       await firstValueFrom(request);
     } catch (err) {
-      const message = 'No se pudieron cargar las métricas del dashboard.';
-      this.error.set(message);
-      this.toastService.error(message);
+      if (!silent) {
+        const message = 'No se pudieron cargar las métricas del dashboard.';
+        this.error.set(message);
+        this.toastService.error(message);
+      }
       this.isLoading.set(false);
+      this.isRefreshing.set(false);
       console.error('Dashboard Error:', err);
     }
   }
@@ -68,7 +108,33 @@ export class DashboardService {
     return this.fetchDashboardData(
       this.lastQuery.periodo,
       this.lastQuery.startDate,
-      this.lastQuery.endDate
+      this.lastQuery.endDate,
+      false
     );
+  }
+
+  refreshSilent(): Promise<void> {
+    return this.fetchDashboardData(
+      this.lastQuery.periodo,
+      this.lastQuery.startDate,
+      this.lastQuery.endDate,
+      true
+    );
+  }
+
+  /**
+   * Notifies both the current tab and any other open DenRaf tabs (via BroadcastChannel)
+   * that sales changed (created or cancelled) so the Dashboard stays live in real time.
+   */
+  notifySalesChanged(): void {
+    try {
+      this.syncChannel?.postMessage({ type: 'sales-changed', at: Date.now() });
+    } catch {
+      // Ignore closed channel errors in teardown/test environments
+    }
+
+    if (this.dashboardData() !== null) {
+      void this.refreshSilent();
+    }
   }
 }

@@ -133,13 +133,15 @@ const TONE_ICON_CLASSES: Record<M3DialogTone, string> = {
             </div>
           }
 
-          <h2
-            [id]="titleId"
-            tabindex="-1"
-            class="text-headline-sm-emphasized text-main outline-none"
-            [class.text-center]="!!icon()">
-            {{ headline() }}
-          </h2>
+          @if (headline()) {
+            <h2
+              [id]="titleId"
+              tabindex="-1"
+              class="text-headline-sm-emphasized text-main outline-none"
+              [class.text-center]="!!icon()">
+              {{ headline() }}
+            </h2>
+          }
 
           @if (ariaDescription()) {
             <p [id]="descId" class="text-body-md text-muted leading-relaxed">

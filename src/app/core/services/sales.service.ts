@@ -8,6 +8,7 @@ import { ClientService } from './client.service';
 import { GamificationService } from './gamification.service';
 import { BackendAuthService } from './backend-auth.service';
 import { SettingsService } from './settings.service';
+import { DashboardService } from './dashboard.service';
 import { SalesPort } from '../../features/sales/domain/sales.port';
 import { SaleDto, SalesFilter } from '../../features/sales/domain/sales.models';
 import {
@@ -34,6 +35,7 @@ export class SalesService {
   private gamificationService = inject(GamificationService);
   private authService = inject(BackendAuthService);
   private settingsService = inject(SettingsService);
+  private dashboardService = inject(DashboardService);
 
   // Estado reactivo: dataset completo sin filtro de periodo (para analítica) y dataset filtrado actual
   private allLoadedSalesSignal = signal<Sale[]>([]);
@@ -211,6 +213,7 @@ export class SalesService {
 
       this.forceSync().catch((err) => console.error('Error auto-sync ventas:', err));
       this.gamificationService.loadData();
+      this.dashboardService.notifySalesChanged();
 
       return rawResponse;
     } catch (error) {
@@ -257,11 +260,13 @@ export class SalesService {
             });
           }
           this.forceSync();
+          this.dashboardService.notifySalesChanged();
         })
         .catch((err) => {
           console.error(err);
           this.toastService.error('Hubo un error anulando la venta desde el servidor');
           this.forceSync();
+          this.dashboardService.notifySalesChanged();
         });
 
       return true;

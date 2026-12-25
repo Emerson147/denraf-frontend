@@ -117,14 +117,70 @@ html.theme-transition #route-stage {
 /* =========================================================
    ROUTE-STAGE ISOLATION + M3 VIEW TRANSITIONS CHOREOGRAPHY
    ========================================================= */
+@keyframes m3VtBlurOut {
+  from {
+    opacity: 1;
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    filter: blur(2.5px);
+  }
+}
+
+@keyframes m3VtBlurIn {
+  from {
+    opacity: 0;
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes m3VtContainerShadowIn {
+  from {
+    box-shadow: 0 1px 3px oklch(0% 0 0 / 0.12);
+  }
+  to {
+    box-shadow: var(--md-sys-elevation-level-4, var(--md-sys-elevation-level-3));
+  }
+}
+
+@keyframes m3VtContainerShadowOut {
+  0% {
+    box-shadow: var(--md-sys-elevation-level-4, var(--md-sys-elevation-level-3));
+  }
+  70% {
+    box-shadow: 0 1px 2px oklch(0% 0 0 / 0.05);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+
+@keyframes m3FadeThroughOut {
+  from {
+    opacity: 1;
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+
 @keyframes m3FadeThroughEnter {
   from {
     opacity: 0;
     transform: scale(0.992);
+    filter: blur(2.5px);
   }
   to {
     opacity: 1;
     transform: scale(1);
+    filter: blur(0px);
   }
 }
 
@@ -132,10 +188,12 @@ html.theme-transition #route-stage {
   from {
     opacity: 1;
     transform: translateX(0);
+    filter: blur(0px);
   }
   to {
     opacity: 0;
     transform: translateX(-16px);
+    filter: blur(2px);
   }
 }
 
@@ -143,10 +201,12 @@ html.theme-transition #route-stage {
   from {
     opacity: 0;
     transform: translateX(20px);
+    filter: blur(2.5px);
   }
   to {
     opacity: 1;
     transform: translateX(0);
+    filter: blur(0px);
   }
 }
 
@@ -154,10 +214,12 @@ html.theme-transition #route-stage {
   from {
     opacity: 1;
     transform: translateX(0);
+    filter: blur(0px);
   }
   to {
     opacity: 0;
     transform: translateX(16px);
+    filter: blur(2px);
   }
 }
 
@@ -165,10 +227,12 @@ html.theme-transition #route-stage {
   from {
     opacity: 0;
     transform: translateX(-20px);
+    filter: blur(2.5px);
   }
   to {
     opacity: 1;
     transform: translateX(0);
+    filter: blur(0px);
   }
 }
 
@@ -206,7 +270,7 @@ html.vt-route-nav:not(.theme-transition)::view-transition-new(root) {
 /* Top-level destinations: M3 Fade Through secuencial */
 html.vt-route-nav:not(.theme-transition)::view-transition-old(route-stage) {
   z-index: 1;
-  animation: fade-out var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both;
+  animation: m3FadeThroughOut var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both;
 }
 
 html.vt-route-nav:not(.theme-transition)::view-transition-new(route-stage) {
@@ -282,7 +346,7 @@ html.dark::view-transition-group(search-transform) {
 }
 
 ::view-transition-old(search-transform) {
-  animation: var(--md-sys-motion-duration-short2, 85ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+  animation: var(--md-sys-motion-duration-short2, 85ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -290,7 +354,7 @@ html.dark::view-transition-group(search-transform) {
 }
 
 ::view-transition-new(search-transform) {
-  animation: var(--md-sys-motion-duration-medium1, 220ms) var(--md-sys-motion-easing-emphasized-decelerate) 50ms both fade-in;
+  animation: var(--md-sys-motion-duration-medium1, 220ms) var(--md-sys-motion-easing-emphasized-decelerate) 50ms both m3VtBlurIn;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -303,11 +367,11 @@ html.vt-exiting::view-transition-group(search-transform) {
 }
 
 html.vt-exiting::view-transition-old(search-transform) {
-  animation: var(--md-sys-motion-duration-short2, 80ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+  animation: var(--md-sys-motion-duration-short2, 80ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
 }
 
 html.vt-exiting::view-transition-new(search-transform) {
-  animation: var(--md-sys-motion-duration-short3, 140ms) var(--md-sys-motion-easing-emphasized-accelerate) 30ms both fade-in;
+  animation: var(--md-sys-motion-duration-short3, 140ms) var(--md-sys-motion-easing-emphasized-accelerate) 30ms both m3VtBlurIn;
   object-position: center;
 }
 
@@ -326,7 +390,7 @@ html.dark::view-transition-group(profile-card-transform) {
 }
 
 ::view-transition-old(profile-card-transform) {
-  animation: var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+  animation: var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
   object-fit: none;
   object-position: bottom left;
   width: 100%;
@@ -334,7 +398,7 @@ html.dark::view-transition-group(profile-card-transform) {
 }
 
 ::view-transition-new(profile-card-transform) {
-  animation: var(--md-sys-motion-duration-medium1, 240ms) var(--md-sys-motion-easing-emphasized-decelerate) 60ms both fade-in;
+  animation: var(--md-sys-motion-duration-medium1, 240ms) var(--md-sys-motion-easing-emphasized-decelerate) 60ms both m3VtBlurIn;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -385,11 +449,90 @@ html.vt-exiting::view-transition-group(profile-subview-icon) {
 }
 
 html.vt-exiting::view-transition-old(profile-card-transform) {
-  animation: var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+  animation: var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
 }
 
 html.vt-exiting::view-transition-new(profile-card-transform) {
-  animation: var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-emphasized-accelerate) 40ms both fade-in;
+  animation: var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-emphasized-accelerate) 40ms both m3VtBlurIn;
+  object-position: center;
+}
+
+/* POS M3 Container Transforms (Sizes Button -> Variants, Cobrar -> Gateway, Atajos, Vaciar)
+   Shadow & clip live on ::view-transition-image-pair so elevation dissolves cleanly on exit
+   and no solid light backdrop bleeds behind dark photo corners. */
+::view-transition-group(pos-variant-transform),
+::view-transition-group(pos-checkout-transform),
+::view-transition-group(pos-shortcuts-transform),
+::view-transition-group(pos-clear-transform) {
+  animation-duration: var(--md-sys-motion-duration-medium3, 350ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  overflow: visible;
+}
+
+::view-transition-image-pair(pos-variant-transform),
+::view-transition-image-pair(pos-checkout-transform),
+::view-transition-image-pair(pos-shortcuts-transform),
+::view-transition-image-pair(pos-clear-transform) {
+  border-radius: var(--md-sys-shape-corner-extra-large, 28px);
+  overflow: clip;
+  animation-name: m3VtContainerShadowIn;
+  animation-duration: inherit;
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  animation-fill-mode: both;
+}
+
+::view-transition-old(pos-variant-transform),
+::view-transition-old(pos-checkout-transform),
+::view-transition-old(pos-shortcuts-transform),
+::view-transition-old(pos-clear-transform) {
+  animation: var(--md-sys-motion-duration-short3, 130ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
+  object-fit: fill;
+  width: 100%;
+  height: 100%;
+}
+
+::view-transition-new(pos-variant-transform),
+::view-transition-new(pos-checkout-transform),
+::view-transition-new(pos-shortcuts-transform),
+::view-transition-new(pos-clear-transform) {
+  animation: var(--md-sys-motion-duration-medium1, 220ms) var(--md-sys-motion-easing-emphasized-decelerate) 15ms both m3VtBlurIn;
+  object-fit: none;
+  object-position: top center;
+  width: 100%;
+  height: 100%;
+}
+
+html.vt-exiting::view-transition-group(pos-variant-transform),
+html.vt-exiting::view-transition-group(pos-checkout-transform),
+html.vt-exiting::view-transition-group(pos-shortcuts-transform),
+html.vt-exiting::view-transition-group(pos-clear-transform) {
+  animation-duration: var(--md-sys-motion-duration-short4, 230ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
+}
+
+html.vt-exiting::view-transition-image-pair(pos-variant-transform),
+html.vt-exiting::view-transition-image-pair(pos-checkout-transform),
+html.vt-exiting::view-transition-image-pair(pos-shortcuts-transform),
+html.vt-exiting::view-transition-image-pair(pos-clear-transform) {
+  animation-name: m3VtContainerShadowOut;
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
+}
+
+html.vt-exiting::view-transition-old(pos-variant-transform),
+html.vt-exiting::view-transition-old(pos-checkout-transform),
+html.vt-exiting::view-transition-old(pos-shortcuts-transform),
+html.vt-exiting::view-transition-old(pos-clear-transform) {
+  animation: var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
+  object-fit: none;
+  object-position: top center;
+}
+
+html.vt-exiting::view-transition-new(pos-variant-transform),
+html.vt-exiting::view-transition-new(pos-checkout-transform),
+html.vt-exiting::view-transition-new(pos-shortcuts-transform),
+html.vt-exiting::view-transition-new(pos-clear-transform) {
+  animation: var(--md-sys-motion-duration-short3, 145ms) var(--md-sys-motion-easing-emphasized-accelerate) 20ms both m3VtBlurIn;
+  object-fit: fill;
   object-position: center;
 }
 
@@ -455,7 +598,7 @@ html.vt-exiting::view-transition-group(hero-transform) {
 
 ::view-transition-old(dialog-transform),
 ::view-transition-old(hero-transform) {
-  animation: var(--md-sys-motion-duration-short1, 50ms) linear both fade-out;
+  animation: var(--md-sys-motion-duration-short1, 50ms) linear both m3VtBlurOut;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -463,7 +606,7 @@ html.vt-exiting::view-transition-group(hero-transform) {
 }
 
 ::view-transition-new(dialog-transform) {
-  animation: var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-emphasized-decelerate) 60ms both fade-in;
+  animation: var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-emphasized-decelerate) 60ms both m3VtBlurIn;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -471,7 +614,7 @@ html.vt-exiting::view-transition-group(hero-transform) {
 }
 
 ::view-transition-new(hero-transform) {
-  animation: var(--md-sys-motion-duration-medium2, 300ms) var(--md-sys-motion-easing-emphasized) var(--md-sys-motion-duration-short1, 50ms) both fade-in;
+  animation: var(--md-sys-motion-duration-medium2, 300ms) var(--md-sys-motion-easing-emphasized) var(--md-sys-motion-duration-short1, 50ms) both m3VtBlurIn;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -479,7 +622,7 @@ html.vt-exiting::view-transition-group(hero-transform) {
 }
 
 html.vt-exiting::view-transition-old(dialog-transform) {
-  animation: var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+  animation: var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -487,7 +630,7 @@ html.vt-exiting::view-transition-old(dialog-transform) {
 }
 
 html.vt-exiting::view-transition-old(hero-transform) {
-  animation: var(--md-sys-motion-duration-short2, 100ms) linear both fade-out;
+  animation: var(--md-sys-motion-duration-short2, 100ms) linear both m3VtBlurOut;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -495,7 +638,7 @@ html.vt-exiting::view-transition-old(hero-transform) {
 }
 
 html.vt-exiting::view-transition-new(dialog-transform) {
-  animation: var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-emphasized-accelerate) var(--md-sys-motion-duration-short1, 50ms) both fade-in;
+  animation: var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-emphasized-accelerate) var(--md-sys-motion-duration-short1, 50ms) both m3VtBlurIn;
   object-fit: none;
   object-position: center;
   width: 100%;
@@ -503,7 +646,7 @@ html.vt-exiting::view-transition-new(dialog-transform) {
 }
 
 html.vt-exiting::view-transition-new(hero-transform) {
-  animation: var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized) var(--md-sys-motion-duration-short1, 50ms) both fade-in;
+  animation: var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized) var(--md-sys-motion-duration-short1, 50ms) both m3VtBlurIn;
   object-fit: none;
   object-position: top left;
   width: 100%;
@@ -531,6 +674,7 @@ html.vt-exiting::view-transition-new(hero-transform) {
 
 @media (prefers-reduced-motion: reduce) {
   html:not(.theme-transition)::view-transition-group(*),
+  html:not(.theme-transition)::view-transition-image-pair(*),
   html:not(.theme-transition)::view-transition-old(*),
   html:not(.theme-transition)::view-transition-new(*) {
     animation: none !important;

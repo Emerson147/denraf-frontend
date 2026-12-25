@@ -69,6 +69,7 @@ export class DashboardPageComponent implements OnInit {
 
   readonly dashboardData = this.dashboardService.dashboardData;
   readonly isLoading = this.dashboardService.isLoading;
+  readonly isRefreshing = this.dashboardService.isRefreshing;
   readonly error = this.dashboardService.error;
 
   readonly activePeriodLabel = signal<string>('Esta semana');

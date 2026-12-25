@@ -7,7 +7,13 @@ import { ToastService } from '../../../core/services/toast.service';
 import { LoggerService } from '../../../core/services/logger.service';
 import { ClientService } from '../../../core/services/client.service';
 import { SettingsService } from '../../../core/services/settings.service';
-import { CartItem, SaleType } from '../domain/pos-cart.models';
+import { calculateTaxBreakdown } from '../../../core/domain/money.rules';
+import {
+  CartItem,
+  CompletedSaleReceipt,
+  ReceiptDocumentType,
+  SaleType,
+} from '../domain/pos-cart.models';
 import {
   addCartItem,
   calculateCartTotals,
@@ -18,6 +24,26 @@ import {
   resolvePaymentMethodType,
   updateCartItemQuantity,
 } from '../domain/pos-cart.rules';
+
+export type QuickPaymentMethod = 'cash' | 'yape' | 'plin' | 'card';
+export type PosChannel = 'tienda' | 'feria' | 'envio';
+
+const PAYMENT_LABELS: Record<QuickPaymentMethod, string> = {
+  cash: 'Efectivo',
+  yape: 'Yape',
+  plin: 'Plin',
+  card: 'Tarjeta',
+};
+
+const CHANNEL_LABELS: Record<PosChannel, string> = {
+  tienda: 'Tienda',
+  feria: 'Feria',
+  envio: 'Envío',
+};
+
+function initialChannelFromDay(): PosChannel {
+  return detectSaleTypeByDay() === 'tienda' ? 'tienda' : 'feria';
+}
 
 /**
  * Application Facade for the POS vertical slice.
@@ -40,10 +66,17 @@ export class PosFacade {
   readonly selectedClient = signal<Client | null>(null);
   readonly clientSearchQuery = signal('');
   readonly saleType = signal<SaleType>(detectSaleTypeByDay());
+  readonly channel = signal<PosChannel>(initialChannelFromDay());
+  readonly receiptType = signal<ReceiptDocumentType>('nota');
+  readonly discountPercent = signal<number>(0);
+  readonly selectedPaymentMethod = signal<QuickPaymentMethod>('cash');
+  readonly cashReceived = signal<number>(0);
+  readonly isSubmitting = signal<boolean>(false);
+  readonly lastCompletedSale = signal<CompletedSaleReceipt | null>(null);
 
   // Checkout state
   currentTicketNumber = 4031;
-  clientName = 'Cliente';
+  clientName = 'Clientes Varios';
   clientPhone = '';
   paymentMethod = '';
   amountPaid = 0;
@@ -52,17 +85,39 @@ export class PosFacade {
   // Catalog & loading signals
   readonly products = this.productService.products;
   readonly loading = computed(() => this.productService.isLoading());
-  readonly isOnline = computed(() => true);
-  readonly pendingSalesCount = computed(() => 0);
 
   readonly categories = computed(() => {
-    const cats = new Set(this.products().map((p) => p.category));
+    const cats = new Set(this.products().map((p) => p.category).filter(Boolean));
     return Array.from(cats);
   });
 
   readonly filteredProducts = computed(() =>
     filterPosProducts(this.products(), this.selectedCategory(), this.searchQuery())
   );
+
+  readonly cartQuantitiesByProduct = computed(() => {
+    const counts = new Map<string, number>();
+    for (const item of this.cart()) {
+      counts.set(item.product.id, (counts.get(item.product.id) ?? 0) + item.quantity);
+    }
+    return counts;
+  });
+
+  readonly cartQuantitiesByVariant = computed(() => {
+    const counts = new Map<string, number>();
+    for (const item of this.cart()) {
+      if (item.variant?.id) {
+        counts.set(item.variant.id, (counts.get(item.variant.id) ?? 0) + item.quantity);
+      }
+    }
+    return counts;
+  });
+
+  readonly totalUnits = computed(() =>
+    this.cart().reduce((sum, item) => sum + item.quantity, 0)
+  );
+
+  readonly channelLabel = computed(() => CHANNEL_LABELS[this.channel()]);
 
   readonly suggestedClients = computed(() => {
     const q = this.clientSearchQuery().toLowerCase().trim();
@@ -73,13 +128,56 @@ export class PosFacade {
       .slice(0, 5);
   });
 
-  // Financial totals (IGV-inclusive from SettingsService)
-  readonly totals = computed(() =>
+  // Financial totals (IGV-inclusive from SettingsService, after discount)
+  readonly rawTotals = computed(() =>
     calculateCartTotals(this.cart(), this.settingsService.taxRate)
   );
-  readonly total = computed(() => this.totals().total);
-  readonly subtotal = computed(() => this.totals().subtotal);
-  readonly tax = computed(() => this.totals().tax);
+  readonly grossTotal = computed(() => this.rawTotals().total);
+  readonly discountAmount = computed(() => {
+    const pct = this.discountPercent();
+    if (pct <= 0) return 0;
+    return Math.round(this.grossTotal() * (pct / 100) * 100) / 100;
+  });
+  readonly netTotals = computed(() => {
+    const net = Math.max(0, Math.round((this.grossTotal() - this.discountAmount()) * 100) / 100);
+    return calculateTaxBreakdown(net, this.settingsService.taxRate);
+  });
+  readonly totals = this.netTotals;
+  readonly total = computed(() => this.netTotals().total);
+  readonly subtotal = computed(() => this.netTotals().subtotal);
+  readonly tax = computed(() => this.netTotals().tax);
+  readonly changeDue = computed(() => {
+    if (this.selectedPaymentMethod() !== 'cash') return 0;
+    const received = this.cashReceived();
+    return received > this.total() ? Math.round((received - this.total()) * 100) / 100 : 0;
+  });
+
+  /**
+   * Generates up to 3 practical cash amounts strictly greater than the current total
+   * (e.g. for S/ 220 -> [230, 250, 300]; for S/ 35 -> [40, 50, 100]).
+   */
+  readonly smartCashBills = computed<number[]>(() => {
+    const t = this.total();
+    if (t <= 0) return [20, 50, 100];
+
+    const candidates = new Set<number>();
+    const standardDenoms = [10, 20, 50, 100, 200];
+    for (const denom of standardDenoms) {
+      if (denom > t) candidates.add(denom);
+    }
+
+    const nextTen = Math.ceil((t + 0.01) / 10) * 10;
+    const nextFifty = Math.ceil((t + 0.01) / 50) * 50;
+    const nextHundred = Math.ceil((t + 0.01) / 100) * 100;
+    candidates.add(nextTen);
+    candidates.add(nextFifty);
+    candidates.add(nextHundred);
+
+    return Array.from(candidates)
+      .filter((amount) => amount > t)
+      .sort((a, b) => a - b)
+      .slice(0, 3);
+  });
 
   // Daily stats read from full loaded sales dataset (allSales)
   readonly todaySales = computed(() => {
@@ -93,36 +191,42 @@ export class PosFacade {
     this.todaySales().reduce((sum, s) => sum + s.total, 0)
   );
 
-  readonly dailyProductsSold = computed(() =>
-    this.todaySales().reduce(
-      (sum, s) => sum + s.items.reduce((itemSum, item) => itemSum + item.quantity, 0),
-      0
-    )
-  );
+  getRemainingProductStock(product: Product): number {
+    if (product.variants && product.variants.length > 0) {
+      return product.variants.reduce((sum, v) => sum + this.getRemainingVariantStock(v), 0);
+    }
+    const inCart = this.cartQuantitiesByProduct().get(product.id) ?? 0;
+    return Math.max(0, product.stock - inCart);
+  }
 
-  readonly averageTicket = computed(() => {
-    const count = this.todaySales().length;
-    return count > 0 ? this.dailyRevenue() / count : 0;
-  });
+  getRemainingVariantStock(variant: ProductVariant): number {
+    const inCart = this.cartQuantitiesByVariant().get(variant.id) ?? 0;
+    return Math.max(0, variant.stock - inCart);
+  }
 
-  readonly topProducts = computed(() => {
-    const productSales = new Map<string, number>();
+  setChannel(next: PosChannel): void {
+    this.channel.set(next);
+    if (next === 'tienda') {
+      this.saleType.set('tienda');
+    } else if (next === 'feria') {
+      const detected = detectSaleTypeByDay();
+      this.saleType.set(detected === 'tienda' ? 'feria-acobamba' : detected);
+    } else {
+      this.saleType.set('tienda');
+    }
+  }
 
-    this.salesService.allSales().forEach((sale) => {
-      sale.items.forEach((item) => {
-        productSales.set(item.productId, (productSales.get(item.productId) || 0) + item.quantity);
-      });
-    });
+  setReceiptType(next: ReceiptDocumentType): void {
+    this.receiptType.set(next);
+  }
 
-    return this.products()
-      .map((product) => ({ product, sold: productSales.get(product.id) || 0 }))
-      .filter((entry) => entry.sold > 0 && entry.product.stock > 0)
-      .sort((a, b) => b.sold - a.sold)
-      .slice(0, 6)
-      .map((entry) => entry.product);
-  });
+  setDiscountPercent(percent: number): void {
+    const clamped = Math.min(50, Math.max(0, percent));
+    this.discountPercent.set(clamped);
+    this.discount = this.discountAmount();
+  }
 
-  addItem(product: Product, variant?: ProductVariant): boolean {
+  addItem(product: Product, variant?: ProductVariant, note?: string): boolean {
     const result = addCartItem(this.cart(), product, variant);
 
     if (!result.ok) {
@@ -134,10 +238,19 @@ export class PosFacade {
       return false;
     }
 
-    this.cart.set(result.cart);
+    const trimmedNote = note?.trim();
+    const nextCart = trimmedNote
+      ? result.cart.map((line) =>
+          line.product.id === product.id && (line.variant?.id ?? null) === (variant?.id ?? null)
+            ? { ...line, note: trimmedNote }
+            : line
+        )
+      : result.cart;
+
+    this.cart.set(nextCart);
     if (result.addedNew) {
-      const variantLabel = variant ? ` (${variant.size} - ${variant.color})` : '';
-      this.toastService.success(`Producto agregado${variantLabel}`);
+      const variantLabel = variant ? ` (${variant.size} · ${variant.color})` : '';
+      this.toastService.success(`Añadido${variantLabel}`);
     }
     return true;
   }
@@ -158,6 +271,10 @@ export class PosFacade {
 
   clearCart(): void {
     this.cart.set([]);
+    this.discountPercent.set(0);
+    this.discount = 0;
+    this.cashReceived.set(0);
+    this.amountPaid = 0;
     this.toastService.info('Carrito vaciado exitosamente');
   }
 
@@ -198,7 +315,7 @@ export class PosFacade {
 
   clearClient(): void {
     this.selectedClient.set(null);
-    this.clientName = '';
+    this.clientName = 'Clientes Varios';
     this.clientPhone = '';
   }
 
@@ -208,17 +325,41 @@ export class PosFacade {
     return realClient;
   }
 
-  setQuickPayment(method: 'cash' | 'yape' | 'card'): void {
-    this.paymentMethod =
-      method === 'cash' ? 'Efectivo' : method === 'yape' ? 'Yape' : 'Tarjeta';
+  setQuickPayment(method: QuickPaymentMethod): void {
+    this.selectedPaymentMethod.set(method);
+    this.paymentMethod = PAYMENT_LABELS[method];
+    if (method === 'cash') {
+      this.amountPaid = this.cashReceived() > 0 ? this.cashReceived() : this.total();
+    } else {
+      this.cashReceived.set(0);
+      this.amountPaid = this.total();
+    }
+  }
+
+  setCashReceived(amount: number): void {
+    const normalized = Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : 0;
+    this.cashReceived.set(normalized);
+    if (this.selectedPaymentMethod() === 'cash') {
+      this.amountPaid = normalized > 0 ? normalized : this.total();
+    }
+  }
+
+  addCashDelta(delta: number): void {
+    const base = this.cashReceived() > 0 ? this.cashReceived() : this.total();
+    this.setCashReceived(base + delta);
+  }
+
+  resetCompletedSale(): void {
+    this.lastCompletedSale.set(null);
   }
 
   /**
    * Persists the sale in Spring Boot, updates client LTV before clearing local state,
-   * and resets checkout fields only on confirmed success.
+   * stores the emitted receipt snapshot (using the real backend saleNumber),
+   * guards against double-submit, and resets checkout fields only on confirmed success.
    */
   async finalizeCheckout(): Promise<void> {
-    if (this.cart().length === 0) return;
+    if (this.cart().length === 0 || this.isSubmitting()) return;
 
     if (!this.paymentMethod) {
       this.toastService.warning('Selecciona un método de pago');
@@ -231,48 +372,104 @@ export class PosFacade {
       throw new Error('Usuario no autenticado al intentar completar la venta');
     }
 
-    // Capturar valores ANTES de limpiar el estado del carrito/cliente
-    const saleTotal = this.total();
-    const saleTax = this.tax();
-    const customerId = this.selectedClient()?.id;
+    this.isSubmitting.set(true);
+    try {
+      // Capturar valores ANTES de limpiar el estado del carrito/cliente
+      const cartSnapshot = this.cart().map((item) => ({ ...item }));
+      const grossTotal = this.grossTotal();
+      const discountPercent = this.discountPercent();
+      const discountAmount = this.discountAmount();
+      const saleSubtotal = this.subtotal();
+      const saleTotal = this.total();
+      const saleTax = this.tax();
+      const customerId = this.selectedClient()?.id;
+      const clientNameSnap = this.selectedClient()?.name || 'Clientes Varios';
+      const clientPhoneSnap = this.selectedClient()?.phone || '';
+      const channelLabelSnap = this.channelLabel();
+      const docTypeSnap = this.receiptType();
+      const paymentLabelSnap = this.paymentMethod;
+      const tendered =
+        this.selectedPaymentMethod() === 'cash' && this.cashReceived() > 0
+          ? this.cashReceived()
+          : saleTotal;
+      const changeSnap =
+        this.selectedPaymentMethod() === 'cash'
+          ? Math.max(0, Math.round((tendered - saleTotal) * 100) / 100)
+          : 0;
 
-    const ventaRequest: VentaRequest = {
-      vendedorId: loggedUser.id,
-      customerId,
-      paymentMethod: resolvePaymentMethodType(this.paymentMethod),
-      discount: this.discount,
-      tax: saleTax,
-      notes:
-        this.amountPaid > 0
-          ? `Pagó: S/ ${this.amountPaid}, Cambio: S/ ${this.amountPaid - saleTotal}`
-          : undefined,
-      items: this.cart().map((item) => ({
-        productId: item.product.id,
-        varianteId: item.variant?.id,
-        quantity: item.quantity,
-      })),
-    };
+      const noteParts: string[] = [];
+      noteParts.push(`Canal: ${channelLabelSnap}`);
+      if (docTypeSnap === 'boleta') noteParts.push('Comprobante: Boleta de Venta');
+      if (discountPercent > 0) noteParts.push(`Descuento: ${discountPercent}%`);
+      if (this.selectedPaymentMethod() === 'cash' && this.cashReceived() > 0) {
+        noteParts.push(`Pagó: S/ ${tendered.toFixed(2)}, Cambio: S/ ${changeSnap.toFixed(2)}`);
+      }
+      const itemNotes = cartSnapshot
+        .filter((i) => i.note)
+        .map((i) => `${i.product.name}: ${i.note}`);
+      if (itemNotes.length > 0) noteParts.push(`Notas: ${itemNotes.join(' | ')}`);
 
-    const ventaResponse = await this.salesService.createVenta(ventaRequest);
-    this.logger.log('Venta HTTP registrada en Backend:', ventaResponse);
+      const ventaRequest: VentaRequest = {
+        vendedorId: loggedUser.id,
+        customerId,
+        paymentMethod: resolvePaymentMethodType(this.paymentMethod),
+        discount: discountAmount,
+        tax: saleTax,
+        notes: noteParts.join(' · '),
+        items: cartSnapshot.map((item) => ({
+          productId: item.product.id,
+          varianteId: item.variant?.id,
+          quantity: item.quantity,
+        })),
+      };
 
-    // Actualizar LTV con los valores capturados antes de limpiar el estado
-    if (customerId) {
-      this.clientService.updateClientLtvLocally(customerId, saleTotal);
+      const ventaResponse = await this.salesService.createVenta(ventaRequest);
+      this.logger.log('Venta HTTP registrada en Backend:', ventaResponse);
+
+      // Snapshot del comprobante emitido con número REAL del backend
+      this.lastCompletedSale.set({
+        saleNumber:
+          ventaResponse.saleNumber ||
+          `NV-${this.currentTicketNumber.toString().padStart(6, '0')}`,
+        createdAt: ventaResponse.createdAt ? new Date(ventaResponse.createdAt) : new Date(),
+        documentType: docTypeSnap,
+        channelLabel: channelLabelSnap,
+        clientName: clientNameSnap,
+        clientPhone: clientPhoneSnap,
+        items: cartSnapshot,
+        grossTotal,
+        discountPercent,
+        discountAmount,
+        subtotal: saleSubtotal,
+        tax: saleTax,
+        total: saleTotal,
+        paymentLabel: paymentLabelSnap,
+        amountPaid: tendered,
+        changeDue: changeSnap,
+      });
+
+      // Actualizar LTV con los valores capturados antes de limpiar el estado
+      if (customerId) {
+        this.clientService.updateClientLtvLocally(customerId, saleTotal);
+      }
+
+      this.cart.set([]);
+      this.clientName = 'Clientes Varios';
+      this.clientPhone = '';
+      this.paymentMethod = '';
+      this.amountPaid = 0;
+      this.cashReceived.set(0);
+      this.discountPercent.set(0);
+      this.discount = 0;
+      this.selectedClient.set(null);
+      this.clientSearchQuery.set('');
+      this.currentTicketNumber++;
+      this.saleType.set(detectSaleTypeByDay());
+
+      this.clientService.forceSync();
+      this.toastService.success('Venta registrada correctamente');
+    } finally {
+      this.isSubmitting.set(false);
     }
-
-    this.cart.set([]);
-    this.clientName = 'Cliente';
-    this.clientPhone = '';
-    this.paymentMethod = '';
-    this.amountPaid = 0;
-    this.discount = 0;
-    this.selectedClient.set(null);
-    this.clientSearchQuery.set('');
-    this.currentTicketNumber++;
-    this.saleType.set(detectSaleTypeByDay());
-
-    this.clientService.forceSync();
-    this.toastService.success('Venta registrada correctamente');
   }
 }

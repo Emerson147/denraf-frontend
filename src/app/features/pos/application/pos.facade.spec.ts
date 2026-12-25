@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { Client, Product, VentaRequest, VentaResponse } from '../../../core/models';
 import { BackendAuthService } from '../../../core/services/backend-auth.service';
 import { ClientService } from '../../../core/services/client.service';
+import { DashboardService } from '../../../core/services/dashboard.service';
 import { SalesPort } from '../../sales/domain/sales.port';
 import { SaleDto } from '../../sales/domain/sales.models';
 import { ProductPort } from '../../inventory/domain/product.port';
@@ -156,5 +157,146 @@ describe('PosFacade (Hexagonal integration with in-memory ports)', () => {
     expect(facade.cart()).toHaveLength(1);
     expect(salesPort.createdRequests).toHaveLength(0);
     httpTesting.verify();
+  });
+
+  it('notifies DashboardService in real time after sale, computes cash change, and supports Plin', async () => {
+    authService.currentUser.set({
+      token: 'opaque-token',
+      id: 'vendor-uuid-2',
+      email: 'caja@denraf.com',
+      nombre: 'Lucía',
+      rol: 'VENDEDOR',
+      expiresIn: 3600,
+    });
+    localStorage.setItem('denraf_token', 'opaque-token');
+
+    const dashboardService = TestBed.inject(DashboardService);
+    const notifySpy = vi.spyOn(dashboardService, 'notifySalesChanged');
+    vi.spyOn(clientService, 'forceSync').mockImplementation(() => {});
+
+    facade.addItem(product);
+    facade.setQuickPayment('cash');
+    facade.setCashReceived(200);
+    expect(facade.changeDue()).toBeCloseTo(82, 2);
+
+    await facade.finalizeCheckout();
+
+    expect(notifySpy).toHaveBeenCalledTimes(1);
+    expect(salesPort.createdRequests[0].notes).toContain('Pagó: S/ 200.00');
+    expect(salesPort.createdRequests[0].notes).toContain('Cambio: S/ 82.00');
+    expect(facade.cashReceived()).toBe(0);
+
+    facade.addItem(product);
+    facade.setQuickPayment('plin');
+    await facade.finalizeCheckout();
+
+    expect(salesPort.createdRequests[1].paymentMethod).toBe('plin');
+    expect(notifySpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('prevents double-submit while a sale HTTP request is already in flight', async () => {
+    authService.currentUser.set({
+      token: 'opaque-token',
+      id: 'vendor-uuid-3',
+      email: 'caja@denraf.com',
+      nombre: 'Lucía',
+      rol: 'VENDEDOR',
+      expiresIn: 3600,
+    });
+    localStorage.setItem('denraf_token', 'opaque-token');
+    vi.spyOn(clientService, 'forceSync').mockImplementation(() => {});
+
+    let resolveSale!: (v: VentaResponse) => void;
+    vi.spyOn(salesPort, 'create').mockImplementation(
+      (req) =>
+        new Promise<VentaResponse>((resolve) => {
+          salesPort.createdRequests.push(req);
+          resolveSale = resolve;
+        })
+    );
+
+    facade.addItem(product);
+    facade.setQuickPayment('card');
+
+    const first = facade.finalizeCheckout();
+    const second = facade.finalizeCheckout(); // Must be ignored while submitting
+
+    expect(facade.isSubmitting()).toBe(true);
+    resolveSale({
+      id: 'sale-2',
+      saleNumber: 'VENTA-0002',
+      total: 118,
+      subtotal: 100,
+      discount: 0,
+      tax: 18,
+      paymentMethod: 'card',
+      status: 'completed',
+      createdAt: new Date().toISOString(),
+    });
+
+    await Promise.all([first, second]);
+    expect(facade.isSubmitting()).toBe(false);
+    expect(salesPort.createdRequests).toHaveLength(1);
+  });
+
+  it('tracks live remaining stock per variant/product and generates smart cash bills > total', () => {
+    const pantalon: Product = {
+      ...product,
+      id: 'prod-pantalon',
+      name: 'Pantalon',
+      price: 110,
+      stock: 6,
+      variants: [
+        { id: 'var-s', size: 'S', color: 'Amarillo', stock: 1 },
+        { id: 'var-m', size: 'M', color: 'Amarillo', stock: 5 },
+      ],
+    };
+
+    expect(facade.getRemainingProductStock(pantalon)).toBe(6);
+    expect(facade.getRemainingVariantStock(pantalon.variants![0])).toBe(1);
+
+    facade.addItem(pantalon, pantalon.variants![0]);
+    expect(facade.getRemainingVariantStock(pantalon.variants![0])).toBe(0);
+    expect(facade.getRemainingVariantStock(pantalon.variants![1])).toBe(5);
+    expect(facade.getRemainingProductStock(pantalon)).toBe(5);
+
+    facade.addItem(pantalon, pantalon.variants![1]);
+    expect(facade.total()).toBe(220);
+    // Smart bills for S/ 220 must all be > 220 (e.g. [230, 250, 300])
+    expect(facade.smartCashBills()).toEqual([230, 250, 300]);
+  });
+
+  it('applies percentage discount to net totals and captures real backend saleNumber in lastCompletedSale', async () => {
+    authService.currentUser.set({
+      token: 'opaque-token',
+      id: 'vendor-uuid-4',
+      email: 'caja@denraf.com',
+      nombre: 'Emerson',
+      rol: 'ADMIN',
+      expiresIn: 3600,
+    });
+    localStorage.setItem('denraf_token', 'opaque-token');
+    vi.spyOn(clientService, 'forceSync').mockImplementation(() => {});
+
+    facade.addItem({ ...product, price: 200 }, undefined, 'Empaque regalo');
+    facade.setChannel('envio');
+    facade.setReceiptType('boleta');
+    facade.setDiscountPercent(10);
+
+    expect(facade.discountAmount()).toBe(20);
+    expect(facade.total()).toBe(180);
+    expect(facade.subtotal() + facade.tax()).toBeCloseTo(180, 2);
+
+    facade.setQuickPayment('cash');
+    facade.setCashReceived(200);
+    await facade.finalizeCheckout();
+
+    expect(salesPort.createdRequests[0].discount).toBe(20);
+    expect(salesPort.createdRequests[0].notes).toContain('Empaque regalo');
+    expect(facade.lastCompletedSale()?.saleNumber).toBe('VENTA-0001');
+    expect(facade.lastCompletedSale()?.documentType).toBe('boleta');
+    expect(facade.lastCompletedSale()?.channelLabel).toBe('Envío');
+    expect(facade.lastCompletedSale()?.changeDue).toBe(20);
+    expect(facade.discountPercent()).toBe(0);
   });
 });

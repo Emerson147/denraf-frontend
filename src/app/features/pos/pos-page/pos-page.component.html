@@ -1,736 +1,697 @@
-<div class="relative flex flex-col md:flex-row h-[calc(100vh-2rem)] gap-4 md:gap-5 p-3 md:p-5 w-full bg-stone-50 dark:bg-stone-950 transition-colors duration-300">
-      
-      <!-- Panel izquierdo: Productos -->
-      <div class="flex-1 flex flex-col gap-5 min-w-0 bg-transparent p-2 md:p-4">
-        
-        <!-- Header con búsqueda y filtros -->
-        <div class="space-y-3">
-          <!-- Header — misma estructura visual que app-ui-page-header -->
-          <div class="flex items-center justify-between gap-3">
+<div class="relative flex flex-col h-full min-h-0 w-full overflow-x-hidden">
+  <!-- ════════════════════════════════════════════════════════════
+       MOBILE / TABLET TOP M3 TABS (Catálogo | Nota) — GPU Glider
+       ════════════════════════════════════════════════════════════ -->
+  <div class="lg:hidden shrink-0 bg-surface-low/80">
+    <m3-tabs
+      variant="secondary"
+      ariaLabel="Secciones de Punto de Venta"
+      idPrefix="pos-mobile"
+      [tabs]="mobileTabs()"
+      [value]="mobileTab()"
+      (tabChange)="onMobileTabChange($event)"
+    />
+  </div>
 
-            <!-- Left: Icon + Title + Subtitle + Offline indicator -->
-            <div class="flex items-center gap-3 shrink-0">
-              <div class="w-12 h-12 rounded-xl bg-stone-200/50 dark:bg-stone-700/50 flex items-center justify-center transition-colors duration-300">
-                <span class="material-symbols-outlined text-2xl text-stone-600 dark:text-stone-300">point_of_sale</span>
-              </div>
-              <div>
-                <h1 class="text-2xl sm:text-3xl font-display font-semibold tracking-tight text-stone-800 dark:text-stone-100">Punto de Venta</h1>
-                <div class="flex items-center gap-2 mt-0.5">
-                  <p class="text-stone-500 dark:text-stone-400 text-sm font-light">Terminal POS</p>
-                  @if (!isOnline()) {
-                    <div class="flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-700/50 animate-in fade-in duration-300">
-                      <div class="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse"></div>
-                      <span class="text-[10px] font-medium text-orange-700 dark:text-orange-400">Offline</span>
-                      @if (pendingSalesCount() > 0) {
-                        <span class="text-[9px] bg-orange-200 dark:bg-orange-800 text-orange-800 dark:text-orange-300 px-1 rounded font-bold tabular-nums">
-                          {{ pendingSalesCount() }}
-                        </span>
-                      }
-                    </div>
-                  }
-                </div>
-              </div>
+  <!-- Main Workspace Split-Pane (Desktop: Side-by-Side | Mobile: Tabbed Full-Height) -->
+  <div class="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 lg:gap-5 p-3.5 sm:p-5 lg:p-6 overflow-hidden">
+    <!-- ════════════════════════════════════════════════════════════
+         LEFT PANE: PORTRAIT 4:5 FASHION RETAIL CATALOG
+         ════════════════════════════════════════════════════════════ -->
+    <section
+      aria-label="Catálogo de prendas"
+      [class]="
+        'flex-1 flex-col gap-3.5 min-w-0 min-h-0 ' +
+        (mobileTab() === 'catalog' ? 'flex ' + mobileMotionClass() : 'hidden lg:flex')
+      "
+    >
+      <!-- Top Header + Live Terminal Status + Search + Atajos -->
+      <div class="space-y-2.5 shrink-0">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          <!-- Title + Count + Live Caja Status Pill -->
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <h1 class="text-xl sm:text-2xl font-display font-bold text-main tracking-tight">Catálogo</h1>
+            <span class="text-xs font-semibold text-muted tabular-nums">
+              {{ filteredProducts().length }} {{ filteredProducts().length === 1 ? 'prenda' : 'prendas' }}
+            </span>
+            <div
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-m3-full bg-surface-low text-[11px] font-medium text-muted"
+              title="Caja sincronizada en tiempo real con el Dashboard"
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true"></span>
+              <strong class="text-main font-bold">CAJA-01</strong>
+              <span aria-hidden="true">·</span>
+              <span class="tabular-nums">{{ todaySales().length }} ventas</span>
+              @if (dailyRevenue() > 0) {
+                <span class="hidden sm:inline" aria-hidden="true">·</span>
+                <span class="hidden sm:inline font-semibold text-main tabular-nums">
+                  S/ {{ dailyRevenue() | number: '1.2-2' }}
+                </span>
+              }
             </div>
+          </div>
 
-            <!-- Right: Buscador principal -->
-            <div class="relative flex-1 md:w-96 md:flex-none group">
-              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-stone-400 dark:text-stone-500 text-xl transition-colors group-focus-within:text-stone-900 dark:group-focus-within:text-white">search</span>
+          <!-- Search Pill + Atajos Button -->
+          <div class="flex items-center gap-2 w-full xl:w-auto">
+            <div class="relative flex-1 xl:w-80 group">
+              <span
+                class="absolute left-3.5 top-1/2 -translate-y-1/2 material-symbols-rounded text-[19px] text-muted group-focus-within:text-primary m3-transition-fast pointer-events-none"
+                aria-hidden="true"
+              >
+                search
+              </span>
               <input
                 #searchInput
-                type="text"
-                placeholder="Buscar producto o escanear código..."
-                [(ngModel)]="searchQuery"
-                (input)="onSearchChange($event)"
-                class="w-full pl-11 pr-16 py-2.5 bg-stone-100 dark:bg-stone-800/80 border border-stone-200/60 dark:border-stone-700/50 rounded-2xl focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10 text-stone-900 dark:text-white placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-all text-sm font-medium"
+                type="search"
+                placeholder="Buscar prenda o SKU [F2]..."
+                [ngModel]="searchQuery()"
+                (ngModelChange)="searchQuery.set($event); onSearchChange()"
                 autocomplete="off"
+                aria-label="Buscar prenda, categoría o código de barras"
+                class="w-full h-10 sm:h-11 pl-10 pr-10 rounded-m3-full bg-surface-low hover:bg-surface-high/70 focus:bg-surface-low text-sm text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40 m3-transition-fast"
               />
-              <kbd class="hidden md:inline-block absolute right-3.5 top-1/2 -translate-y-1/2 px-2 py-0.5 text-[10px] bg-stone-200/80 dark:bg-stone-700/80 text-stone-500 dark:text-stone-400 rounded-lg font-mono font-bold tracking-widest uppercase border border-stone-300/50 dark:border-stone-600/50">F2</kbd>
-            </div>
-          </div>
-
-          <!-- Filtros por categoría -->
-          <div class="flex gap-1.5 overflow-x-auto pb-2 no-scrollbar">
-            <button
-              (click)="selectedCategory.set(null)"
-              [class.bg-stone-900]="selectedCategory() === null"
-              [class.dark:bg-white]="selectedCategory() === null"
-              [class.text-white]="selectedCategory() === null"
-              [class.dark:text-stone-900]="selectedCategory() === null"
-              [class.bg-transparent]="selectedCategory() !== null"
-              [class.text-stone-500]="selectedCategory() !== null"
-              [class.hover:bg-stone-100]="selectedCategory() !== null"
-              [class.dark:hover:bg-stone-800]="selectedCategory() !== null"
-              class="px-4 py-1.5 rounded-full text-xs font-bold tracking-wide transition-all duration-200 whitespace-nowrap"
-            >
-              TODAS
-            </button>
-            @for (category of categories(); track category) {
-              <button
-                (click)="selectedCategory.set(category)"
-                [class.bg-stone-900]="selectedCategory() === category"
-                [class.dark:bg-white]="selectedCategory() === category"
-                [class.text-white]="selectedCategory() === category"
-                [class.dark:text-stone-900]="selectedCategory() === category"
-                [class.bg-transparent]="selectedCategory() !== category"
-                [class.text-stone-500]="selectedCategory() !== category"
-                [class.hover:bg-stone-100]="selectedCategory() !== category"
-                [class.dark:hover:bg-stone-800]="selectedCategory() !== category"
-                class="px-4 py-1.5 rounded-full text-xs font-bold tracking-wide uppercase transition-all duration-200 whitespace-nowrap"
-              >
-                {{ category }}
-              </button>
-            }
-          </div>
-        </div>
-
-        <!-- Grid de productos con Virtual Scrolling -->
-        <div class="flex-1 overflow-hidden">
-          @if (loading()) {
-            <!-- Skeleton loading con más elementos para mejor UX -->
-            <div class="overflow-y-auto no-scrollbar h-full pr-2">
-              <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 md:gap-3">
-                <app-ui-skeleton variant="product" [repeat]="18" />
-              </div>
-            </div>
-          } @else if (filteredProducts().length === 0) {
-            <!-- Estado vacío Zen -->
-            <div class="h-full flex flex-col items-center justify-center gap-4">
-              <div class="w-16 h-16 rounded-2xl border-2 border-dashed border-stone-200 dark:border-stone-700/80 flex items-center justify-center">
-                <span class="material-symbols-outlined text-xl text-stone-300 dark:text-stone-600">inventory_2</span>
-              </div>
-              <div class="text-center">
-                <p class="text-sm font-semibold text-stone-400 dark:text-stone-500">Sin resultados</p>
-                <p class="text-xs text-stone-400 dark:text-stone-600 mt-1">No se encontraron productos</p>
-              </div>
-              <button
-                (click)="clearFilters()"
-                class="text-xs font-semibold text-stone-500 hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200 underline underline-offset-2 transition-colors"
-              >
-                Limpiar filtros
-              </button>
-            </div>
-          } @else {
-            <!-- 🚀 Virtual Scroll Viewport modificado para Aspect Square (High Density) -->
-            <cdk-virtual-scroll-viewport 
-              [itemSize]="180" 
-              class="h-full"
-              style="contain: strict;">
-              
-              <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 md:gap-3 pr-2">
-                @for (product of filteredProducts(); track product.id; let i = $index) {
-                <button 
-                  [disabled]="product.stock === 0"
-                  [class.opacity-50]="product.stock === 0"
-                  [class.cursor-not-allowed]="product.stock === 0"
-                  class="group relative flex flex-col text-left bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-sm hover:shadow-xl hover:shadow-stone-200/50 dark:hover:shadow-stone-900/50 hover:border-stone-300 dark:hover:border-stone-700 hover:-translate-y-1 transition-all duration-300 ease-out overflow-hidden disabled:hover:border-stone-200 disabled:hover:-translate-y-0 animate-in fade-in slide-in-from-bottom-2 duration-300 fill-mode-both"
-                  [style.animation-delay]="(i % 12 * 35) + 'ms'"
-                  (click)="addToCart(product)"
-                  [attr.aria-label]="'Agregar ' + product.name + ' al carrito'"
-                >
-                  <div class="aspect-[4/3] w-full overflow-hidden bg-stone-50 dark:bg-stone-900 relative p-1 rounded-t-2xl">
-                    @if (product.image) {
-                      <img 
-                        [src]="product.image" 
-                        [alt]="product.name"
-                        class="h-full w-full object-cover rounded-xl"
-                        loading="lazy"
-                      />
-                    } @else {
-                      <div class="h-full w-full flex items-center justify-center bg-stone-100 dark:bg-stone-800 rounded-xl">
-                        <span class="material-symbols-outlined text-stone-300 dark:text-stone-600 text-5xl">inventory_2</span>
-                      </div>
-                    }
-                    
-                    <!-- Overlay de AGOTADO Premium -->
-                    @if (product.stock === 0) {
-                      <div class="absolute inset-0 bg-white/60 dark:bg-black/60 backdrop-blur-[2px] flex flex-col items-center justify-center rounded-t-2xl z-10">
-                        <div class="bg-stone-900 dark:bg-white text-white dark:text-stone-900 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-xl flex items-center gap-1.5">
-                          <span class="material-symbols-outlined text-[14px]">inventory_2</span>
-                          AGOTADO
-                        </div>
-                      </div>
-                    }
-                    
-                    <!-- Badge de stock minimalista -->
-                    <div class="absolute top-2 right-2">
-                      <div class="flex items-center gap-1.5 px-2.5 py-1 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md rounded-full shadow-sm border border-stone-200/50 dark:border-stone-700/50">
-                        <span class="w-1.5 h-1.5 rounded-full"
-                              [ngClass]="product.stock > 10 ? 'bg-emerald-500' : product.stock > 0 ? 'bg-amber-500 animate-pulse' : 'bg-red-500'"></span>
-                        <span class="text-[10px] font-bold uppercase tracking-wider"
-                              [ngClass]="product.stock === 0 ? 'text-red-600 dark:text-red-400' : 'text-stone-700 dark:text-stone-300'">
-                          {{ product.stock === 0 ? 'Agotado' : product.stock + ' un' }}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="p-2.5">
-                    <p class="text-[10px] text-stone-400 dark:text-stone-500 font-medium uppercase tracking-wide mb-0.5">
-                      {{ product.category }}
-                    </p>
-                    <h3 class="text-xs font-semibold text-stone-800 dark:text-stone-100 line-clamp-1 group-hover:text-stone-600 dark:group-hover:text-stone-300 transition-colors duration-300">
-                      {{ product.name }}
-                    </h3>
-                    @if ((product.sizes && product.sizes.length > 0) || (product.colors && product.colors.length > 0)) {
-                      <p class="text-[10px] text-stone-400 dark:text-stone-500 mt-0.5">
-                        @if (product.sizes && product.sizes.length > 0) { <span>{{ product.sizes[0] }}</span> }
-                        @if (product.sizes && product.sizes.length > 0 && product.colors && product.colors.length > 0) { <span> • </span> }
-                        @if (product.colors && product.colors.length > 0) { <span>{{ product.colors[0] }}</span> }
-                      </p>
-                    }
-                    <p class="mt-1 text-sm font-bold text-stone-900 dark:text-stone-100">
-                      S/ {{ product.price | number:'1.2-2' }}
-                    </p>
-                  </div>
-
-                  @if (product.stock > 0) {
-                    <div class="absolute inset-0 bg-black/5 dark:bg-white/5 opacity-0 group-hover:opacity-100 transition-all duration-150 flex items-center justify-center pointer-events-none">
-                      <div class="bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 rounded-full p-3 shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-all duration-150">
-                        <span class="material-symbols-outlined">add_shopping_cart</span>
-                      </div>
-                    </div>
-                  }
-                </button>
-              }
-              </div>
-            </cdk-virtual-scroll-viewport>
-            <!-- 🚀 Fin Virtual Scroll -->
-          }
-        </div>
-      </div>
-
-      <!-- Panel derecho: Carrito (Receipt Panel Desktop) -->
-      <div class="hidden md:flex w-[380px] lg:w-[420px] shrink-0 flex-col bg-white dark:bg-stone-900 rounded-[2rem] border border-stone-200 dark:border-stone-800 shadow-2xl shadow-stone-200/50 dark:shadow-black/40 overflow-hidden transition-colors duration-300">
-        
-        <!-- Header del carrito -->
-        <div class="p-5 border-b border-stone-200/50 dark:border-stone-800/50 bg-transparent flex items-center justify-between">
-          <div>
-            <h2 class="text-lg font-bold text-stone-800 dark:text-stone-100 flex items-center gap-2">
-              <span class="material-symbols-outlined text-stone-400 dark:text-stone-500 text-xl">receipt_long</span>
-              Nota de Venta
-            </h2>
-            <div class="flex items-center gap-2 mt-1">
-              <span class="px-2 py-0.5 rounded-md bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-[10px] font-bold font-mono tabular-nums">#{{ currentTicketNumber }}</span>
-              <span class="text-xs text-stone-500 dark:text-stone-400 font-medium">{{ cart().length }} items</span>
-            </div>
-          </div>
-          
-          @if (cart().length > 0) {
-            <button
-              (click)="clearCart()"
-              class="w-10 h-10 flex items-center justify-center rounded-xl text-stone-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all duration-300"
-              aria-label="Vaciar carrito"
-            >
-              <span class="material-symbols-outlined">delete_outline</span>
-            </button>
-          }
-        </div>
-
-        <!-- Items del carrito -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-3 no-scrollbar min-h-0">
-          @if (cart().length === 0) {
-            <div class="h-full flex flex-col items-center justify-center gap-3">
-              <div class="w-16 h-16 rounded-2xl border-2 border-dashed border-stone-200 dark:border-stone-700/80 flex items-center justify-center">
-                <span class="material-symbols-outlined text-2xl text-stone-300 dark:text-stone-600">shopping_bag</span>
-              </div>
-              <div class="text-center">
-                <p class="text-sm font-semibold text-stone-400 dark:text-stone-500">Carrito vacío</p>
-                <p class="text-xs text-stone-400 dark:text-stone-600 mt-1 px-8">Selecciona productos del catálogo</p>
-              </div>
-            </div>
-          }
-
-          @for (item of cart(); track item.product.id + '-' + (item.variant?.id || 'no-variant')) {
-            <div class="flex gap-4 items-start py-4 border-b border-stone-100 dark:border-stone-800/50 animate-in slide-in-from-right-4 fade-in duration-300 group">
-              <!-- Imagen -->
-              <div class="h-14 w-14 rounded-xl bg-stone-50 dark:bg-stone-800/50 overflow-hidden shrink-0 border border-stone-200/50 dark:border-stone-700/50">
-                <img 
-                  [src]="item.product.image" 
-                  [alt]="item.product.name"
-                  loading="lazy"
-                  class="h-full w-full object-cover"
-                />
-              </div>
-              
-              <!-- Info del producto -->
-              <div class="flex-1 min-w-0 pt-0.5">
-                <p class="text-sm font-bold text-stone-900 dark:text-stone-100 leading-tight">
-                  {{ item.product.name }}
-                </p>
-                <div class="flex items-center gap-2 mt-1">
-                  <p class="text-[11px] text-stone-500 dark:text-stone-400 font-medium">
-                    S/ {{ item.product.price | number:'1.2-2' }} c/u
-                  </p>
-                  @if (item.variant) {
-                    <span class="text-stone-300 dark:text-stone-600">•</span>
-                    <p class="flex items-center gap-1.5">
-                      <span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900">{{ item.variant.size }}</span>
-                      <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-700">{{ item.variant.color }}</span>
-                    </p>
-                  }
-                </div>
-                
-                <!-- Subtotal del item -->
-                <p class="text-sm font-bold text-stone-900 dark:text-stone-100 mt-2.5">
-                  S/ {{ (item.product.price * item.quantity) | number:'1.2-2' }}
-                </p>
-              </div>
-
-              <!-- Controles de cantidad -->
-              <div class="flex flex-col items-end justify-between h-full py-0.5">
+              @if (searchQuery()) {
                 <button
-                  (click)="removeFromCart(item.product.id, item.variant?.id)"
-                  class="text-stone-300 hover:text-red-500 transition-colors duration-200 sm:opacity-0 sm:group-hover:opacity-100"
-                  aria-label="Eliminar del carrito"
+                  type="button"
+                  (click)="searchQuery.set('')"
+                  aria-label="Limpiar búsqueda"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high m3-transition-fast"
                 >
-                  <span class="material-symbols-outlined text-sm">close</span>
+                  <span class="material-symbols-rounded text-[18px]" aria-hidden="true">close</span>
                 </button>
-                
-                <div class="flex items-center gap-3 mt-4">
-                  <button 
-                    (click)="updateQuantity(item.product.id, item.variant?.id, -1)"
-                    [disabled]="item.quantity <= 1"
-                    class="w-6 h-6 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-900 hover:bg-stone-100 dark:hover:text-white dark:hover:bg-stone-800 transition-all disabled:opacity-30"
-                  >
-                    <span class="material-symbols-outlined text-[16px]">remove</span>
-                  </button>
-                  <span class="text-sm font-bold w-4 text-center text-stone-900 dark:text-stone-100">
-                    {{ item.quantity }}
-                  </span>
-                  <button 
-                    (click)="updateQuantity(item.product.id, item.variant?.id, 1)"
-                    [disabled]="item.quantity >= (item.variant ? item.variant.stock : item.product.stock)"
-                    class="w-6 h-6 flex items-center justify-center rounded-full text-stone-400 hover:text-stone-900 hover:bg-stone-100 dark:hover:text-white dark:hover:bg-stone-800 transition-all disabled:opacity-30"
-                  >
-                    <span class="material-symbols-outlined text-[16px]">add</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          }
-        </div>
-
-        <!-- Footer: Totales y checkout (sticky al fondo) -->
-        <div class="p-5 bg-transparent border-t border-stone-200/50 dark:border-stone-700/50 space-y-4">
-          
-          <!-- Datos del cliente (inline compacto Glass) -->
-          @if (selectedClient()) {
-            <div class="p-4 bg-white/50 dark:bg-stone-900/50 backdrop-blur-md rounded-2xl border border-stone-200/60 dark:border-stone-700/60 shadow-sm flex items-center justify-between animate-in slide-in-from-top-2 duration-300">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-stone-200 dark:bg-stone-700 flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined text-stone-500 text-lg">person</span>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <h3 class="text-sm font-bold text-stone-800 dark:text-stone-100 truncate flex items-center gap-2">
-                    {{ selectedClient()!.name }}
-                    @if (selectedClient()!.tier === 'gold') {
-                      <span class="material-symbols-outlined text-amber-500 text-[14px]">stars</span>
-                    }
-                  </h3>
-                  <p class="text-[10px] text-stone-500 truncate">{{ selectedClient()!.phone || 'Sin teléfono' }}</p>
-                </div>
-              </div>
-              <button (click)="removeSelectedClient()" class="text-stone-400 hover:text-red-500 transition-colors p-1 shrink-0">
-                <span class="material-symbols-outlined text-base">close</span>
-              </button>
-            </div>
-          } @else if (showClientForm()) {
-            <div class="p-3 bg-white/50 dark:bg-stone-900/50 backdrop-blur-md rounded-2xl border border-stone-200/60 dark:border-stone-700/60 shadow-sm space-y-2 relative">
-              <div class="flex items-center justify-between pl-1">
-                <h3 class="text-[10px] font-bold text-stone-500 tracking-wider uppercase">Vincular Cliente</h3>
-                <button (click)="showClientForm.set(false)" class="text-stone-400 hover:text-stone-600 transition-colors">
-                  <span class="material-symbols-outlined text-sm">close</span>
-                </button>
-              </div>
-              
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-stone-400 text-sm">search</span>
-                <input
-                  type="text"
-                  placeholder="Buscar por nombre o celular..."
-                  [(ngModel)]="clientSearchQuery"
-                  class="w-full pl-9 pr-3 py-2 text-sm border border-stone-200/60 dark:border-stone-700/60 bg-white/70 dark:bg-stone-800/70 text-stone-900 dark:text-stone-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-stone-400 transition-all duration-300 placeholder:text-stone-400"
-                />
-              </div>
-
-              <!-- Sugerencias Dropdown -->
-              @if (clientSearchQuery().trim().length > 0) {
-                <div class="absolute left-0 right-0 top-[calc(100%+8px)] bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl shadow-xl overflow-hidden z-[60] animate-in fade-in zoom-in-95 duration-200 max-h-60 overflow-y-auto">
-                  @for (client of suggestedClients(); track client.id) {
-                    <button (click)="selectClient(client)" class="w-full text-left px-4 py-2 hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors border-b border-stone-100 dark:border-stone-700/50 flex flex-col">
-                      <span class="text-sm font-bold text-stone-800 dark:text-stone-100">{{ client.name }}</span>
-                      <span class="text-[10px] text-stone-500">{{ client.phone || 'S/N' }} • {{ client.tier | uppercase }}</span>
-                    </button>
-                  }
-                  <button (click)="openNewClientModal()" class="w-full text-center px-4 py-3 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-black dark:hover:bg-white text-xs font-bold transition-all">
-                    + Cargar nuevo: "{{ clientSearchQuery() }}"
-                  </button>
-                </div>
+              } @else {
+                <span
+                  class="absolute right-3.5 top-1/2 -translate-y-1/2 material-symbols-rounded text-[18px] text-muted pointer-events-none"
+                  title="Compatible con escáner láser"
+                  aria-hidden="true"
+                >
+                  qr_code_scanner
+                </span>
               }
             </div>
-          }
 
-          <!-- Resumen de totales Zen -->
-          <div class="space-y-1 px-1">
-            <div class="flex justify-between text-xs text-stone-500 dark:text-stone-400 font-medium">
-              <span>Subtotal neto</span>
-              <span class="tabular-nums">S/ {{ subtotal() | number:'1.2-2' }}</span>
-            </div>
-            <div class="flex justify-between text-xs text-stone-500 dark:text-stone-400 font-medium">
-              <span>IGV Total (18%)</span>
-              <span class="tabular-nums">S/ {{ tax() | number:'1.2-2' }}</span>
-            </div>
-            <div class="flex justify-between text-2xl font-display font-semibold pt-3 pb-1">
-              <span class="text-stone-900 dark:text-stone-100">Total</span>
-              <span class="text-stone-900 dark:text-stone-100 tabular-nums">S/ {{ total() | number:'1.2-2' }}</span>
-            </div>
-          </div>
-
-          <!-- Botones de acción Zen -->
-          <div class="space-y-3">
-            @if (!showClientForm() && !selectedClient() && cart().length > 0) {
-              <button
-                (click)="showClientForm.set(true)"
-                class="w-full py-2.5 text-xs rounded-xl border border-dashed border-stone-300 dark:border-stone-700 text-stone-500 dark:text-stone-400 font-bold hover:bg-white/50 dark:hover:bg-stone-800/50 transition-all flex items-center justify-center gap-2"
-              >
-                <span class="material-symbols-outlined text-sm">person_add</span> Enlazar Cliente (F4)
-              </button>
-            }
-
-            @if (cart().length > 0) {
-              <div class="pt-1">
-                <div class="flex items-center gap-2 mb-3">
-                  <div class="h-px bg-stone-200 dark:bg-stone-700 flex-1"></div>
-                  <span class="text-[9px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-widest">Cobrar Ticket</span>
-                  <div class="h-px bg-stone-200 dark:bg-stone-700 flex-1"></div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2.5">
-                  <button
-                    (click)="quickPayment('cash')"
-                    class="col-span-2 py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl shadow-[0_8px_30px_rgb(16,185,129,0.3)] transition-all active:scale-95 flex items-center justify-center gap-3 group"
-                  >
-                    <span class="material-symbols-outlined text-2xl group-hover:scale-110 transition-transform">payments</span>
-                    <span class="font-black text-lg tracking-wide">EFECTIVO</span>
-                  </button>
-                  
-                  <button
-                    (click)="quickPayment('yape')"
-                    class="py-3.5 bg-[#742384] hover:bg-[#5c1b69] text-white rounded-2xl shadow-[0_8px_20px_rgb(116,35,132,0.25)] transition-all active:scale-95 flex items-center justify-center gap-2 group"
-                  >
-                    <span class="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">qr_code_scanner</span>
-                    <span class="font-bold tracking-wide">YAPE</span>
-                  </button>
-                  
-                  <button
-                    (click)="quickPayment('card')"
-                    class="py-3.5 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-black dark:hover:bg-white rounded-2xl shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 group"
-                  >
-                    <span class="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">credit_card</span>
-                    <span class="font-bold tracking-wide">TARJETA</span>
-                  </button>
-                </div>
-              </div>
-            }
+            <m3-button
+              variant="tonal"
+              size="sm"
+              icon="keyboard"
+              [invisible]="showShortcutsDialog()"
+              [viewTransitionName]="activeVt() === 'pos-shortcuts-transform' && !showShortcutsDialog() ? 'pos-shortcuts-transform' : null"
+              customClass="shrink-0"
+              (action)="openShortcuts()"
+            >
+              <span class="hidden sm:inline">Atajos</span>
+            </m3-button>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- 📱 Badge flotante para móvil -->
-    <button
-      (click)="showMobileCart.set(true)"
-      class="md:hidden fixed bottom-20 right-5 w-14 h-14 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 rounded-full shadow-2xl flex items-center justify-center z-[45] active:scale-95 transition-all duration-300"
-    >
-      <div class="relative">
-        <span class="material-symbols-outlined text-2xl">shopping_cart</span>
-        @if (cart().length > 0) {
-          <div class="absolute -top-2 -right-2 w-6 h-6 bg-amber-500 text-white text-xs font-bold rounded-full flex items-center justify-center animate-pulse">
-            {{ cart().length }}
+        <!-- Category M3 Filter Chips -->
+        <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5" role="group" aria-label="Categorías de prendas">
+          <m3-chip
+            type="filter"
+            icon="grid_view"
+            [selected]="selectedCategory() === null"
+            [count]="products().length"
+            (action)="selectedCategory.set(null)"
+          >
+            Todas
+          </m3-chip>
+
+          @for (category of categories(); track category) {
+            <m3-chip
+              type="filter"
+              [icon]="categoryIcon(category)"
+              [selected]="selectedCategory() === category"
+              [count]="categoryCounts().get(category) ?? 0"
+              (action)="selectedCategory.set(category)"
+            >
+              {{ category }}
+            </m3-chip>
+          }
+        </div>
+      </div>
+
+      <!-- Portrait 4:5 Fashion Product Grid (1-Tap Direct Action) -->
+      <div class="flex-1 min-h-0 overflow-y-auto m3-scrollbar pr-0.5 pb-2">
+        @if (loading()) {
+          <div class="space-y-4">
+            <div class="flex items-center gap-3 px-1">
+              <m3-loading-indicator size="sm" [contained]="true" color="primary" ariaLabel="Cargando catálogo" />
+              <p class="text-sm font-medium text-muted">Cargando prendas del catálogo...</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-3.5">
+              <app-ui-skeleton variant="product" [repeat]="10" />
+            </div>
+          </div>
+        } @else if (filteredProducts().length === 0) {
+          <div class="h-full min-h-[260px] flex flex-col items-center justify-center text-center gap-3 p-6">
+            <div class="h-16 w-16 rounded-m3-xl bg-surface-low text-muted grid place-items-center">
+              <span class="material-symbols-rounded text-[30px]" aria-hidden="true">checkroom</span>
+            </div>
+            <div>
+              <p class="text-base font-display font-bold text-main">Sin coincidencias</p>
+              <p class="text-xs sm:text-sm text-muted mt-0.5">
+                No encontramos prendas con ese filtro o código.
+              </p>
+            </div>
+            <m3-button variant="tonal" size="sm" icon="filter_alt_off" (action)="clearFilters()">
+              Limpiar filtros
+            </m3-button>
+          </div>
+        } @else {
+          <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-3.5">
+            @for (product of filteredProducts(); track product.id) {
+              @let inCartQty = cartQuantitiesByProduct().get(product.id) ?? 0;
+              @let remainingQty = remainingProductStock(product);
+              @let hasVariants = !!(product.variants && product.variants.length > 0);
+              <m3-card
+                variant="filled"
+                surface="low"
+                shape="xl"
+                padding="none"
+                [interactive]="true"
+                [disabled]="remainingQty === 0"
+                customClass="group flex flex-col text-left overflow-hidden pos-product-card"
+                [attr.aria-label]="'Seleccionar ' + product.name"
+                (action)="addToCart(product)"
+              >
+                <!-- Portrait 4:5 Fashion Photo with High-Contrast Bottom Scrim -->
+                <div class="relative aspect-[4/5] w-full overflow-hidden bg-surface-high">
+                  @if (product.image) {
+                    <img
+                      [src]="product.image"
+                      [alt]="product.name"
+                      loading="lazy"
+                      class="h-full w-full object-cover object-top group-hover:scale-[1.03] m3-transition-emphasized"
+                    />
+                  } @else {
+                    <div class="h-full w-full hero-mesh-m3 grid place-items-center">
+                      <span class="material-symbols-rounded text-[44px] text-primary/40" aria-hidden="true">
+                        checkroom
+                      </span>
+                    </div>
+                  }
+
+                  <!-- Bottom Gradient Scrim -->
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent pointer-events-none"></div>
+
+                  <!-- Top-Left Live Remaining Stock Pill -->
+                  <div
+                    class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-m3-full text-[10px] font-bold tabular-nums shadow-xs backdrop-blur-sm"
+                    [class]="product.stock === 0
+                      ? 'bg-error-box/95 text-on-error-box'
+                      : (remainingQty === 0
+                          ? 'bg-primary text-on-primary'
+                          : (remainingQty <= 5
+                              ? 'bg-warning-box/95 text-on-warning-box'
+                              : 'bg-surface/90 text-main'))"
+                  >
+                    @if (remainingQty > 0 && remainingQty <= 5) {
+                      <span class="material-symbols-rounded text-[12px]" aria-hidden="true">warning</span>
+                    }
+                    <span>
+                      {{ product.stock === 0 ? 'Agotado' : (remainingQty === 0 ? 'En nota' : remainingQty + ' disp.') }}
+                    </span>
+                  </div>
+
+                  <!-- Top-Right In-Cart Counter -->
+                  @if (inCartQty > 0) {
+                    <span
+                      class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-m3-full bg-primary text-on-primary text-[11px] font-bold tabular-nums shadow-sm m3-anim-spring-pop"
+                    >
+                      ×{{ inCartQty }}
+                    </span>
+                  }
+
+                  <!-- Bottom Overlay: Price + Direct Action Cue -->
+                  <div class="absolute bottom-2.5 inset-x-2.5 flex items-end justify-between gap-2 pointer-events-none">
+                    <div class="min-w-0">
+                      <p class="text-[9px] font-mono font-semibold text-white/75 uppercase tracking-wider truncate">
+                        {{ product.barcode || product.id.slice(0, 8) }}
+                      </p>
+                      <p class="text-base sm:text-lg font-display font-bold text-white tabular-nums leading-tight drop-shadow-xs">
+                        S/ {{ product.price | number: '1.2-2' }}
+                      </p>
+                    </div>
+
+                    @if (remainingQty > 0) {
+                      <span
+                        class="h-8 w-8 rounded-full bg-primary text-on-primary grid place-items-center shrink-0 shadow-sm group-hover:scale-105 m3-transition-fast"
+                        [class.invisible]="hasVariants && variantSelectorOpen() && selectedProductForVariant()?.id === product.id"
+                        [style.view-transition-name]="hasVariants && activeVt() === 'pos-variant-transform' && !variantSelectorOpen() && selectedProductForVariant()?.id === product.id ? 'pos-variant-transform' : null"
+                        aria-hidden="true"
+                      >
+                        <span class="material-symbols-rounded text-[17px]">
+                          {{ hasVariants ? 'tune' : 'add' }}
+                        </span>
+                      </span>
+                    }
+                  </div>
+                </div>
+
+                <!-- Clean Compact Fashion Info Footer -->
+                <div class="px-3 py-2.5 space-y-0.5">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
+                    {{ product.category }}
+                  </p>
+                  <h3 class="text-xs sm:text-[13px] font-display font-bold text-main line-clamp-1 leading-snug">
+                    {{ product.name }}
+                  </h3>
+                  <p class="text-[11px] text-muted line-clamp-1">
+                    {{ garmentSummary(product) }}
+                  </p>
+                </div>
+              </m3-card>
+            }
           </div>
         }
       </div>
-    </button>
 
-    <!-- 📱 Bottom Sheet Móvil -->
-    @if (showMobileCart()) {
-      <div class="md:hidden fixed inset-0 z-[70] flex items-end">
-        <!-- Overlay -->
-        <div 
-          (click)="showMobileCart.set(false)"
-          class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
-        ></div>
-        
-        <!-- Sheet -->
-        <div 
-          class="relative w-full bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl max-h-[85vh] flex flex-col animate-in slide-in-from-bottom-full duration-300 transition-transform"
-          [style.transform]="sheetTransform()"
-        >
-          <!-- Handle Area for Swiping -->
-          <div 
-            class="flex justify-center pt-4 pb-3 cursor-grab active:cursor-grabbing w-full"
-            (touchstart)="onTouchStart($event)" 
-            (touchmove)="onTouchMove($event)" 
-            (touchend)="onTouchEnd()"
+      <!-- Mobile Sticky Bottom "Ver Nota" Bar (Bible Pattern — Never Covers Cards!) -->
+      @if (cart().length > 0) {
+        <div class="lg:hidden shrink-0 pt-1">
+          <button
+            type="button"
+            (click)="openMobileNota()"
+            class="w-full h-12 px-4 rounded-m3-full bg-primary-box text-on-primary-box hover:bg-primary hover:text-on-primary shadow-md flex items-center justify-between gap-3 text-xs sm:text-sm font-bold state-layer focus-ring-m3 m3-transition-fast cursor-pointer"
           >
-            <div class="w-12 h-1.5 bg-stone-300 dark:bg-stone-600 rounded-full pointer-events-none"></div>
+            <span class="inline-flex items-center gap-2 min-w-0">
+              <span class="material-symbols-rounded text-[19px] shrink-0" aria-hidden="true">shopping_bag</span>
+              <span class="truncate">
+                Ver Nota · {{ totalUnits() }} {{ totalUnits() === 1 ? 'ítem' : 'ítems' }}
+              </span>
+            </span>
+
+            <span class="inline-flex items-center gap-1.5 font-display font-bold tabular-nums shrink-0">
+              <span>S/ {{ total() | number: '1.2-2' }}</span>
+              <span class="material-symbols-rounded text-[18px]" aria-hidden="true">arrow_forward</span>
+            </span>
+          </button>
+        </div>
+      }
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+         RIGHT PANE (Desktop) / FULL-HEIGHT TAB (Mobile): NOTA COMERCIAL
+         Single M3 Card — Zero Template Duplication!
+         ════════════════════════════════════════════════════════════ -->
+    <m3-card
+      variant="filled"
+      surface="low"
+      shape="xl"
+      padding="none"
+      [customClass]="
+        'flex-col overflow-hidden min-h-0 lg:w-[372px] xl:w-[396px] lg:shrink-0 ' +
+        (mobileTab() === 'nota' ? 'flex flex-1 ' + mobileMotionClass() : 'hidden lg:flex')
+      "
+    >
+      <!-- Header + Channel + Receipt Type + Compact Client Strip -->
+      <div class="p-4 space-y-2.5 border-b border-outline-sub/55 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="h-8 w-8 rounded-m3-md bg-primary-box/80 text-on-primary-box grid place-items-center shrink-0">
+              <span class="material-symbols-rounded text-[18px]" aria-hidden="true">point_of_sale</span>
+            </div>
+            <div class="min-w-0">
+              <h2 class="text-sm font-display font-bold text-main leading-tight truncate">
+                Nota Comercial
+              </h2>
+              <p class="text-[10px] font-mono text-muted uppercase tracking-wider">
+                TICKET #{{ currentTicketNumber }}
+              </p>
+            </div>
           </div>
 
-          <!-- Header -->
-          <div class="px-5 py-4 border-b border-stone-100 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-800/30">
-            <div class="flex items-center justify-between">
-              <div>
-                <h2 class="text-lg font-bold text-stone-800 dark:text-stone-100 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-stone-400 dark:text-stone-500 text-xl">receipt_long</span>
-                  Carrito
-                </h2>
-                <p class="text-xs text-stone-400 dark:text-stone-500 mt-1">
-                  {{ cart().length }} {{ cart().length === 1 ? 'producto' : 'productos' }}
-                </p>
-              </div>
+          <span class="px-2.5 py-0.5 rounded-m3-full bg-primary-box/75 text-on-primary-box text-[11px] font-bold tabular-nums shrink-0">
+            {{ totalUnits() }} {{ totalUnits() === 1 ? 'ítem' : 'ítems' }}
+          </span>
+        </div>
+
+        <!-- Retail Sales Channel (Tienda / Feria / Envío) -->
+        <m3-button-group
+          class="block w-full"
+          variant="connected"
+          size="xs"
+          ariaLabel="Canal de venta"
+          customClass="pos-full-group"
+          [options]="channelOptions"
+          [value]="[channel()]"
+          (selectionChange)="onChannelChange($event)"
+        />
+
+        <!-- Receipt Document Type (Nota de Venta / Boleta) -->
+        <m3-button-group
+          class="block w-full"
+          variant="connected"
+          size="xs"
+          ariaLabel="Tipo de comprobante"
+          customClass="pos-full-group"
+          [options]="receiptOptions"
+          [value]="[receiptType()]"
+          (selectionChange)="onReceiptTypeChange($event)"
+        />
+
+        <!-- Compact Client Strip (Clientes Varios + Editar [F4]) -->
+        <div class="rounded-m3-lg bg-surface px-3 py-2 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-main truncate flex items-center gap-1">
+              <span>{{ selectedClient()?.name || 'Clientes Varios' }}</span>
+              @if (selectedClient()?.tier === 'gold') {
+                <span class="material-symbols-rounded text-warning text-[14px]" aria-hidden="true">stars</span>
+              }
+            </p>
+            <p class="text-[10px] font-mono text-muted truncate">
+              {{ selectedClient()?.phone ? ('TEL: ' + selectedClient()!.phone) : 'VENTA RÁPIDA EN CAJA' }}
+            </p>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0">
+            @if (selectedClient()) {
               <button
-                (click)="showMobileCart.set(false)"
-                class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors duration-300"
+                type="button"
+                (click)="removeSelectedClient()"
+                aria-label="Quitar cliente"
+                class="h-7 w-7 rounded-full grid place-items-center text-muted hover:text-error hover:bg-error-box/40 m3-transition-fast"
               >
-                <span class="material-symbols-outlined text-stone-500 dark:text-stone-400">close</span>
+                <span class="material-symbols-rounded text-[15px]" aria-hidden="true">close</span>
               </button>
-            </div>
-          </div>
-
-          <!-- Items -->
-          <div class="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
-            @if (cart().length === 0) {
-              <div class="flex flex-col items-center justify-center py-12 text-center">
-                <div class="w-20 h-20 bg-stone-100 dark:bg-stone-800 rounded-full flex items-center justify-center mb-4">
-                  <span class="material-symbols-outlined text-stone-300 dark:text-stone-600 text-4xl">shopping_cart</span>
-                </div>
-                <p class="text-stone-400 dark:text-stone-500 text-sm">Carrito vacío</p>
-                <p class="text-stone-300 dark:text-stone-600 text-xs mt-1">Agrega productos para comenzar</p>
-              </div>
-            } @else {
-              @for (item of cart(); track item.product.id + '-' + (item.variant?.id || 'no-variant')) {
-                <div class="flex gap-3 items-start bg-stone-50 dark:bg-stone-800/50 rounded-xl p-3 border border-stone-100 dark:border-stone-700/50 animate-in slide-in-from-right-4 fade-in duration-300">
-                  <div class="h-16 w-16 rounded-lg bg-white dark:bg-stone-700 overflow-hidden shrink-0 border border-stone-200 dark:border-stone-600">
-                    <img [src]="item.product.image" [alt]="item.product.name" loading="lazy" class="h-full w-full object-cover" />
-                  </div>
-                  
-                  <div class="flex-1 min-w-0">
-                    <p class="text-sm font-semibold text-stone-800 dark:text-stone-100 truncate">{{ item.product.name }}</p>
-                    <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">S/ {{ item.product.price | number:'1.2-2' }} c/u</p>
-                    @if (item.variant) {
-                      <p class="flex items-center gap-1.5 mt-1">
-                        <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-black text-[9px] uppercase tracking-wider">{{ item.variant.size }}</span>
-                        <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-700 font-bold text-[9px] uppercase tracking-wider">{{ item.variant.color }}</span>
-                      </p>
-                    }
-                    <p class="text-base font-bold text-stone-900 dark:text-stone-100 mt-2">S/ {{ (item.product.price * item.quantity) | number:'1.2-2' }}</p>
-                  </div>
-
-                  <div class="flex flex-col items-end gap-2 shrink-0">
-                    <button (click)="removeFromCart(item.product.id, item.variant?.id)" class="text-stone-400 hover:text-red-500 transition-colors duration-300">
-                      <span class="material-symbols-outlined text-lg">close</span>
-                    </button>
-                    
-                    <div class="flex items-center gap-1.5 bg-white dark:bg-stone-800 rounded-lg p-1 border border-stone-200 dark:border-stone-600">
-                      <button (click)="updateQuantity(item.product.id, item.variant?.id, -1)" [disabled]="item.quantity <= 1"
-                        class="w-7 h-7 flex items-center justify-center rounded-md bg-stone-50 dark:bg-stone-700 hover:bg-stone-200 dark:hover:bg-stone-600 text-stone-700 dark:text-stone-200 text-sm transition-all duration-300 disabled:opacity-30 active:scale-90">-</button>
-                      <span class="text-sm font-bold w-6 text-center text-stone-900 dark:text-stone-100">{{ item.quantity }}</span>
-                      <button (click)="updateQuantity(item.product.id, item.variant?.id, 1)" [disabled]="item.quantity >= (item.variant ? item.variant.stock : item.product.stock)"
-                        class="w-7 h-7 flex items-center justify-center rounded-md bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-sm hover:bg-black dark:hover:bg-stone-200 transition-all duration-300 disabled:opacity-30 active:scale-90">+</button>
-                    </div>
-                  </div>
-                </div>
-              }
             }
+            <button
+              type="button"
+              (click)="showClientEditor.set(!showClientEditor())"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-m3-full bg-surface-low hover:bg-primary-box/75 hover:text-on-primary-box text-[11px] font-semibold text-main m3-transition-fast cursor-pointer"
+            >
+              <span class="material-symbols-rounded text-[14px]" aria-hidden="true">edit</span>
+              <span>Editar [F4]</span>
+            </button>
           </div>
+        </div>
 
-          <!-- Footer -->
-          <div class="p-4 bg-stone-50 dark:bg-stone-800/50 border-t border-stone-100 dark:border-stone-700 space-y-3 shadow-xl">
-          <!-- Datos del cliente MÓVIL -->
-          @if (selectedClient()) {
-            <div class="p-3 bg-white/50 dark:bg-stone-900/50 backdrop-blur-md rounded-2xl border border-stone-200/60 dark:border-stone-700/60 shadow-sm flex items-center justify-between animate-in slide-in-from-top-2 duration-300">
-              <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-full bg-stone-200 dark:bg-stone-700 flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined text-stone-500 text-base">person</span>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <h3 class="text-xs font-bold text-stone-800 dark:text-stone-100 truncate flex items-center gap-1">
-                    {{ selectedClient()!.name }}
-                    @if (selectedClient()!.tier === 'gold') {
-                      <span class="material-symbols-outlined text-amber-500 text-[12px]">stars</span>
-                    }
-                  </h3>
-                  <p class="text-[10px] text-stone-500 truncate">{{ selectedClient()!.phone || 'Sin teléfono' }}</p>
-                </div>
-              </div>
-              <button (click)="removeSelectedClient()" class="text-stone-400 hover:text-red-500 transition-colors p-1 shrink-0">
-                <span class="material-symbols-outlined text-sm">close</span>
-              </button>
-            </div>
-          } @else if (showClientForm()) {
-            <div class="p-3 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 shadow-sm space-y-2 relative">
-              <div class="flex items-center justify-between">
-                <h3 class="text-xs font-bold text-stone-700 dark:text-stone-300">Vincular Cliente</h3>
-                <button (click)="showClientForm.set(false)" class="text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 transition-colors duration-300">
-                  <span class="material-symbols-outlined text-sm">close</span>
-                </button>
-              </div>
-              
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-stone-400 text-sm">search</span>
-                <input
-                  type="text"
-                  placeholder="Buscar nombre o celular..."
-                  [(ngModel)]="clientSearchQuery"
-                  class="w-full pl-9 pr-3 py-2 text-xs border border-stone-200/60 dark:border-stone-700/60 bg-stone-50 dark:bg-stone-900 text-stone-900 dark:text-stone-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-stone-400 transition-all duration-300 placeholder:text-stone-400"
-                />
-              </div>
+        <!-- Expandable Client Search Box -->
+        @if (showClientEditor()) {
+          <div class="relative m3-anim-item-in">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-rounded text-[16px] text-muted pointer-events-none" aria-hidden="true">
+              search
+            </span>
+            <input
+              type="search"
+              placeholder="Buscar cliente por nombre o celular..."
+              [ngModel]="clientSearchQuery()"
+              (ngModelChange)="clientSearchQuery.set($event)"
+              class="w-full h-9 pl-8 pr-3 rounded-m3-md bg-surface text-xs text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
 
-              <!-- Sugerencias Dropdown Móvil (Abre hacia arriba) -->
-              @if (clientSearchQuery().trim().length > 0) {
-                <div class="absolute left-0 right-0 bottom-[calc(100%+8px)] bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl shadow-[0_-10px_40px_rgba(0,0,0,0.15)] overflow-hidden z-[60] animate-in fade-in zoom-in-95 duration-200 max-h-48 overflow-y-auto">
-                  @for (client of suggestedClients(); track client.id) {
-                    <button (click)="selectClient(client)" class="w-full text-left px-3 py-2 hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors border-b border-stone-100 dark:border-stone-700/50 flex flex-col">
-                      <span class="text-xs font-bold text-stone-800 dark:text-stone-100">{{ client.name }}</span>
-                      <span class="text-[9px] text-stone-500">{{ client.phone || 'S/N' }} • {{ client.tier | uppercase }}</span>
-                    </button>
-                  }
-                  <button (click)="openNewClientModal()" class="w-full text-center px-4 py-2.5 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-black dark:hover:bg-white text-[10px] font-bold transition-all">
-                    + Cargar nuevo: "{{ clientSearchQuery() }}"
-                  </button>
-                </div>
-              }
-            </div>
-          }
-
-            <div class="p-4 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 shadow-sm space-y-2.5">
-              <div class="flex justify-between text-sm text-stone-500 dark:text-stone-400">
-                <span>Subtotal</span>
-                <span class="font-medium">S/ {{ subtotal() | number:'1.2-2' }}</span>
-              </div>
-              <div class="flex justify-between text-sm text-stone-500 dark:text-stone-400">
-                <span>IGV (18%)</span>
-                <span class="font-medium">S/ {{ tax() | number:'1.2-2' }}</span>
-              </div>
-              <div class="flex justify-between text-xl font-bold pt-2.5 border-t border-stone-200 dark:border-stone-700">
-                <span class="text-stone-900 dark:text-stone-100">Total</span>
-                <span class="text-stone-900 dark:text-stone-100 tabular-nums">S/ {{ total() | number:'1.2-2' }}</span>
-              </div>
-            </div>
-
-            @if (cart().length > 0) {
-              <div class="space-y-2.5">
-                @if (!showClientForm() && !selectedClient()) {
-                  <button (click)="showClientForm.set(true)"
-                    class="w-full px-3 py-2.5 text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-all duration-300 flex items-center justify-center gap-1.5 border border-dashed border-stone-300 dark:border-stone-600 rounded-lg hover:border-stone-400 dark:hover:border-stone-500 bg-white/50 dark:bg-stone-800/50">
-                    <span class="material-symbols-outlined text-sm">person_add</span>
-                    <span>Enlazar Cliente</span>
+            @if (clientSearchQuery().trim().length > 0) {
+              <div
+                class="absolute left-0 right-0 top-[calc(100%+4px)] rounded-m3-lg bg-surface-high shadow-xl overflow-hidden z-40 max-h-48 overflow-y-auto m3-scrollbar border border-outline-sub/60"
+              >
+                @for (client of suggestedClients(); track client.id) {
+                  <button
+                    type="button"
+                    (click)="selectClient(client)"
+                    class="w-full text-left px-3.5 py-2 hover:bg-surface-low m3-transition-fast border-b border-outline-sub/40 flex items-center justify-between gap-2"
+                  >
+                    <div class="min-w-0">
+                      <p class="text-xs font-semibold text-main truncate">{{ client.name }}</p>
+                      <p class="text-[10px] text-muted truncate">{{ client.phone || 'S/N' }}</p>
+                    </div>
+                    <span class="text-[10px] font-bold uppercase text-muted">{{ client.tier }}</span>
                   </button>
                 }
-
-                <div class="flex items-center gap-2 my-1">
-                  <div class="h-px bg-stone-200 dark:bg-stone-700 flex-1"></div>
-                  <span class="text-[9px] font-bold text-stone-400 uppercase tracking-widest">Cobrar</span>
-                  <div class="h-px bg-stone-200 dark:bg-stone-700 flex-1"></div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2">
-                  <button (click)="quickPayment('cash'); showMobileCart.set(false)"
-                    class="col-span-2 py-3.5 bg-emerald-500 text-white rounded-xl shadow-[0_4px_20px_rgb(16,185,129,0.3)] text-sm font-black flex items-center justify-center gap-2 active:scale-95 transition-all">
-                    <span class="material-symbols-outlined text-xl">payments</span>
-                    EFECTIVO
-                  </button>
-                  <button (click)="quickPayment('yape'); showMobileCart.set(false)"
-                    class="py-3 bg-[#742384] text-white rounded-xl shadow-md text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all">
-                    <span class="material-symbols-outlined text-lg">qr_code_scanner</span>
-                    YAPE
-                  </button>
-                  <button (click)="quickPayment('card'); showMobileCart.set(false)"
-                    class="py-3 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 rounded-xl shadow-md text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all">
-                    <span class="material-symbols-outlined text-lg">credit_card</span>
-                    TARJETA
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  (click)="openNewClientModal()"
+                  class="w-full text-center px-3.5 py-2.5 bg-primary text-on-primary text-xs font-semibold hover:opacity-95 m3-transition-fast"
+                >
+                  + Registrar "{{ clientSearchQuery() }}"
+                </button>
               </div>
             }
+          </div>
+        }
+      </div>
 
-            @if (cart().length === 0) {
-              <button disabled class="w-full py-3 bg-stone-100 dark:bg-stone-800 text-stone-400 dark:text-stone-500 rounded-xl font-medium text-sm cursor-not-allowed">Agrega productos al carrito</button>
-            }
+      <!-- Spacious Cart Items List -->
+      <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2 m3-scrollbar min-h-0">
+        @for (item of cart(); track item.product.id + '-' + (item.variant?.id || 'base')) {
+          <div class="flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-m3-lg bg-surface m3-anim-item-in">
+            <div class="min-w-0 flex-1">
+              <p class="text-xs sm:text-[13px] font-bold text-main leading-snug truncate">
+                {{ item.product.name }}
+              </p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span class="text-[11px] text-muted tabular-nums">
+                  S/ {{ item.product.price | number: '1.2-2' }} c/u
+                </span>
+                @if (item.variant) {
+                  <span class="px-1.5 py-0.5 rounded-m3-xs bg-primary-box/75 text-on-primary-box text-[10px] font-bold">
+                    {{ item.variant.size }} · {{ item.variant.color }}
+                  </span>
+                }
+              </div>
+              @if (item.note) {
+                <p class="text-[10px] text-muted italic truncate mt-0.5">
+                  Nota: {{ item.note }}
+                </p>
+              }
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="inline-flex items-center gap-1 rounded-m3-full bg-surface-low p-0.5">
+                <button
+                  type="button"
+                  (click)="updateQuantity(item.product.id, item.variant?.id, -1)"
+                  [disabled]="item.quantity <= 1"
+                  aria-label="Disminuir cantidad"
+                  class="h-6 w-6 rounded-full grid place-items-center text-main hover:bg-surface-high disabled:opacity-35 m3-transition-fast"
+                >
+                  <span class="material-symbols-rounded text-[14px]" aria-hidden="true">remove</span>
+                </button>
+                <span class="w-5 text-center text-xs font-bold text-main tabular-nums">
+                  {{ item.quantity }}
+                </span>
+                <button
+                  type="button"
+                  (click)="updateQuantity(item.product.id, item.variant?.id, 1)"
+                  [disabled]="item.quantity >= (item.variant ? item.variant.stock : item.product.stock)"
+                  aria-label="Aumentar cantidad"
+                  class="h-6 w-6 rounded-full grid place-items-center text-main hover:bg-primary-box hover:text-on-primary-box disabled:opacity-35 m3-transition-fast"
+                >
+                  <span class="material-symbols-rounded text-[14px]" aria-hidden="true">add</span>
+                </button>
+              </div>
+
+              <span class="text-xs sm:text-sm font-display font-bold text-main tabular-nums min-w-[64px] text-right">
+                S/ {{ item.product.price * item.quantity | number: '1.2-2' }}
+              </span>
+
+              <button
+                type="button"
+                (click)="removeFromCart(item.product.id, item.variant?.id)"
+                aria-label="Quitar prenda"
+                class="h-6 w-6 rounded-full grid place-items-center text-muted hover:text-error hover:bg-error-box/40 m3-transition-fast"
+              >
+                <span class="material-symbols-rounded text-[15px]" aria-hidden="true">close</span>
+              </button>
+            </div>
+          </div>
+        } @empty {
+          <div class="h-full min-h-[180px] flex flex-col items-center justify-center text-center p-6 gap-2">
+            <div class="h-14 w-14 rounded-m3-xl bg-surface-high text-muted grid place-items-center">
+              <span class="material-symbols-rounded text-[26px]" aria-hidden="true">shopping_bag</span>
+            </div>
+            <p class="text-sm font-semibold text-main">Nota vacía</p>
+            <p class="text-xs text-muted max-w-[220px]">
+              Selecciona una prenda del catálogo o escanea su código para empezar.
+            </p>
+            <m3-button
+              variant="tonal"
+              size="sm"
+              icon="storefront"
+              customClass="lg:hidden mt-1"
+              (action)="onMobileTabChange('catalog')"
+            >
+              Ir al catálogo
+            </m3-button>
+          </div>
+        }
+      </div>
+
+      <!-- Footer: Discounts + Fiscal Breakdown + Clear & Cobrar CTA -->
+      <div class="p-4 border-t border-outline-sub/55 space-y-3 shrink-0">
+        <!-- Discount Row -->
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-muted shrink-0">Descuento</span>
+          <m3-button-group
+            variant="connected"
+            size="xs"
+            ariaLabel="Descuento porcentual"
+            [options]="discountOptions"
+            [value]="[discountPercent().toString()]"
+            [disabled]="cart().length === 0"
+            (selectionChange)="onDiscountChange($event)"
+          />
+        </div>
+
+        <!-- Breakdown -->
+        <div class="space-y-1 text-xs">
+          @if (discountAmount() > 0) {
+            <div class="flex justify-between text-success font-semibold">
+              <span>Descuento ({{ discountPercent() }}%)</span>
+              <span class="tabular-nums">-S/ {{ discountAmount() | number: '1.2-2' }}</span>
+            </div>
+          }
+          <div class="flex justify-between text-muted">
+            <span>Subtotal (Base Imponible)</span>
+            <span class="tabular-nums">S/ {{ subtotal() | number: '1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between text-muted">
+            <span>IGV (18% Fiscal)</span>
+            <span class="tabular-nums">S/ {{ tax() | number: '1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between items-baseline pt-1.5">
+            <span class="text-sm font-display font-bold text-main">Total a Liquidar</span>
+            <span class="text-xl font-display font-bold text-primary tabular-nums">
+              S/ {{ total() | number: '1.2-2' }}
+            </span>
           </div>
         </div>
-      </div>
-    }
 
-    <!-- Modal del ticket -->
-    <app-ui-ticket
-      [isOpen]="showTicket()"
-      [items]="cart()"
-      [total]="total()"
-      [ticketNumber]="currentTicketNumber"
-      [clientName]="clientName"
-      [clientPhone]="clientPhone"
-      [paymentMethod]="paymentMethod"
-      [amountPaid]="amountPaid"
-      (closeTicket)="onTicketClosed()"
-      (cancelTicket)="onTicketCancelled()"
-      (ticketPrinted)="onTicketPrinted()"
-      (ticketSent)="onTicketSent()"
-    ></app-ui-ticket>
-
-    <!-- Modal selector de variantes (Presentacional) -->
-    <app-pos-variant-modal
-      [isOpen]="variantSelectorOpen()"
-      [product]="selectedProductForVariant()"
-      [selectedVariant]="selectedVariant()"
-      (variantSelected)="selectVariant($event)"
-      (confirmed)="confirmVariantSelection()"
-      (closed)="variantSelectorOpen.set(false)"
-    ></app-pos-variant-modal>
-
-    <!-- Modal Confirmador de Limpieza de Carrito (Zen Style) -->
-    <app-ui-animated-dialog 
-      [isOpen]="showClearConfirm()" 
-      (isOpenChange)="showClearConfirm.set($event)"
-      [maxWidth]="'sm'"
-    >
-      <div class="space-y-6 text-center">
-        <!-- Ícono Destacado -->
-        <div class="mx-auto h-20 w-20 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center border border-red-100 dark:border-red-900/50 shadow-sm">
-          <span class="material-symbols-outlined text-4xl text-red-500">remove_shopping_cart</span>
-        </div>
-        
-        <!-- Texto Moderno -->
-        <div class="space-y-2">
-          <h3 class="text-xl font-bold text-stone-900 dark:text-stone-100">¿Vaciar carrito?</h3>
-          <p class="text-sm text-stone-500 dark:text-stone-400 max-w-[250px] mx-auto">
-            Esta acción removerá los <strong class="text-stone-700 dark:text-stone-300">{{ cart().length }} artículos</strong> puestos en la bandeja.
-          </p>
-        </div>
-
-        <!-- Botones Bento -->
-        <div class="grid grid-cols-2 gap-3 pt-2">
-          <button 
-            (click)="cancelClearCart()"
-            class="py-3.5 rounded-xl font-bold text-sm bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700 transition-all active:scale-95"
+        <!-- Bottom Action Bar (Clear Icon + Primary Cobrar Button with Container Transforms) -->
+        <div class="flex items-center gap-2 pt-0.5">
+          <m3-button
+            [iconOnly]="true"
+            variant="tonal"
+            size="md"
+            icon="delete_sweep"
+            ariaLabel="Vaciar nota (F3)"
+            [disabled]="cart().length === 0"
+            [invisible]="showClearConfirm()"
+            [viewTransitionName]="activeVt() === 'pos-clear-transform' && !showClearConfirm() ? 'pos-clear-transform' : null"
+            (action)="clearCart()"
+          />
+          <m3-button
+            variant="filled"
+            size="md"
+            icon="payments"
+            [morph]="true"
+            [disabled]="cart().length === 0"
+            [invisible]="showCheckoutDialog()"
+            [viewTransitionName]="activeVt() === 'pos-checkout-transform' && !showCheckoutDialog() ? 'pos-checkout-transform' : null"
+            customClass="flex-1 w-full"
+            (action)="openCheckout()"
           >
-            Cancelar
-          </button>
-          <button 
-            (click)="confirmClearCart()"
-            class="py-3.5 rounded-xl font-bold text-sm bg-red-500 text-white hover:bg-red-600 shadow-md shadow-red-500/20 transition-all active:scale-95"
-          >
-            Sí, Vaciar
-          </button>
+            {{ cart().length > 0 ? ('Cobrar S/ ' + (total() | number: '1.2-2')) : 'Agrega prendas' }}
+          </m3-button>
         </div>
       </div>
-    </app-ui-animated-dialog>
+    </m3-card>
+  </div>
+</div>
 
-    <!-- Modal Registro Rápido Cliente Nuevo (Presentacional) -->
-    <app-pos-client-modal
-      [isOpen]="showNewClientModal()"
-      [initialName]="clientSearchQuery()"
-      [errorMessage]="newClientError()"
-      (saved)="saveNewClient($event)"
-      (closed)="showNewClientModal.set(false)"
-    ></app-pos-client-modal>
+<!-- ════════════════════════════════════════════════════════════
+     M3 DIALOGS (3-Phase Checkout, Portrait Variant Matrix, Clear, Client, Shortcuts)
+     ════════════════════════════════════════════════════════════ -->
+<app-pos-checkout-dialog
+  [isOpen]="showCheckoutDialog()"
+  [phase]="checkoutPhase()"
+  [viewTransitionName]="activeVt() === 'pos-checkout-transform' && showCheckoutDialog() ? 'pos-checkout-transform' : null"
+  [receiptType]="receiptType()"
+  [channelLabel]="channelLabel()"
+  [selectedClient]="selectedClient()"
+  [total]="total()"
+  [discountAmount]="discountAmount()"
+  [selectedPaymentMethod]="selectedPaymentMethod()"
+  [cashReceived]="cashReceived()"
+  [changeDue]="changeDue()"
+  [smartCashBills]="smartCashBills()"
+  [completedSale]="lastCompletedSale()"
+  (paymentMethodSelected)="selectPaymentMethod($event)"
+  (cashReceivedChanged)="onCashReceivedChanged($event)"
+  (exactCashRequested)="setExactCash()"
+  (billSelected)="setBillCash($event)"
+  (cashDeltaRequested)="onCashDelta($event)"
+  (confirmed)="onCheckoutConfirmed()"
+  (cancelled)="onCheckoutCancelled()"
+  (newSaleRequested)="onNewSale()"
+  (printed)="onTicketPrinted()"
+  (whatsappSent)="onTicketSent()"
+/>
+
+<app-pos-variant-modal
+  [isOpen]="variantSelectorOpen()"
+  [product]="selectedProductForVariant()"
+  [selectedVariant]="selectedVariant()"
+  [cartVariantCounts]="cartQuantitiesByVariant()"
+  [viewTransitionName]="activeVt() === 'pos-variant-transform' && variantSelectorOpen() ? 'pos-variant-transform' : null"
+  (variantSelected)="selectVariant($event)"
+  (confirmed)="confirmVariantSelection($event)"
+  (closed)="closeVariantPicker()"
+/>
+
+<m3-dialog
+  variant="basic"
+  size="sm"
+  tone="error"
+  icon="remove_shopping_cart"
+  headline="¿Vaciar nota comercial?"
+  [ariaDescription]="'Se eliminarán ' + totalUnits() + ' unidades de la nota actual.'"
+  [open]="showClearConfirm()"
+  [managedClose]="true"
+  [viewTransitionName]="activeVt() === 'pos-clear-transform' && showClearConfirm() ? 'pos-clear-transform' : null"
+  (closeRequested)="cancelClearCart()"
+>
+  <div dialog-actions class="flex items-center gap-2">
+    <m3-button variant="text" size="sm" (action)="cancelClearCart()">Cancelar</m3-button>
+    <m3-button variant="filled" size="sm" icon="delete_sweep" (action)="confirmClearCart()">
+      Sí, vaciar
+    </m3-button>
+  </div>
+</m3-dialog>
+
+<app-pos-client-modal
+  [isOpen]="showNewClientModal()"
+  [initialName]="clientSearchQuery()"
+  [errorMessage]="newClientError()"
+  (saved)="saveNewClient($event)"
+  (closed)="showNewClientModal.set(false)"
+/>
+
+<m3-dialog
+  variant="expressive"
+  size="sm"
+  tone="secondary"
+  icon="keyboard"
+  headline="Atajos de caja"
+  subtitle="Opera la terminal más rápido sin tocar el mouse"
+  [open]="showShortcutsDialog()"
+  [managedClose]="true"
+  [viewTransitionName]="activeVt() === 'pos-shortcuts-transform' && showShortcutsDialog() ? 'pos-shortcuts-transform' : null"
+  (closeRequested)="closeShortcuts()"
+>
+  <div class="space-y-2 text-xs">
+    <div class="flex items-center justify-between py-2 border-b border-outline-sub/45">
+      <span class="text-main font-medium">Enfocar buscador / SKU</span>
+      <kbd class="px-2 py-0.5 rounded-m3-xs bg-surface-low font-mono font-bold text-primary">F2</kbd>
+    </div>
+    <div class="flex items-center justify-between py-2 border-b border-outline-sub/45">
+      <span class="text-main font-medium">Vaciar nota comercial</span>
+      <kbd class="px-2 py-0.5 rounded-m3-xs bg-surface-low font-mono font-bold text-primary">F3</kbd>
+    </div>
+    <div class="flex items-center justify-between py-2 border-b border-outline-sub/45">
+      <span class="text-main font-medium">Editar / buscar cliente</span>
+      <kbd class="px-2 py-0.5 rounded-m3-xs bg-surface-low font-mono font-bold text-primary">F4</kbd>
+    </div>
+    <div class="flex items-center justify-between py-2 border-b border-outline-sub/45">
+      <span class="text-main font-medium">Abrir pasarela de cobro</span>
+      <kbd class="px-2 py-0.5 rounded-m3-xs bg-surface-low font-mono font-bold text-primary">Ctrl + ↵</kbd>
+    </div>
+    <div class="flex items-center justify-between py-2">
+      <span class="text-main font-medium">Lector láser de barras</span>
+      <span class="text-success font-semibold">Activo automático</span>
+    </div>
+  </div>
+
+  <div dialog-actions>
+    <m3-button variant="filled" size="sm" (action)="closeShortcuts()">Entendido</m3-button>
+  </div>
+</m3-dialog>

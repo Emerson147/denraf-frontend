@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy, input, output, signal, effect } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { UiAnimatedDialogComponent } from '../../../../shared/ui/ui-animated-dialog/ui-animated-dialog.component';
+import { M3DialogComponent } from '../../../../shared/components/dialog/dialog.component';
+import { M3TextFieldComponent } from '../../../../shared/components/text-field/text-field.component';
+import { M3ButtonComponent } from '../../../../shared/components/button/button.component';
 
 export interface QuickClientPayload {
   name: string;
@@ -10,90 +11,72 @@ export interface QuickClientPayload {
 @Component({
   selector: 'app-pos-client-modal',
   standalone: true,
-  imports: [FormsModule, UiAnimatedDialogComponent],
+  imports: [M3DialogComponent, M3TextFieldComponent, M3ButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-ui-animated-dialog
-      [isOpen]="isOpen()"
-      (isOpenChange)="closed.emit()"
-      [maxWidth]="'sm'"
+    <m3-dialog
+      variant="expressive"
+      size="sm"
+      tone="secondary"
+      icon="person_add"
+      headline="Cliente nuevo"
+      subtitle="Registro rápido en caja"
+      [open]="isOpen()"
+      (closed)="closed.emit()"
     >
-      <div class="space-y-5">
-        <div class="flex items-center gap-3 border-b border-stone-100 dark:border-stone-700 pb-4">
-          <div class="w-10 h-10 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center">
-            <span class="material-symbols-outlined text-stone-600 dark:text-stone-300">person_add</span>
-          </div>
-          <div>
-            <h2 class="text-lg font-bold text-stone-800 dark:text-stone-100">Cliente Nuevo</h2>
-            <p class="text-[10px] text-stone-500 uppercase tracking-widest font-bold">
-              Registro en Caja
-            </p>
-          </div>
-        </div>
-
+      <div class="space-y-4">
         @if (errorMessage()) {
-          <div class="px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600">
-            {{ errorMessage() }}
+          <div
+            role="alert"
+            class="px-3.5 py-2.5 rounded-m3-md bg-error-box text-on-error-box text-xs font-medium flex items-center gap-2"
+          >
+            <span class="material-symbols-rounded text-base shrink-0" aria-hidden="true">error</span>
+            <span>{{ errorMessage() }}</span>
           </div>
         }
 
-        <div class="space-y-4">
-          <div class="space-y-1.5">
-            <label class="text-xs font-bold text-stone-700 dark:text-stone-300">
-              Nombre Completo <span class="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              [ngModel]="name()"
-              (ngModelChange)="name.set($event)"
-              placeholder="Ej. Juan Pérez"
-              class="w-full px-4 py-2.5 bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl focus:ring-2 focus:ring-stone-400 outline-none text-sm"
-            />
-          </div>
-          <div class="space-y-1.5">
-            <label class="text-xs font-bold text-stone-700 dark:text-stone-300">
-              Celular o Teléfono <span class="text-red-500">*</span>
-            </label>
-            <input
-              type="tel"
-              [ngModel]="phone()"
-              (ngModelChange)="phone.set($event)"
-              placeholder="Ej. 988..."
-              class="w-full px-4 py-2.5 bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl focus:ring-2 focus:ring-stone-400 outline-none text-sm"
-            />
-          </div>
-        </div>
+        <m3-text-field
+          variant="outlined"
+          label="Nombre completo"
+          placeholder="Ej. Juan Pérez"
+          icon="person"
+          [required]="true"
+          autocomplete="name"
+          [(value)]="name"
+        />
 
-        <div class="grid grid-cols-2 gap-3 pt-3">
-          <button
-            type="button"
-            (click)="closed.emit()"
-            class="px-4 py-3 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 font-bold text-sm rounded-xl hover:bg-stone-50 transition-all"
-          >
-            CANCELAR
-          </button>
-          <button
-            type="button"
-            (click)="submit()"
-            class="px-4 py-3 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-bold text-sm rounded-xl hover:bg-black transition-all shadow-lg shadow-stone-900/20 active:scale-95"
-          >
-            GUARDAR
-          </button>
-        </div>
+        <m3-text-field
+          variant="outlined"
+          label="Celular o teléfono"
+          placeholder="Ej. 988123456"
+          type="tel"
+          inputMode="tel"
+          icon="call"
+          [required]="true"
+          autocomplete="tel"
+          [(value)]="phone"
+        />
       </div>
-    </app-ui-animated-dialog>
+
+      <div dialog-actions class="flex items-center gap-2">
+        <m3-button variant="text" size="sm" (action)="closed.emit()">Cancelar</m3-button>
+        <m3-button variant="filled" size="sm" icon="check" (action)="submit()">
+          Guardar cliente
+        </m3-button>
+      </div>
+    </m3-dialog>
   `,
 })
 export class PosClientModalComponent {
-  isOpen = input.required<boolean>();
-  initialName = input<string>('');
-  errorMessage = input<string>('');
+  readonly isOpen = input.required<boolean>();
+  readonly initialName = input<string>('');
+  readonly errorMessage = input<string>('');
 
-  saved = output<QuickClientPayload>();
-  closed = output<void>();
+  readonly saved = output<QuickClientPayload>();
+  readonly closed = output<void>();
 
-  name = signal('');
-  phone = signal('');
+  readonly name = signal('');
+  readonly phone = signal('');
 
   constructor() {
     effect(() => {

@@ -2,7 +2,7 @@
 
 > Documento técnico de referencia y estudio mediante ingeniería inversa para la **Fase 2B (Migración incremental de módulos de negocio a M3 Expressive)**.
 >
-> **Estado actual:** Fase 2B.1 (**Dashboard + Primitivos Compartidos + Gráficos OKLCH Reactivos**) completada sobre la rama `feat/refactoring-dashboard`.
+> **Estado actual:** Fase 2B.1 (**Dashboard + Primitivos Compartidos + Gráficos OKLCH Reactivos**) y Fase 2B.2 (**Punto de Venta M3 Expressive + Sincronización en Tiempo Real con Dashboard**) completadas sobre la rama `feat/refactoring-dashboard`.
 
 ---
 
@@ -122,9 +122,10 @@ classDiagram
 
 | Métrica | Cierre Fase 2A | Fase 2B.1 (Dashboard) | Observación |
 |---|---|---|---|
-| **Initial Raw Size** | `852.47 kB` | `845.02 kB` | `-7.45 kB` raw al consolidar primitivos compartidos |
-| **Initial Estimated Transfer** | `170.01 kB` | `168.02 kB` | `-1.99 kB` comprimidos |
-| **Lazy chunk `dashboard-page-component`** | — | `46.50 kB` (`12.01 kB` transfer) | Incluye Bento M3, `<m3-card>`, `<m3-chip>`, `<m3-tabs>` con glider GPU, `<m3-linear-progress>`, `<m3-circular-progress>`, `<m3-loading-indicator>` y `<m3-fab>` |
+| **Initial Raw Size** | `852.47 kB` | `841.40 kB` | `-11.07 kB` raw acumulados en Fase 2B |
+| **Initial Estimated Transfer** | `170.01 kB` | `167.77 kB` | `-2.24 kB` comprimidos |
+| **Lazy chunk `dashboard-page-component`** | — | `41.04 kB` (`10.45 kB` transfer) | Incluye Bento M3, `<m3-card>`, `<m3-chip>`, `<m3-tabs>` con glider GPU y transición direccional Shared-Axis X |
+| **Lazy chunk `pos-page-component`** | `65.43 kB` | `98.04 kB` (`22.64 kB` transfer) | Edición Retail M3 Expressive completa: catálogo editorial `4:5`, Nota Comercial con canal/comprobante/descuentos reales, selector Hero Talla→Color, Pasarela de Cobro en 3 fases y Container Transform en los 4 diálogos |
 | **Errores / Warnings nuevos** | `0` | `0` | Sin avisos de presupuesto CSS ni de compilación |
 
 ### 5.2 Suite de pruebas unitarias (`npx ng test --watch=false`)
@@ -133,7 +134,59 @@ classDiagram
 |---|---|---|---|
 | **Base Fase 0 + 1 + 2A (Dominio, Shell, Kit M3)** | 28 | 160 | 160/160 PASS |
 | **Nuevos Tests Fase 2B.1 (`dashboard-page.component.spec.ts` + `period-selector.component.spec.ts`)** | 2 | 7 | 7/7 PASS |
-| **TOTAL VERIFICADO** | **30** | **167** | **167/167 PASS** |
+| **Nuevos Tests Fase 2B.2 (`pos.facade.spec.ts` ampliado + `ui-ticket.component.spec.ts`)** | 1 nuevo + 1 ampliado | 7 | 7/7 PASS |
+| **TOTAL VERIFICADO** | **31** | **174** | **174/174 PASS** |
+
+---
+
+## 7. Fase 2B.2 — Punto de Venta M3 Expressive y Sincronización en Tiempo Real con Dashboard
+
+### 7.1 Alcance y Correcciones Críticas
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Sync Tiempo Real POS ↔ Dashboard** | `DashboardService` añade `refreshSilent()`, `isRefreshing`, `lastSyncedAt` y `BroadcastChannel('denraf-sales-sync')`; `SalesService.createVenta()` y `cancelSale()` disparan `notifySalesChanged()` actualizando el Dashboard en la misma pestaña y en cualquier pestaña/monitor abierto | `src/app/core/services/dashboard.service.ts`, `src/app/core/services/sales.service.ts` |
+| **Facade POS Blindado** | Canales de venta (`Tienda · Feria · Envío`), comprobante (`Nota de Venta · Boleta`), descuentos porcentuales reales (`0/-5/-10/-15%`) enviados en `VentaRequest.discount`, 4 métodos (`Efectivo`, `Yape`, `Plin`, `Tarjeta`), billetes inteligentes (`smartCashBills > total` + `+10/+20`), stock restante en vivo por producto y variante, snapshot `lastCompletedSale` con `saleNumber` real del backend y bloqueo `isSubmitting` anti doble `POST /ventas` | `src/app/features/pos/application/pos.facade.ts` |
+| **Pasarela de Cobro M3 en 3 Fases** | `PosCheckoutDialogComponent` (`<m3-dialog [managedClose]="true">`, sin borde externo, `448px` / `410px`) con: **Fase 1** Pasarela sobre aureolas monocromáticas OKLCH derivadas únicamente de `--seed-hue` + fade puro `.pos-soft-fade` (cero flash de scrollbar al abrir) + método de pago + efectivo/vuelto; **Fase 2** Procesando con snapshot congelado (sin flash `S/ 0.00`), aureolas turbo (`.pos-aurora-turbo`) y `<m3-loading-indicator>` de 7 polígonos; **Fase 3** Comprobante boutique moderno con `VENTA COMPLETADA`, `saleNumber` real, QR, WhatsApp e impresión térmica 80mm vía iframe aislado (sin recortes de `<dialog>` Top Layer) | `src/app/features/pos/ui/pos-checkout-dialog/pos-checkout-dialog.component.ts` |
+| **Selector Vertical Talla × Color (Cero Saltos)** | `PosVariantModalComponent` sin borde externo (foto `3:4` edge-to-edge en escritorio / miniatura compacta en móvil), orden canónico de tallas (`XS → XXL`), matriz fija de todos los colores con swatches reales (atenuando combinaciones no disponibles sin cambiar la altura del diálogo) y nota opcional por prenda | `src/app/features/pos/ui/pos-variant-modal/pos-variant-modal.component.ts` |
+| **Catálogo `4:5`, Container Transform y Móvil Limpio** | Cards verticales `aspect-[4/5]` con toque directo (`2` cols móvil, `3–5` escritorio), M3 Container Transform vía `StageOverlayService` + `view-transition-name` en los 4 disparadores de diálogo (`Card → Variantes`, `Cobrar → Pasarela`, `Atajos`, `Vaciar`), Nota Comercial única sin duplicación, `<m3-tabs>` móvil (`Catálogo | Nota`) con glider GPU y barra `Ver Nota`, más eliminación de la cabecera móvil en `MainLayoutComponent` (+56px verticales, utilidades en Bottom Sheet `Más`) | `src/app/features/pos/pos-page/pos-page.component.*`, `src/styles.css`, `src/app/layout/main-layout.component.html` |
+| **Ticket M3 Reimpresión Seguro** | Migrado a `<m3-dialog variant="expressive" [managedClose]="true">` con `mode="checkout" | "reprint"` manteniendo compatibilidad con Historial de Ventas | `src/app/shared/ui/ui-ticket/ui-ticket.component.ts` |
+
+### 7.2 Flujo en Tiempo Real POS → Dashboard
+
+```mermaid
+sequenceDiagram
+  participant Cashier as Cajero (POS)
+  participant Facade as PosFacade
+  participant Sales as SalesService
+  participant API as Spring Boot API
+  participant Dash as DashboardService
+  participant BC as BroadcastChannel (denraf-sales-sync)
+  participant Tab2 as Dashboard (Otra pestaña / mismo tab)
+
+  Cashier->>Facade: Confirmar venta (isSubmitting = true)
+  Facade->>Sales: createVenta(ventaRequest)
+  Sales->>API: POST /ventas
+  API-->>Sales: VentaResponse (201)
+  Sales->>Dash: notifySalesChanged()
+  Dash->>BC: postMessage({ type: 'sales-changed' })
+  Dash->>API: GET /dashboard (refreshSilent)
+  BC-->>Tab2: onmessage('sales-changed')
+  Tab2->>API: GET /dashboard (refreshSilent)
+  API-->>Tab2: DashboardResponse actualizado en vivo
+```
+
+### 7.3 ADRs Fase 2B.2
+
+#### ADR-21: Sincronización POS ↔ Dashboard por Señales + `BroadcastChannel` Nativo
+- **Contexto:** Al completar o anular ventas, el Dashboard quedaba con métricas desactualizadas tanto al navegar dentro de la misma pestaña como en escenarios de doble pantalla (POS + Dashboard abiertos en paralelo).
+- **Decisión:** Conectar `SalesService` con `DashboardService.notifySalesChanged()`, combinando recarga silenciosa en memoria (`refreshSilent()` sin flashear skeletons) y difusión nativa `BroadcastChannel('denraf-sales-sync')` con limpieza en `DestroyRef`.
+- **Consecuencias:** Actualización inmediata en tiempo real sin polling periódico ni cambios en backend, manteniendo `0` dependencias externas.
+
+#### ADR-22: Modo Explícito `checkout | reprint` en `UiTicketComponent`
+- **Contexto:** `UiTicketComponent` es consumido tanto en caja (`PosPageComponent`) como en reimpresión (`SalesHistoryComponent`), y previamente disparaba `closeTicket` (cobro) al hacer clic en el backdrop.
+- **Decisión:** Migrar el recibo a `<m3-dialog [managedClose]="true">` con `mode: 'checkout' | 'reprint'` (default `'reprint'`), garantizando que en `checkout` cualquier cierre por backdrop/Escape emita únicamente `cancelTicket` y que el botón de confirmación quede bloqueado mientras `submitting` sea `true`.
+- **Consecuencias:** Elimina cobros accidentales y envíos duplicados a `POST /ventas` sin romper la reimpresión desde el historial de ventas.
 
 ---
 

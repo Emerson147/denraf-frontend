@@ -88,6 +88,7 @@ const MOCK_DASHBOARD: DashboardResponse = {
 describe('DashboardPageComponent (M3 Expressive Bento)', () => {
   let dashboardDataSignal: ReturnType<typeof signal<DashboardResponse | null>>;
   let isLoadingSignal: ReturnType<typeof signal<boolean>>;
+  let isRefreshingSignal: ReturnType<typeof signal<boolean>>;
   let errorSignal: ReturnType<typeof signal<string | null>>;
   let fetchSpy: ReturnType<typeof vi.fn>;
   let refreshSpy: ReturnType<typeof vi.fn>;
@@ -96,6 +97,7 @@ describe('DashboardPageComponent (M3 Expressive Bento)', () => {
     vi.stubGlobal('localStorage', createMemoryStorage());
     dashboardDataSignal = signal<DashboardResponse | null>(null);
     isLoadingSignal = signal(false);
+    isRefreshingSignal = signal(false);
     errorSignal = signal<string | null>(null);
     fetchSpy = vi.fn().mockResolvedValue(undefined);
     refreshSpy = vi.fn().mockResolvedValue(undefined);
@@ -109,6 +111,7 @@ describe('DashboardPageComponent (M3 Expressive Bento)', () => {
           useValue: {
             dashboardData: dashboardDataSignal,
             isLoading: isLoadingSignal,
+            isRefreshing: isRefreshingSignal,
             error: errorSignal,
             fetchDashboardData: fetchSpy,
             refresh: refreshSpy,

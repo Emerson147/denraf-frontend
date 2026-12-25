@@ -1,0 +1,676 @@
+<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
+  <!-- Compact M3 Expressive Header -->
+  <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+    <app-ui-page-header
+      [compact]="true"
+      title="Metas y Logros"
+      [subtitle]="headerSubtitle()"
+      materialIcon="emoji_events"
+    />
+
+    <div class="flex flex-wrap items-center gap-2">
+      <m3-button
+        variant="tonal"
+        size="sm"
+        icon="refresh"
+        [iconOnly]="true"
+        [loading]="loading() || refreshing()"
+        ariaLabel="Actualizar metas y logros"
+        (action)="refreshData()"
+      />
+
+      @if (isAdmin()) {
+        <m3-button
+          variant="filled"
+          size="sm"
+          icon="add"
+          [viewTransitionName]="activeVt() === 'goal-form-transform' && !formOpen() ? 'goal-form-transform' : null"
+          [invisible]="formOpen()"
+          (action)="openGoalModal()"
+        >
+          Nueva Meta
+        </m3-button>
+      }
+    </div>
+  </header>
+
+  @if (loading() && gamification.allGoals().length === 0 && gamification.allAchievements().length === 0) {
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <div class="xl:col-span-4 space-y-4">
+        <app-ui-skeleton variant="card" class="h-80" />
+        <app-ui-skeleton variant="card" class="h-56" />
+      </div>
+      <div class="xl:col-span-8 space-y-4">
+        <app-ui-skeleton variant="card" class="h-44" />
+        <app-ui-skeleton variant="card" class="h-72" />
+      </div>
+    </div>
+  } @else if (error() && gamification.allGoals().length === 0) {
+    <m3-card variant="filled" surface="low" padding="lg">
+      <div role="alert" class="py-10 flex flex-col items-center text-center gap-3">
+        <span class="material-symbols-rounded text-4xl text-error">cloud_off</span>
+        <p class="text-sm font-bold text-main">{{ error() }}</p>
+        <m3-button variant="filled" size="sm" icon="refresh" (action)="refreshData()">
+          Reintentar
+        </m3-button>
+      </div>
+    </m3-card>
+  } @else {
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- ASYMMETRIC GAMIFICATION STUDIO (4 COLS PASSPORT · 8 COLS MISSIONS) -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <!-- ─────────────────────────────────────────────────────────────── -->
+      <!-- LEFT STICKY RAIL: CAREER PASSPORT + LIVE TEAM PODIUM            -->
+      <!-- ─────────────────────────────────────────────────────────────── -->
+      <aside class="xl:col-span-4 xl:sticky xl:top-5 space-y-4">
+        <!-- Career Passport Card with Radial Level Ring -->
+        <section class="passport-card relative overflow-hidden">
+          <div class="passport-glow" aria-hidden="true"></div>
+
+          @if (loading() || refreshing()) {
+            <div class="absolute top-0 inset-x-0 z-20">
+              <m3-linear-progress [value]="null" [wavy]="true" size="sm" ariaLabel="Sincronizando progreso" />
+            </div>
+          }
+
+          <div class="relative z-10 flex flex-col items-center text-center">
+            <span class="eyebrow">Pasaporte del Vendedor</span>
+
+            <!-- Radial SVG Level Ring -->
+            <div class="level-ring-wrap mt-3">
+              <svg class="level-ring-svg" viewBox="0 0 124 124" role="img" [attr.aria-label]="'Nivel ' + levelMetrics().level + ', ' + levelMetrics().progressPercent + '% completado'">
+                <circle class="level-ring-track" cx="62" cy="62" r="52" />
+                <circle
+                  class="level-ring-fill"
+                  cx="62"
+                  cy="62"
+                  r="52"
+                  [attr.stroke-dasharray]="levelRingCircumference"
+                  [attr.stroke-dashoffset]="levelRingOffset()"
+                />
+              </svg>
+              <div class="level-ring-core">
+                <span class="text-[10px] font-bold uppercase tracking-widest text-muted">Nivel</span>
+                <span class="text-3xl font-display font-extrabold text-main leading-none tabular-nums">
+                  {{ levelMetrics().level }}
+                </span>
+                <span class="text-[11px] font-bold text-primary tabular-nums mt-0.5">
+                  {{ levelMetrics().progressPercent }}%
+                </span>
+              </div>
+            </div>
+
+            <p class="text-2xl font-display font-extrabold text-main tabular-nums mt-2.5">
+              {{ levelMetrics().totalPoints | number }} <span class="text-xs font-bold text-muted">pts XP</span>
+            </p>
+            <p class="text-xs text-muted mt-0.5 tabular-nums">
+              Faltan <strong class="text-main">{{ levelMetrics().pointsToNextLevel | number }} pts</strong> para Nivel {{ levelMetrics().level + 1 }}
+            </p>
+
+            <!-- 7-Day Rolling Streak Strip -->
+            <div class="streak-box w-full mt-4">
+              <div class="flex items-center justify-between text-xs mb-2.5">
+                <span class="font-bold text-main">
+                  Racha: {{ gamification.stats().currentStreak }}
+                  {{ gamification.stats().currentStreak === 1 ? 'día' : 'días' }}
+                </span>
+                <span class="text-[11px] text-muted tabular-nums">
+                  Récord {{ gamification.stats().longestStreak }}d
+                </span>
+              </div>
+
+              <div class="grid grid-cols-7 gap-1.5">
+                @for (day of streakDays(); track day.key) {
+                  <div class="streak-day" [class.streak-day--lit]="day.lit" [class.streak-day--today]="day.isToday">
+                    <span class="streak-dot">
+                      @if (day.lit) {
+                        <span class="material-symbols-rounded text-[13px]">local_fire_department</span>
+                      }
+                    </span>
+                    <span class="text-[10px] font-bold">{{ day.label }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Compact Career Totals -->
+            <div class="grid grid-cols-2 gap-2 w-full mt-3">
+              <div class="passport-stat">
+                <span class="eyebrow">Facturado</span>
+                <p class="text-base font-display font-extrabold text-ok tabular-nums mt-0.5">
+                  S/ {{ gamification.stats().totalRevenueGenerated | number:'1.0-0' }}
+                </p>
+              </div>
+              <div class="passport-stat">
+                <span class="eyebrow">Ventas</span>
+                <p class="text-base font-display font-extrabold text-main tabular-nums mt-0.5">
+                  {{ gamification.stats().totalSalesCompleted }} cerradas
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Live Team Podium (Always Visible Right Beside Missions) -->
+        <m3-card variant="filled" surface="low" padding="md">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="podium-icon">
+                <span class="material-symbols-rounded text-[18px]">leaderboard</span>
+              </span>
+              <div>
+                <h2 class="text-sm font-display font-bold text-main">Podio del Equipo</h2>
+                <p class="text-[11px] text-muted">{{ currentMonthLabel() }}</p>
+              </div>
+            </div>
+            <span class="pill pill--flat">{{ leaderboard().length }}</span>
+          </div>
+
+          <div class="space-y-2">
+            @for (entry of leaderboard(); track entry.userId) {
+              <div
+                class="rank-row"
+                [class.rank-row--first]="entry.rank === 1"
+                [class.rank-row--me]="entry.isCurrentUser && entry.rank !== 1"
+              >
+                <span
+                  class="rank-medal"
+                  [class.rank-medal--gold]="entry.rank === 1"
+                  [class.rank-medal--silver]="entry.rank === 2"
+                  [class.rank-medal--bronze]="entry.rank === 3"
+                >
+                  #{{ entry.rank }}
+                </span>
+
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-main truncate">{{ entry.userName }}</span>
+                    @if (entry.isCurrentUser) {
+                      <span class="pill pill--pri pill--xs">Tú</span>
+                    }
+                    @if (entry.streak > 0) {
+                      <span class="text-[10px] font-bold text-warn flex items-center tabular-nums">
+                        <span class="material-symbols-rounded text-[12px]">local_fire_department</span>
+                        {{ entry.streak }}d
+                      </span>
+                    }
+                  </div>
+                  <div class="flex items-center gap-2 mt-1">
+                    <div class="mini-bar flex-1">
+                      <div class="mini-bar-fill" [style.width.%]="entry.pointsSharePercent"></div>
+                    </div>
+                    <span class="text-[10px] text-muted tabular-nums shrink-0">
+                      S/ {{ entry.totalRevenue | number:'1.0-0' }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="text-right shrink-0 tabular-nums">
+                  <p class="text-sm font-display font-extrabold text-main leading-none">{{ entry.points | number }}</p>
+                  <p class="text-[9px] font-bold uppercase tracking-wider text-muted mt-0.5">pts</p>
+                </div>
+              </div>
+            } @empty {
+              <p class="py-6 text-center text-xs text-muted">Sin participantes aún</p>
+            }
+          </div>
+        </m3-card>
+      </aside>
+
+      <!-- ─────────────────────────────────────────────────────────────── -->
+      <!-- RIGHT STAGE: ACTIVE MISSIONS + CHROMATIC TROPHY CASE            -->
+      <!-- ─────────────────────────────────────────────────────────────── -->
+      <div class="xl:col-span-8 space-y-5 min-w-0">
+        <!-- SECTION 1: MISIONES COMERCIALES -->
+        <section class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div>
+              <h2 class="text-base sm:text-lg font-display font-bold text-main tracking-tight">
+                Misiones Comerciales
+              </h2>
+              <p class="text-xs text-muted">
+                Seguimiento automático por cada venta registrada en caja
+              </p>
+            </div>
+
+            <div class="compact-filter-chips flex flex-wrap items-center gap-1.5">
+              <m3-chip
+                type="filter"
+                icon="flag"
+                [count]="gamification.activeGoals().length"
+                [selected]="goalFilter() === 'active'"
+                (action)="setGoalFilter('active')"
+              >
+                Activas
+              </m3-chip>
+              <m3-chip
+                type="filter"
+                icon="verified"
+                [count]="gamification.completedGoals().length"
+                [selected]="goalFilter() === 'completed'"
+                (action)="setGoalFilter('completed')"
+              >
+                Completadas
+              </m3-chip>
+              <m3-chip
+                type="filter"
+                icon="apps"
+                [count]="gamification.allGoals().length"
+                [selected]="goalFilter() === 'all'"
+                (action)="setGoalFilter('all')"
+              >
+                Todas
+              </m3-chip>
+            </div>
+          </div>
+
+          <div [style.view-transition-name]="activeStageVt() === 'goals-missions-stage' ? 'goals-missions-stage' : null">
+          @if (filteredGoals().length > 0) {
+            <div
+              class="grid grid-cols-1 gap-3.5"
+              [class.md:grid-cols-2]="filteredGoals().length > 1"
+            >
+              @for (goal of filteredGoals(); track goal.id) {
+                @let pct = goalProgress(goal.current, goal.target);
+                @let nearOrDone = goal.status === 'completed' || pct >= 80;
+                <div class="mission-card" [class.mission-card--hot]="nearOrDone">
+                  <div class="flex items-center justify-between gap-4">
+                    <div class="min-w-0 flex-1 space-y-2">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="pill pill--flat">{{ typeLabel(goal.type) }}</span>
+                        <span
+                          class="pill"
+                          [class.pill--up]="goal.status === 'completed'"
+                          [class.pill--pri]="goal.status === 'active'"
+                          [class.pill--flat]="goal.status !== 'active' && goal.status !== 'completed'"
+                        >
+                          {{ remainingDaysLabel(goal) }}
+                        </span>
+                        @if (goal.reward) {
+                          <span class="pill pill--warn">
+                            <span class="material-symbols-rounded text-[13px]">redeem</span>
+                            {{ goal.reward }}
+                          </span>
+                        }
+                      </div>
+
+                      <div>
+                        <h3 class="text-base font-display font-bold text-main truncate">
+                          {{ goal.title }}
+                        </h3>
+                        <p class="text-xs text-muted mt-0.5">{{ goal.description }}</p>
+                      </div>
+
+                      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs tabular-nums">
+                        <span class="font-extrabold text-main">
+                          {{ formatMetric(goal.current, goal.metric) }}
+                          <span class="font-normal text-muted">/ {{ formatMetric(goal.target, goal.metric) }}</span>
+                        </span>
+                        <span
+                          class="font-bold"
+                          [class.text-ok]="nearOrDone"
+                          [class.text-primary]="!nearOrDone"
+                        >
+                          {{ remainingAmountLabel(goal) }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Circular Mission Gauge + Admin Delete -->
+                    <div class="flex flex-col items-center gap-1.5 shrink-0">
+                      <div class="mission-ring-wrap">
+                        <svg class="mission-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+                          <circle class="mission-ring-track" cx="32" cy="32" r="26" />
+                          <circle
+                            class="mission-ring-fill"
+                            [class.mission-ring-fill--ok]="nearOrDone"
+                            cx="32"
+                            cy="32"
+                            r="26"
+                            [attr.stroke-dasharray]="missionRingCircumference"
+                            [attr.stroke-dashoffset]="missionRingOffset(pct)"
+                          />
+                        </svg>
+                        <span
+                          class="mission-ring-val"
+                          [class.text-ok]="nearOrDone"
+                          [class.text-main]="!nearOrDone"
+                        >
+                          {{ pct }}%
+                        </span>
+                      </div>
+
+                      @if (isAdmin()) {
+                        <m3-button
+                          variant="text"
+                          size="xs"
+                          icon="delete"
+                          [iconOnly]="true"
+                          ariaLabel="Eliminar meta"
+                          [viewTransitionName]="activeVt() === 'goal-delete-transform' && activeDeleteTriggerId() === goal.id && !goalToDelete() ? 'goal-delete-transform' : null"
+                          [invisible]="!!goalToDelete() && activeDeleteTriggerId() === goal.id"
+                          (action)="requestDeleteGoal(goal)"
+                        />
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <m3-card variant="filled" surface="low" padding="md">
+              <app-ui-empty-state
+                icon="flag"
+                [title]="goalFilter() === 'completed' ? 'Aún no hay metas completadas' : 'Sin metas en esta vista'"
+                [description]="goalFilter() === 'completed' ? 'Cada meta que llegue al 100% quedará guardada en tu historial.' : 'Asigna una misión semanal o mensual para impulsar las ventas del equipo.'"
+                [actionLabel]="isAdmin() ? 'Crear nueva meta' : ''"
+                actionIcon="add"
+                (actionClick)="openGoalModal()"
+              />
+            </m3-card>
+          }
+          </div>
+        </section>
+
+        <!-- SECTION 2: VITRINA DE GALARDONES (CHROMATIC TIER TROPHY CASE) -->
+        <section class="space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base sm:text-lg font-display font-bold text-main tracking-tight">
+                  Vitrina de Galardones
+                </h2>
+                <span class="pill pill--warn">
+                  {{ gamification.unlockedAchievements().length }} / {{ gamification.allAchievements().length }}
+                  ({{ achievementCompletionPercent() }}%)
+                </span>
+              </div>
+              <p class="text-xs text-muted mt-0.5">
+                Medallas por hitos de ventas, facturación y constancia
+              </p>
+            </div>
+
+            <div class="compact-filter-chips flex flex-wrap items-center gap-1.5">
+              <m3-chip
+                type="filter"
+                icon="apps"
+                [count]="gamification.allAchievements().length"
+                [selected]="achievementFilter() === 'all'"
+                (action)="setAchievementFilter('all')"
+              >
+                Todos
+              </m3-chip>
+              <m3-chip
+                type="filter"
+                icon="verified"
+                [count]="gamification.unlockedAchievements().length"
+                [selected]="achievementFilter() === 'unlocked'"
+                (action)="setAchievementFilter('unlocked')"
+              >
+                Desbloqueados
+              </m3-chip>
+              <m3-chip
+                type="filter"
+                icon="hourglass_top"
+                [count]="gamification.lockedAchievements().length"
+                [selected]="achievementFilter() === 'locked'"
+                (action)="setAchievementFilter('locked')"
+              >
+                En progreso
+              </m3-chip>
+            </div>
+          </div>
+
+          <!-- Next Achievement Spotlight (Closest Locked Trophy) -->
+          @if (nextAchievementSpotlight(); as nextAch) {
+            @let nextPct = achievementProgress(nextAch.progress, nextAch.requirement);
+            <div class="spotlight-card" [ngClass]="tierClass(nextAch.tier)">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="trophy-emblem trophy-emblem--lg">
+                    <span class="material-symbols-rounded text-[24px]">{{ nextAch.icon }}</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="eyebrow">Próximo galardón a desbloquear</span>
+                      <span class="tier-chip">{{ badgeTierLabel(nextAch.tier) }}</span>
+                    </div>
+                    <p class="text-sm font-display font-bold text-main truncate mt-0.5">
+                      {{ nextAch.title }} · <span class="text-muted font-medium">{{ nextAch.description }}</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0 tabular-nums">
+                  <div class="w-28 sm:w-32 space-y-1">
+                    <div class="mini-bar">
+                      <div class="mini-bar-fill mini-bar-fill--tier" [style.width.%]="nextPct"></div>
+                    </div>
+                    <p class="text-[10px] text-muted text-right">
+                      {{ nextAch.progress | number }} / {{ nextAch.requirement | number }} ({{ nextPct }}%)
+                    </p>
+                  </div>
+                  <span class="pill pill--pri">+{{ nextAch.points }} pts</span>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- Trophy Grid -->
+          <div [style.view-transition-name]="activeStageVt() === 'goals-trophies-stage' ? 'goals-trophies-stage' : null">
+          @if (filteredAchievements().length > 0) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              @for (ach of filteredAchievements(); track ach.id) {
+                @let achPct = achievementProgress(ach.progress, ach.requirement);
+                <article
+                  class="trophy-tile"
+                  [ngClass]="tierClass(ach.tier)"
+                  [class.trophy-tile--unlocked]="ach.unlocked"
+                  [class.trophy-tile--locked]="!ach.unlocked"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="trophy-emblem">
+                      <span class="material-symbols-rounded text-[21px]">{{ ach.icon }}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="tier-chip">{{ badgeTierLabel(ach.tier) }}</span>
+                      <span class="xp-chip">+{{ ach.points }}</span>
+                    </div>
+                  </div>
+
+                  <div class="mt-3 flex-1">
+                    <h3 class="text-sm font-display font-bold text-main truncate">{{ ach.title }}</h3>
+                    <p class="text-xs text-muted mt-0.5 line-clamp-2">{{ ach.description }}</p>
+                  </div>
+
+                  <div class="mt-3 pt-2.5 border-t border-outline-sub/30">
+                    @if (ach.unlocked) {
+                      <p class="text-[11px] font-semibold text-ok flex items-center gap-1.5">
+                        <span class="earned-dot" aria-hidden="true"></span>
+                        Obtenido el {{ formatUnlockedDate(ach.unlockedAt) }}
+                      </p>
+                    } @else {
+                      <div class="space-y-1">
+                        <div class="mini-bar">
+                          <div class="mini-bar-fill mini-bar-fill--tier" [style.width.%]="achPct"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-muted tabular-nums">
+                          <span>{{ ach.progress | number }} / {{ ach.requirement | number }}</span>
+                          <span class="font-bold text-main">{{ achPct }}%</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <m3-card variant="filled" surface="low" padding="md">
+              <app-ui-empty-state
+                icon="emoji_events"
+                title="Sin galardones en este filtro"
+                description="Sigue cerrando ventas para desbloquear nuevos trofeos y subir de nivel."
+              />
+            </m3-card>
+          }
+          </div>
+        </section>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <!-- ADMIN DIALOG: ASIGNAR NUEVA META (M3 EXPRESSIVE + CONTAINER VT)    -->
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <m3-dialog
+    variant="expressive"
+    size="md"
+    tone="primary"
+    [open]="formOpen()"
+    [managedClose]="true"
+    [viewTransitionName]="activeVt() === 'goal-form-transform' && formOpen() ? 'goal-form-transform' : null"
+    icon="campaign"
+    headline="Asignar Nueva Meta"
+    ariaDescription="Define un objetivo medible para el equipo comercial con seguimiento automático."
+    (closeRequested)="closeGoalModal()"
+  >
+    <div class="space-y-4">
+      @if (formError()) {
+        <div role="alert" class="form-error-banner">
+          <span class="material-symbols-rounded text-[18px]">error</span>
+          <span>{{ formError() }}</span>
+        </div>
+      }
+
+      <div class="space-y-1.5">
+        <span class="eyebrow block">Vendedor a evaluar *</span>
+        <div class="flex flex-wrap gap-1.5">
+          @for (entry of leaderboard(); track entry.userId) {
+            <m3-chip
+              type="filter"
+              [selected]="formUserId() === entry.userId"
+              (action)="formUserId.set(entry.userId)"
+            >
+              {{ entry.userName }}
+            </m3-chip>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="space-y-1.5">
+          <span class="eyebrow block">Período</span>
+          <m3-button-group
+            [options]="periodOptions"
+            [value]="[formType()]"
+            size="sm"
+            variant="connected"
+            ariaLabel="Período de la meta"
+            (selectionChange)="onFormPeriodChange($event)"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="eyebrow block">Métrica</span>
+          <m3-button-group
+            [options]="metricOptions"
+            [value]="[formMetric()]"
+            size="sm"
+            variant="connected"
+            ariaLabel="Métrica de la meta"
+            (selectionChange)="onFormMetricChange($event)"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+        <div class="sm:col-span-8">
+          <m3-text-field
+            label="Título de la meta *"
+            placeholder="Ej. Sprint de Fin de Semana"
+            leadingIcon="flag"
+            [value]="formTitle()"
+            (valueChange)="formTitle.set($event)"
+          />
+        </div>
+        <div class="sm:col-span-4">
+          <m3-text-field
+            [label]="formMetric() === 'revenue' ? 'Objetivo (S/) *' : 'Objetivo (#) *'"
+            type="number"
+            [placeholder]="formMetric() === 'revenue' ? '2500' : '15'"
+            [value]="formTarget()"
+            (valueChange)="formTarget.set($event)"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <m3-text-field
+          label="Descripción (opcional)"
+          placeholder="Ej. Cerrar ventas en feria Acobamba"
+          leadingIcon="notes"
+          [value]="formDescription()"
+          (valueChange)="formDescription.set($event)"
+        />
+        <m3-text-field
+          label="Recompensa (opcional)"
+          placeholder="Ej. Bono S/ 100"
+          leadingIcon="redeem"
+          [value]="formReward()"
+          (valueChange)="formReward.set($event)"
+        />
+      </div>
+    </div>
+
+    <div dialog-actions class="flex items-center justify-end gap-2">
+      <m3-button variant="text" size="sm" [disabled]="isSubmitting()" (action)="closeGoalModal()">
+        Cancelar
+      </m3-button>
+      <m3-button
+        variant="filled"
+        size="sm"
+        icon="check"
+        [loading]="isSubmitting()"
+        (action)="saveGoal()"
+      >
+        Crear Meta
+      </m3-button>
+    </div>
+  </m3-dialog>
+
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <!-- ADMIN DIALOG: CONFIRMAR ELIMINACIÓN DE META                        -->
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <m3-dialog
+    variant="basic"
+    size="sm"
+    tone="error"
+    [open]="!!goalToDelete()"
+    [managedClose]="true"
+    [viewTransitionName]="activeVt() === 'goal-delete-transform' && !!goalToDelete() ? 'goal-delete-transform' : null"
+    icon="delete_forever"
+    headline="Eliminar meta"
+    [ariaDescription]="'Se eliminará permanentemente «' + (goalToDelete()?.title ?? '') + '». Esta acción no se puede deshacer.'"
+    (closeRequested)="cancelDeleteGoal()"
+  >
+    <p class="text-sm text-muted leading-relaxed">
+      Se eliminará permanentemente <strong class="text-main">{{ goalToDelete()?.title }}</strong>. Esta acción no se puede deshacer.
+    </p>
+
+    <div dialog-actions class="flex items-center justify-end gap-2">
+      <m3-button variant="text" size="sm" [disabled]="isDeleting()" (action)="cancelDeleteGoal()">
+        Cancelar
+      </m3-button>
+      <m3-button
+        variant="filled"
+        size="sm"
+        icon="delete"
+        [loading]="isDeleting()"
+        (action)="confirmDeleteGoal()"
+      >
+        Eliminar
+      </m3-button>
+    </div>
+  </m3-dialog>
+</div>

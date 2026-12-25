@@ -50,6 +50,7 @@ export interface Period {
         aria-label="Seleccionar rango de fechas personalizado"
         [title]="selectedPeriod() === 'custom' ? customRangePreview() : 'Rango personalizado'"
         [style.view-transition-name]="activeVt() === 'period-range-transform' && !showCustomPicker() ? 'period-range-transform' : null"
+        [class.invisible]="showCustomPicker()"
         class="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-full grid place-items-center border state-layer focus-ring-m3 cursor-pointer m3-transition-fast"
         [class]="selectedPeriod() === 'custom' || showCustomPicker()
           ? 'bg-sec-box text-on-sec-box border-primary/40'

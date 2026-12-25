@@ -361,14 +361,8 @@
         <!-- ╚═══════════════════════════╝ -->
         @if (activeTab() === 'appearance') {
           <div class="m3-anim-fade-through space-y-8">
-            <!-- Hero Mesh + GPU Aurora + Live 7-Polygon Morphing Indicator -->
-            <div class="hero-mesh-m3 m3-aurora-glow rounded-m3-xl border border-outline-sub p-5 sm:p-6">
-              <div class="m3-aurora-layer" aria-hidden="true">
-                <span class="m3-aurora-orb m3-aurora-orb-1"></span>
-                <span class="m3-aurora-orb m3-aurora-orb-2"></span>
-                <span class="m3-aurora-orb m3-aurora-orb-3"></span>
-              </div>
-
+            <!-- Executive M3 Studio Header (crisp tonal surface, zero aurora glare) -->
+            <div class="rounded-m3-xl bg-surface-low border border-outline-sub p-5 sm:p-6">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-center gap-4">
                   <m3-loading-indicator
@@ -386,7 +380,7 @@
                     </p>
                   </div>
                 </div>
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-m3-full bg-surface-high/90 text-main border border-outline-sub text-xs font-mono font-semibold self-start sm:self-auto">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-m3-full bg-surface-high text-main border border-outline-sub text-xs font-mono font-semibold self-start sm:self-auto">
                   <span class="material-symbols-rounded text-sm text-primary" aria-hidden="true">auto_awesome</span>
                   H {{ themeService.currentHue() }}° · C {{ themeService.seedChroma() }}
                 </span>

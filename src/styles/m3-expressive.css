@@ -118,8 +118,17 @@
 }
 
 /* Bidirectional Liquid Circular Dark/Light Theme Reveal (Telegram-style expand & retract) */
-html.theme-transition .m3-aurora-orb {
+/* Freeze DOM CSS transitions, animations & non-root VT names during capture/reveal so legacy
+   `transition-colors duration-300` views snap instantaneously at t=0 and never re-rasterize per frame */
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: none !important;
   animation-play-state: paused !important;
+}
+
+html.theme-transition body * {
+  view-transition-name: none !important;
 }
 
 html.theme-transition::view-transition-group(root) {
@@ -130,7 +139,7 @@ html.theme-transition::view-transition-image-pair(root) {
   isolation: isolate;
 }
 
-/* Light -> Dark: new dark layer expands smoothly outward from the button center */
+/* Light -> Dark: new dark layer expands smoothly outward from the icon center */
 html.theme-transition.theme-to-dark::view-transition-old(root),
 html.theme-transition:not(.theme-to-light)::view-transition-old(root) {
   z-index: 1;
@@ -142,10 +151,10 @@ html.theme-transition.theme-to-dark::view-transition-new(root),
 html.theme-transition:not(.theme-to-light)::view-transition-new(root) {
   z-index: 9999;
   mix-blend-mode: normal;
-  animation: circle-reveal 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: circle-reveal 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Dark -> Light: old dark layer retracts smoothly back into the button center */
+/* Dark -> Light: old dark layer retracts smoothly back into the icon center */
 html.theme-transition.theme-to-light::view-transition-new(root) {
   z-index: 1;
   animation: none;
@@ -155,7 +164,7 @@ html.theme-transition.theme-to-light::view-transition-new(root) {
 html.theme-transition.theme-to-light::view-transition-old(root) {
   z-index: 9999;
   mix-blend-mode: normal;
-  animation: circle-retract 580ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: circle-retract 500ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
 @keyframes circle-reveal {

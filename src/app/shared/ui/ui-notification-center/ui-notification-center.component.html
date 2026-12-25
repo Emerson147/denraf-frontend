@@ -2,19 +2,20 @@
      🔔 NOTIFICATION CENTER — Bell + Slide-Over Panel
      ═══════════════════════════════════════════ -->
 
-<!-- Bell Button (always visible) -->
+<!-- Bell Button (always visible, M3 Expressive rounded style) -->
 <button
   type="button"
   (click)="togglePanel()"
-  class="relative h-9 w-9 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800/60 flex items-center justify-center text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 transition-all"
-  [class.bg-stone-100]="panelOpen() && !isDarkMode()"
-  [class.dark:bg-stone-800]="panelOpen() && isDarkMode()">
-  
-  <span class="material-symbols-outlined text-[19px]">notifications</span>
-  
+  aria-label="Centro de notificaciones"
+  class="relative h-9 w-9 rounded-full flex items-center justify-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
+  [class.bg-sec-box]="panelOpen()"
+  [class.text-on-sec-box]="panelOpen()"
+>
+  <span class="material-symbols-rounded text-[20px]" aria-hidden="true">notifications</span>
+
   <!-- Badge -->
   @if (notificationService.unreadCount() > 0) {
-    <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 ring-2 ring-white dark:ring-stone-900">
+    <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-error text-on-error text-[10px] font-bold rounded-full flex items-center justify-center px-1 ring-2 ring-[var(--md-sys-color-surface)]">
       {{ notificationService.unreadCount() > 99 ? '99+' : notificationService.unreadCount() }}
     </span>
   }

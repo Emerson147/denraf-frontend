@@ -1,41 +1,42 @@
-@keyframes fadeIn {
+/* M3 Expressive Command Palette — Fast Spotlight Spring (Ctrl+K) */
+
+.m3-palette-backdrop {
+  animation: m3PaletteFadeIn var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard) both;
+}
+
+.m3-palette-spring {
+  animation: m3PaletteSpringIn 190ms var(--md-sys-motion-easing-emphasized-decelerate) both;
+  transform-origin: top center;
+}
+
+.m3-palette-row {
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects-duration, 150ms) var(--md-sys-motion-spring-fast-effects),
+    color var(--md-sys-motion-spring-fast-effects-duration, 150ms) var(--md-sys-motion-spring-fast-effects),
+    transform var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-spring-fast-spatial);
+}
+
+@keyframes m3PaletteFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-@keyframes slideDown {
-  from { 
+@keyframes m3PaletteSpringIn {
+  from {
     opacity: 0;
-    transform: translateY(-20px);
+    transform: translateY(-10px) scale(0.96);
   }
-  to { 
+  to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-.animate-fadeIn {
-  animation: fadeIn 0.2s ease-out;
-}
-
-.animate-slideDown {
-  animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgb(214 211 209);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgb(168 162 158);
+@media (prefers-reduced-motion: reduce) {
+  .m3-palette-backdrop,
+  .m3-palette-spring,
+  .m3-palette-row {
+    animation: none;
+    transition: none;
+  }
 }

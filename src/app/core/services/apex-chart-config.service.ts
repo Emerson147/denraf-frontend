@@ -13,7 +13,7 @@ export class ApexChartConfigService {
    * Tema responsivo dark/light con colores stone
    */
   getBaseConfig(): Partial<ApexOptions> {
-    const isDark = this.themeService.darkMode();
+    const isDark = this.themeService.settledDarkMode();
     return {
       chart: {
         type: 'line',
@@ -25,14 +25,12 @@ export class ApexChartConfigService {
         },
         animations: {
           enabled: true,
-          speed: 800,
+          speed: 450,
           animateGradually: {
-            enabled: true,
-            delay: 150
+            enabled: false
           },
           dynamicAnimation: {
-            enabled: true,
-            speed: 350
+            enabled: false
           }
         }
       },
@@ -228,7 +226,7 @@ export class ApexChartConfigService {
     height?: number;
     formatType?: 'currency' | 'quantity';
   }): ApexOptions {
-    const isDark = this.themeService.darkMode();
+    const isDark = this.themeService.settledDarkMode();
     const colors = this.getColors();
     const formatType = options.formatType || 'currency';
     
@@ -479,7 +477,7 @@ export class ApexChartConfigService {
     series: any[];
     height?: number;
   }): ApexOptions {
-    const isDark = this.themeService.darkMode();
+    const isDark = this.themeService.settledDarkMode();
     
     return {
       ...this.getBaseConfig(),

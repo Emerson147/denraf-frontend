@@ -122,18 +122,25 @@ describe('ThemeService (M3 Expressive + Legacy Dark Bridge)', () => {
       service.setDarkMode(true, clickEvent);
       expect(observedClasses[0]).toContain('theme-transition');
       expect(observedClasses[0]).toContain('theme-to-dark');
+      // Light UI flips immediately while heavy chart signal waits for circle reveal completion
+      expect(service.darkMode()).toBe(true);
+      expect(service.settledDarkMode()).toBe(false);
       resolveFinished();
       await Promise.resolve();
       await Promise.resolve();
       expect(document.documentElement.classList.contains('theme-transition')).toBe(false);
+      expect(service.settledDarkMode()).toBe(true);
 
       service.setDarkMode(false, clickEvent);
       expect(observedClasses[1]).toContain('theme-transition');
       expect(observedClasses[1]).toContain('theme-to-light');
+      expect(service.darkMode()).toBe(false);
+      expect(service.settledDarkMode()).toBe(true);
       resolveFinished();
       await Promise.resolve();
       await Promise.resolve();
       expect(document.documentElement.classList.contains('theme-to-light')).toBe(false);
+      expect(service.settledDarkMode()).toBe(false);
     } finally {
       if (previousVT === undefined) {
         delete docWithVT.startViewTransition;

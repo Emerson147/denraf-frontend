@@ -1,109 +1,146 @@
 @if (searchService.isOpen()) {
-  <!-- Backdrop -->
-  <div 
-    class="fixed inset-0 bg-black/30 backdrop-blur-sm z-100 animate-fadeIn"
-    (click)="searchService.close()">
-  </div>
+  <!-- Subtle M3 Scrim Backdrop -->
+  <div
+    class="fixed inset-0 bg-scrim/35 backdrop-blur-[3px] z-[100]"
+    [class.m3-palette-backdrop]="searchService.openSource() === 'keyboard'"
+    (click)="searchService.close()"
+    aria-hidden="true"
+  ></div>
 
-  <!-- Command Palette -->
-  <div class="fixed inset-0 z-101 flex items-start justify-center pt-[20vh] px-4 pointer-events-none">
-    <div 
-      class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl pointer-events-auto animate-slideDown"
-      (click)="$event.stopPropagation()">
-      
-      <!-- Search Input -->
-      <div class="flex items-center gap-3 px-4 py-3 border-b border-stone-200">
-        <span class="material-symbols-outlined text-stone-400">search</span>
+  <!-- Centered Command Palette Container (Container Transform on click / Fast M3 Spring on Ctrl+K) -->
+  <div class="fixed inset-0 z-[101] flex items-start justify-center pt-[12vh] sm:pt-[15vh] px-3 sm:px-4 pointer-events-none">
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-label="Buscador global y paleta de comandos"
+      [style.view-transition-name]="searchService.isTransitioning() && searchService.isOpen() ? 'search-transform' : null"
+      [class.m3-palette-spring]="searchService.openSource() === 'keyboard'"
+      class="w-full max-w-[580px] rounded-[24px] bg-surface-lowest/95 dark:bg-surface-box/95 backdrop-blur-md border border-outline-sub/70 shadow-m3-level3 overflow-hidden text-main pointer-events-auto"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Search Input Bar -->
+      <div class="flex items-center gap-3 px-4 py-3.5 border-b border-outline-sub/55">
+        <span class="material-symbols-rounded text-[21px] text-primary shrink-0" aria-hidden="true">
+          search
+        </span>
+
         <input
           #searchInput
           type="text"
           [value]="query()"
           (input)="onSearchInput($event)"
-          placeholder="Buscar productos, clientes, ventas o comandos..."
-          class="flex-1 bg-transparent outline-none text-stone-900 placeholder-stone-400"
+          placeholder="Buscar módulos, productos, clientes o ventas..."
+          aria-label="Buscar módulos, productos, clientes o ventas"
+          class="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-main placeholder:text-muted/80"
           autocomplete="off"
           spellcheck="false"
         />
-        <kbd class="px-2 py-1 text-xs bg-stone-100 text-stone-600 rounded border border-stone-300">
+
+        @if (query().length > 0) {
+          <button
+            type="button"
+            (click)="clearQuery()"
+            aria-label="Limpiar búsqueda"
+            class="h-7 w-7 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span class="material-symbols-rounded text-[17px]" aria-hidden="true">close</span>
+          </button>
+        }
+
+        <kbd class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-m3-xs bg-surface-high text-[11px] font-mono text-muted border border-outline-sub/70 shrink-0">
           Esc
         </kbd>
       </div>
 
-      <!-- Results -->
-      <div class="max-h-[400px] overflow-y-auto">
+      <!-- Scrollable Grouped Results -->
+      <div #resultsList class="max-h-[min(390px,56dvh)] overflow-y-auto m3-scrollbar p-2">
         @if (searchService.searchResults().length === 0) {
-          <!-- Empty State -->
-          <div class="px-4 py-12 text-center">
-            <span class="material-symbols-outlined text-stone-300 text-5xl mb-3">
-              {{ query() ? 'search_off' : 'lightbulb' }}
-            </span>
-            <p class="text-stone-500 text-sm">
-              {{ query() ? 'No se encontraron resultados' : 'Escribe para buscar o usa los comandos rápidos' }}
+          <div class="px-4 py-11 text-center">
+            <div class="mx-auto mb-3 h-12 w-12 rounded-m3-lg bg-surface-high text-muted grid place-items-center">
+              <span class="material-symbols-rounded text-[26px]" aria-hidden="true">
+                {{ query() ? 'search_off' : 'bolt' }}
+              </span>
+            </div>
+            <p class="text-sm font-medium text-main">
+              {{ query() ? 'Sin coincidencias para "' + query() + '"' : 'Escribe para buscar' }}
+            </p>
+            <p class="text-xs text-muted mt-1">
+              Prueba con un módulo, producto, cliente o número de venta.
             </p>
           </div>
         } @else {
-          <!-- Grouped Results -->
-          @for (category of categories; track category.key) {
+          @for (category of categories; track category.key; let isFirst = $first) {
             @if (getResultsByCategory(category.key).length > 0) {
-              <div class="px-2 py-2">
-                <div class="px-2 py-1 text-xs font-medium text-stone-500 uppercase tracking-wide">
+              <div [class.mt-2]="!isFirst" class="space-y-0.5">
+                <p class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.09em] text-muted/80 select-none">
                   {{ category.label }}
-                </div>
-                @for (result of getResultsByCategory(category.key); track result.id; let i = $index) {
+                </p>
+
+                @for (result of getResultsByCategory(category.key); track result.id) {
+                  @let selected = isSelected(result);
                   <button
-                    [class]="getResultClass(result, i)"
+                    type="button"
+                    [attr.data-palette-selected]="selected ? 'true' : null"
                     (click)="selectResult(result)"
-                    (mouseenter)="hoveredIndex.set(getGlobalIndex(result))">
-                    
-                    <div class="flex items-center gap-3 flex-1 min-w-0">
-                      <!-- Icon -->
-                      <div [class]="getIconClass(result.category)">
-                        <span class="material-symbols-outlined text-base">{{ result.icon }}</span>
-                      </div>
+                    (mouseenter)="hoveredIndex.set(getGlobalIndex(result))"
+                    class="m3-palette-row w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-m3-lg text-left state-layer focus-ring-m3 cursor-pointer"
+                    [class]="selected
+                      ? 'bg-sec-box/80 text-on-sec-box'
+                      : 'text-main hover:bg-surface-low/90 dark:hover:bg-surface-high/60'"
+                  >
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                      <span
+                        class="h-8 w-8 shrink-0 rounded-m3-md grid place-items-center m3-transition-fast"
+                        [class]="getIconToneClass(result.category, selected)"
+                      >
+                        <span class="material-symbols-rounded text-[18px]" aria-hidden="true">
+                          {{ result.icon }}
+                        </span>
+                      </span>
 
-                      <!-- Content -->
-                      <div class="flex-1 min-w-0 text-left">
-                        <div class="font-medium text-stone-900 truncate">
+                      <div class="min-w-0 flex-1">
+                        <span class="block text-[13.5px] font-semibold leading-tight truncate">
                           {{ result.title }}
-                        </div>
-                        <div class="text-xs text-stone-500 truncate">
+                        </span>
+                        <span
+                          class="block text-[11.5px] truncate mt-0.5"
+                          [class]="selected ? 'text-on-sec-box/80' : 'text-muted'"
+                        >
                           {{ result.subtitle }}
-                        </div>
+                        </span>
                       </div>
-
-                      <!-- Metadata -->
-                      @if (result.metadata) {
-                        <div class="flex items-center gap-2 text-xs">
-                          @if (result.metadata.price !== undefined) {
-                            <span class="text-emerald-700 font-medium">
-                              {{ formatPrice(result.metadata.price) }}
-                            </span>
-                          }
-                          @if (result.metadata.stock !== undefined) {
-                            <span class="px-2 py-0.5 bg-stone-100 text-stone-600 rounded">
-                              {{ result.metadata.stock }} unid.
-                            </span>
-                          }
-                          @if (result.metadata.tier) {
-                            <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded">
-                              {{ result.metadata.tier }}
-                            </span>
-                          }
-                          @if (result.metadata.total !== undefined) {
-                            <span class="text-emerald-700 font-medium">
-                              {{ formatPrice(result.metadata.total) }}
-                            </span>
-                          }
-                        </div>
-                      }
                     </div>
 
-                    <!-- Action Hint -->
-                    @if (isSelected(result)) {
-                      <kbd class="px-2 py-1 text-xs bg-stone-100 text-stone-600 rounded border border-stone-300">
-                        ↵
-                      </kbd>
-                    }
+                    <div class="flex items-center gap-2 shrink-0">
+                      @if (result.metadata) {
+                        @if (result.metadata.price !== undefined) {
+                          <span class="text-xs font-semibold font-mono text-primary tabular-nums">
+                            {{ formatPrice(result.metadata.price) }}
+                          </span>
+                        }
+                        @if (result.metadata.stock !== undefined) {
+                          <span class="px-2 py-0.5 rounded-m3-full bg-surface-high text-[11px] font-medium text-muted tabular-nums">
+                            {{ result.metadata.stock }} u.
+                          </span>
+                        }
+                        @if (result.metadata.tier) {
+                          <span class="px-2 py-0.5 rounded-m3-full bg-tertiary-box text-on-tertiary-box text-[11px] font-semibold">
+                            {{ result.metadata.tier }}
+                          </span>
+                        }
+                        @if (result.metadata.total !== undefined) {
+                          <span class="text-xs font-semibold font-mono text-primary tabular-nums">
+                            {{ formatPrice(result.metadata.total) }}
+                          </span>
+                        }
+                      }
+
+                      @if (selected) {
+                        <kbd class="px-1.5 py-0.5 rounded-m3-xs bg-surface/85 text-main text-[11px] font-mono border border-outline-sub/60">
+                          ↵
+                        </kbd>
+                      }
+                    </div>
                   </button>
                 }
               </div>
@@ -112,24 +149,29 @@
         }
       </div>
 
-      <!-- Footer -->
+      <!-- Quiet Keyboard Hints Footer -->
       @if (searchService.searchResults().length > 0) {
-        <div class="px-4 py-2 border-t border-stone-200 flex items-center gap-4 text-xs text-stone-500">
-          <div class="flex items-center gap-1">
-            <kbd class="px-1.5 py-0.5 bg-stone-100 rounded border border-stone-300">↑</kbd>
-            <kbd class="px-1.5 py-0.5 bg-stone-100 rounded border border-stone-300">↓</kbd>
-            <span>navegar</span>
+        <footer class="px-4 py-2 border-t border-outline-sub/55 bg-surface-low/70 flex items-center justify-between gap-3 text-[11px] text-muted">
+          <div class="flex items-center gap-3.5">
+            <span class="inline-flex items-center gap-1">
+              <kbd class="px-1.5 py-0.5 rounded-m3-xs bg-surface border border-outline-sub/70 font-mono text-[10px]">↑</kbd>
+              <kbd class="px-1.5 py-0.5 rounded-m3-xs bg-surface border border-outline-sub/70 font-mono text-[10px]">↓</kbd>
+              <span>navegar</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <kbd class="px-1.5 py-0.5 rounded-m3-xs bg-surface border border-outline-sub/70 font-mono text-[10px]">↵</kbd>
+              <span>abrir</span>
+            </span>
+            <span class="hidden sm:inline-flex items-center gap-1">
+              <kbd class="px-1.5 py-0.5 rounded-m3-xs bg-surface border border-outline-sub/70 font-mono text-[10px]">Esc</kbd>
+              <span>cerrar</span>
+            </span>
           </div>
-          <div class="flex items-center gap-1">
-            <kbd class="px-1.5 py-0.5 bg-stone-100 rounded border border-stone-300">↵</kbd>
-            <span>abrir</span>
-          </div>
-          <div class="flex items-center gap-1">
-            <kbd class="px-1.5 py-0.5 bg-stone-100 rounded border border-stone-300">Esc</kbd>
-            <span>cerrar</span>
-          </div>
-        </div>
+          <span class="font-mono text-[10px] opacity-80">
+            {{ searchService.searchResults().length }} resultados
+          </span>
+        </footer>
       }
-    </div>
+    </section>
   </div>
 }

@@ -35,12 +35,17 @@ export class ThemeService {
   // Estado reactivo M3 Expressive + alias `darkMode` compatible con vistas DenRaf existentes
   readonly darkMode = signal<boolean>(this.loadInitialDarkMode());
   readonly isDarkMode = this.darkMode;
+  /** Deferred dark-mode signal updated after theme circle reveal finishes (prevents heavy chart SVG rebuilds mid-reveal) */
+  readonly settledDarkMode = signal<boolean>(this.darkMode());
 
   readonly currentHue = signal<number>(this.loadInitialHue());
   readonly seedChroma = signal<number>(this.loadInitialChroma());
   readonly contrastLevel = signal<ContrastLevel>(this.loadInitialContrast());
   readonly motionScheme = signal<MotionScheme>(this.loadInitialMotion());
   readonly themes = THEME_OPTIONS;
+
+  private lastSyncedDark: boolean | null = null;
+  private themeTransitionId = 0;
 
   constructor() {
     // Hidratación inicial inmediata sin animaciones de transición en primer render
@@ -118,12 +123,18 @@ export class ThemeService {
     this.runRippleThemeTransition(nextDark, event);
   }
 
-  private applyThemeState(isDark: boolean): void {
-    this.darkMode.set(isDark);
+  private applyThemeState(isDark: boolean, deferSettled = false): void {
     this.syncDomTheme(isDark);
+    this.darkMode.set(isDark);
+    if (!deferSettled) {
+      this.settledDarkMode.set(isDark);
+    }
   }
 
   private syncDomTheme(isDark: boolean): void {
+    if (this.lastSyncedDark === isDark) return;
+    this.lastSyncedDark = isDark;
+
     const docEl = this.document.documentElement;
     if (isDark) {
       docEl.setAttribute('data-theme', 'dark');
@@ -197,7 +208,7 @@ export class ThemeService {
     const width = view?.innerWidth ?? 1280;
     const height = view?.innerHeight ?? 800;
 
-    // Anchor to exact button center so the retracting circle vanishes cleanly inside the icon
+    // Anchor to exact icon/button center so the retracting circle vanishes cleanly inside the icon
     const targetEl =
       (event.currentTarget instanceof HTMLElement ? event.currentTarget : null) ??
       (event.target instanceof Element ? event.target.closest('button, [role="button"]') : null);
@@ -206,9 +217,18 @@ export class ThemeService {
     let y = event.clientY;
     if (targetEl && typeof targetEl.getBoundingClientRect === 'function') {
       const rect = targetEl.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        x = rect.left + rect.width / 2;
-        y = rect.top + rect.height / 2;
+      // For wide pill buttons (e.g. "Modo claro [moon]"), anchor directly on the sun/moon icon
+      const iconAnchor =
+        rect.width > 64
+          ? (targetEl.querySelector('[data-theme-origin], .material-symbols-rounded') as HTMLElement | null)
+          : null;
+      const anchorRect =
+        iconAnchor && typeof iconAnchor.getBoundingClientRect === 'function'
+          ? iconAnchor.getBoundingClientRect()
+          : rect;
+      if (anchorRect.width > 0 && anchorRect.height > 0) {
+        x = anchorRect.left + anchorRect.width / 2;
+        y = anchorRect.top + anchorRect.height / 2;
       }
     }
 
@@ -220,6 +240,7 @@ export class ThemeService {
     const { x, y, endRadius } = this.getRadialGeometry(event);
     const docEl = this.document.documentElement;
     const directionClass = nextDark ? 'theme-to-dark' : 'theme-to-light';
+    const runId = ++this.themeTransitionId;
 
     docEl.style.setProperty('--theme-x', `${x}px`);
     docEl.style.setProperty('--theme-y', `${y}px`);
@@ -232,16 +253,19 @@ export class ThemeService {
     }).startViewTransition;
 
     const transition = startVT?.call(this.document, () => {
-      this.applyThemeState(nextDark);
+      // Flip CSS tokens + lightweight icon signal synchronously; defer heavy chart SVG rebuilds until finished
+      this.applyThemeState(nextDark, true);
       this.appRef.tick();
     });
 
     const cleanup = () => {
+      if (this.themeTransitionId !== runId) return;
       docEl.classList.remove('theme-transition', 'theme-to-dark', 'theme-to-light');
+      this.settledDarkMode.set(this.darkMode());
     };
 
     if (transition?.finished) {
-      transition.finished.finally(cleanup).catch(() => {});
+      transition.finished.finally(cleanup).catch(() => { });
     } else {
       cleanup();
     }

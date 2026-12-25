@@ -52,9 +52,9 @@ flowchart TB
 | **Utilidades Top-Layer** | `closeTopLayerDialog`, `dismissPopover`, detección `allow-discrete` / `overlay` para `<dialog>` nativo y `[popover]` | `src/app/shared/utils/top-layer.utils.ts` |
 | **Puente de Estilos, Fuentes y View Transitions** | `Plus Jakarta Sans`, `Geist Mono`, `Material Symbols Rounded` (+ `Outlined`); `@custom-variant dark`, aliases `@theme`, coreografía completa de `#route-stage`, Container Transform (`500ms`/`250ms`), Shared Element Transitions y `.stage-recessed` | `src/index.html`, `src/styles.css`, `src/app/app.config.ts` |
 | **Motor de Temas Reactivo** | `ThemeService` extendido con 6 presets OKLCH (default Google Iris), `contrastLevel`, `motionScheme`, transición circular `ViewTransition` + fallback WAAPI | `src/app/core/theme/theme.service.ts` |
-| **Shell Adaptativo Migrado** | `#app-stage` + `#route-stage` aislado + portal `StageOverlayService`, Navigation Drawer/Rail con morph acotado `24px ↔ 12px` (sin zona muerta `9999px`), Bottom Navigation Bar con píldora M3 y reveal circular | `src/app/layout/main-layout.component.*` |
+| **Shell Adaptativo Google Workspace M3** | `#app-stage` en `bg-surface-low` con sidebar libre sin caja/borde ("en el aire", patrón Gmail/Gemini) + auto-rail responsive en tablet (`< 1024px`) vía `AdaptiveLayoutService` + barra inferior móvil como hijo flex `shrink-0` (evita que `#route-stage` en top-layer tape la barra durante View Transitions) + única hoja de contenido `#route-stage` (`bg-surface rounded-m3-xl`), 3 grupos limpios (`Operación`, `Gestión`, `Administración`), **píldora activa deslizante GPU en DOM puro (`.m3-nav-glider` en `z-0` detrás del texto en `z-10`, cero oclusión)**, colapso/expansión fluida sin parpadeo global, sello `SoftBurst DR`, **Command Palette M3 híbrido (`search-transform` por Container Transform al hacer clic en sidebar/lupa móvil y resorte instantáneo `190ms` en `Ctrl+K`, OKLCH claro/oscuro, `S/` y 11 módulos indexados)**, acordeón `grid-rows`, íconos activos `FILL: 1`, **Container Transform anclado en el lugar (`profile-card-transform`, superficie única traslúcida `254px` con blur sutil, ítems de 1 línea y header único que muta arrastrando `profile-avatar`/`profile-name`/`profile-role` y `profile-subview-icon`/`title`)** y banner PWA migrado a M3 | `src/app/layout/main-layout.component.*`, `src/app/core/services/search.service.ts`, `src/app/shared/ui/ui-command-palette/`, `src/app/shared/ui/ui-notification-center/`, `src/app/shared/ui/pwa-install-prompt/` |
 | **Autenticación Migrada (Google Workspace + Boutique Atelier)** | Tarjeta horizontal arquitectónica (`max-w-[940px]`, `32px`) sobre lienzo OKLCH Aurora + retícula arquitectónica desvanecida + grano editorial fino, dock unificado de paletas y tema líquido bidireccional, sello `DR` con morph de 4 polígonos (`SoftBurst/Cookie9/Sunny/Cookie4`) → `<m3-loading-indicator>`, ventana lookbook local `/images/denraf-atelier.webp` (`61 kB`) con morph `28px ↔ 14px`, y Container Transform real (`dialog-transform`) + blur espacial `.stage-recessed` hacia `<m3-dialog variant="expressive" [aurora]="true">` | `src/app/features/auth/login-page/`, `public/images/denraf-atelier.webp` |
-| **Estudio de Apariencia (Settings)** | Tab `Apariencia` reconstruido con banner `.hero-mesh-m3.m3-aurora-glow`, `<m3-loading-indicator>` (morph de 7 polígonos a 60fps), `m3-card` interactivo con morph de forma, `<m3-button-group variant="connected">` con resortes de expansión/compresión vecina y prueba viva de háptica visual | `src/app/features/settings/settings-page.component.*` |
+| **Estudio de Apariencia (Settings)** | Tab `Apariencia` reconstruido con superficie tonal limpia sin aurora (enfoque ejecutivo), `<m3-loading-indicator>` (morph de 7 polígonos a 60fps), `m3-card` interactivo con morph de forma, `<m3-button-group variant="connected">` con resortes de expansión/compresión vecina y prueba viva de háptica visual | `src/app/features/settings/settings-page.component.*` |
 
 ---
 
@@ -74,10 +74,10 @@ flowchart TB
 - **Actor:** Usuario autenticado (`MainLayout` / `Settings`) o no autenticado (`LoginPage`).
 - **Flujo Principal:**
   1. El usuario hace clic en el botón de modo oscuro/claro, entregando el `MouseEvent`.
-  2. `ThemeService.getRadialGeometry()` ancla el origen al centro geométrico exacto del botón (`getBoundingClientRect()`) y calcula el radio máximo `endRadius = hypot(max(x, W-x), max(y, H-y))`.
-  3. Al pasar de **Claro → Oscuro** (`html.theme-transition.theme-to-dark`), el snapshot oscuro nuevo se expande desde el centro del botón (`0px → endRadius`, `620ms cubic-bezier(0.22, 1, 0.36, 1)`) con `mix-blend-mode: normal` y pausando los orbes aurora para mantener fluidez constante a 60–120fps.
-  4. Al volver de **Oscuro → Claro** (`html.theme-transition.theme-to-light`), el snapshot oscuro saliente se retrae suavemente hacia el centro del botón (`endRadius → 0px`, `580ms cubic-bezier(0.32, 0.72, 0, 1)`), revelando el modo claro debajo.
-  5. Dentro del callback sincrónico de `startViewTransition`, `syncDomTheme()` sincroniza simultáneamente `data-theme="dark"` y `.dark` + ejecuta `appRef.tick()`.
+  2. `ThemeService.getRadialGeometry()` ancla el origen al centro geométrico exacto del ícono (`[data-theme-origin]` en botones anchos como `"Modo claro [luna]"` o `getBoundingClientRect()` en botones circulares) y calcula el radio máximo `endRadius = hypot(max(x, W-x), max(y, H-y))`.
+  3. Al activar `html.theme-transition`, `src/styles/m3-expressive.css` congela temporalmente todas las transiciones/animaciones CSS del DOM (`transition: none !important; animation-play-state: paused !important;`) y desactiva `view-transition-name` en descendientes (`html.theme-transition body *`), evitando que vistas legacy con `transition-colors duration-300` re-rastericen cada frame del snapshot.
+  4. Al pasar de **Claro → Oscuro** (`html.theme-transition.theme-to-dark`), el snapshot oscuro nuevo se expande desde el centro del ícono (`0px → endRadius`, `540ms cubic-bezier(0.22, 1, 0.36, 1)`); al volver de **Oscuro → Claro** (`theme-to-light`), el snapshot oscuro saliente se retrae suavemente hacia el mismo ícono (`endRadius → 0px`, `500ms cubic-bezier(0.32, 0.72, 0, 1)`).
+  5. Dentro del callback sincrónico de `startViewTransition`, `syncDomTheme()` sincroniza `data-theme="dark"` y `.dark` (deduplicado con `lastSyncedDark`), mientras que la señal `settledDarkMode` se actualiza recién al finalizar `transition.finished` (con guardia `themeTransitionId` contra clics rápidos) para que gráficos pesados (`ApexChartConfigService`) no reconstruyan SVGs en medio del reveal circular.
 - **Flujo Alternativo (Fallback):** Si el navegador no soporta `startViewTransition`, `runRippleThemeTransition()` ejecuta el mismo comportamiento bidireccional (expansión/retracción) vía Web Animations API. Si `prefers-reduced-motion: reduce` está activo, el cambio es instantáneo.
 
 ### CU-203: Navegación Adaptativa M3 en `MainLayoutComponent`
@@ -274,8 +274,13 @@ sequenceDiagram
 
 ### ADR-17: Portal `#app-stage` + Shape Morphing Acotado (Zero Zona Muerta `9999px`)
 - **Contexto:** Las animaciones CSS de `border-radius: 9999px` hacia `12px` consumen casi toda la curva interpolando valores invisibles (`9999px → 24px`) antes de que el ojo note cambio geométrico; además, los modales montados dentro del contenedor de una vista quedan atrapados en el `overflow` y no pueden desenfocar el sidebar al unísono.
-- **Decisión:** Adoptar radios píldora acotados (`24px` ↔ `12px` en `.m3-nav-item` y `<m3-button>`), incorporar `<m3-button-group variant="connected">` (resortes de expansión/compresión vecina con `:has()`), `<m3-loading-indicator>` (morph de 7 polígonos en 180 splines cúbicos) y montar el portal de `StageOverlayService` fuera de `#app-stage` con `.stage-recessed` + `inert`.
-- **Consecuencias:** Morfeo inmediato desde `t = 0ms`, háptica visual idéntica a `m3-expressive-ui` y soporte listo para Container Transform y Shared Element Transitions en Fase 2B.
+- **Decisión:** Adoptar radios píldora acotados (`24px` ↔ `12px` en `.m3-nav-item` y `<m3-button>`), incorporar `<m3-button-group variant="connected">` (resortes de expansión/compresión vecina con `:has()`), `<m3-loading-indicator>` (morph de 7 polígonos en 180 splines cúbicos) y montar tanto el portal de `StageOverlayService` como el diálogo de Perfil & Apariencia (`dialog-transform`) fuera de `#app-stage` con `.stage-recessed` + `inert` (manteniendo `filter: none; transform: none;` en `.stage-normal` para no sostener capas GPU innecesarias en reposo).
+- **Consecuencias:** Morfeo inmediato desde `t = 0ms`, Container Transform real desde la tarjeta de perfil del sidebar hacia `<m3-dialog variant="expressive" [aurora]="true">` y soporte listo para Shared Element Transitions en Fase 2B.
+
+### ADR-18: Píldora Activa GPU en DOM Puro (`.m3-nav-glider`) y Congelado Determinista en Reveal de Tema
+- **Contexto:** Asignar `view-transition-name: nav-active-pill` sobre un fondo de ítem del sidebar promovía la cápsula sólida al top-layer `::view-transition`, tapando el texto e íconos durante el desplazamiento. En paralelo, al cambiar tema claro/oscuro dentro de `MainLayoutComponent`, las clases legacy `transition-colors duration-300` de vistas aún no migradas y la reconstrucción sincrónica de `ApexCharts` dentro de `startViewTransition` provocaban retardo y tirones ("stutter") inexistentes en `/login`.
+- **Decisión:** (1) Reemplazar `nav-active-pill` por una capa única `.m3-nav-glider` en `z-0` estrictamente detrás de los enlaces (`z-10`), animada con `translate3d` + `width/height/border-radius` mediante el resorte espacial rápido de M3 y sincronizada por `NavigationEnd` + `ResizeObserver`. (2) Congelar transiciones/animaciones DOM y `view-transition-name` de descendientes bajo `html.theme-transition`, añadir `ThemeService.settledDarkMode` para `ApexChartConfigService`, proteger `cleanup` con `themeTransitionId` y anclar `getRadialGeometry()` al ícono `[data-theme-origin]` en botones anchos.
+- **Consecuencias:** Deslizamiento de píldora fluido a 60–120fps sin tapar jamás el texto (tanto expandido como en rail colapsado y acordeón de Inventario) y reveal circular de tema igual de líquido en toda la aplicación que en `/login`.
 
 ---
 
@@ -285,10 +290,10 @@ sequenceDiagram
 
 | Métrica | Fase 1 (`4e581d3`) | Fase 2A (Actual) | Observación |
 |---|---|---|---|
-| **Initial Raw Size** | `618.44 kB` | `811.77 kB` | Incluye `styles.css` (`348.04 kB` raw / `32.53 kB` transfer) con OKLCH, Motion, View Transitions bidireccionales y puente legacy |
-| **Initial Estimated Transfer** | `139.49 kB` | `159.84 kB` | `+20.35 kB` comprimidos para todo el sistema M3 Expressive + `RouteTransitionCoordinator` + `StageOverlayService` |
-| **Lazy chunk `login-page-component`** | — | `48.36 kB` (`11.81 kB` transfer) | Incluye `m3-text-field`, `m3-button`, `m3-chip`, `m3-dialog`, `m3-loading-indicator` + asset local `denraf-atelier.webp` (`61 kB`) |
-| **Lazy chunk `settings-page-component`** | — | `36.07 kB` (`8.99 kB` transfer) | Incluye `m3-card`, `m3-button`, `m3-button-group` y `m3-loading-indicator` |
+| **Initial Raw Size** | `618.44 kB` | `864.76 kB` | Incluye `styles.css` (`347.48 kB` raw / `32.55 kB` transfer) con OKLCH, Motion, View Transitions bidireccionales y `m3-dialog` / `m3-button-group` compartidos en Shell |
+| **Initial Estimated Transfer** | `139.49 kB` | `175.93 kB` | `+36.44 kB` comprimidos para todo el sistema M3 Expressive + Shell Borderless + GPU Glider + Container Transform + `RouteTransitionCoordinator` |
+| **Lazy chunk `login-page-component`** | — | `39.77 kB` (`9.97 kB` transfer) | Comparte `m3-dialog`/`m3-button` con el Shell + asset local `denraf-atelier.webp` (`61 kB`) |
+| **Lazy chunk `settings-page-component`** | — | `32.66 kB` (`8.18 kB` transfer) | Comparte `m3-button-group`/`m3-button` con el Shell + `m3-card` y `m3-loading-indicator` |
 | **Errores / Warnings nuevos** | `0` | `0` | Únicamente avisos CommonJS heredados de `canvg`, `html2canvas`, `exceljs` y `qrcode` |
 
 ### 5.2 Suite de pruebas unitarias (`npx ng test --watch=false` con Vitest 4)
@@ -296,9 +301,9 @@ sequenceDiagram
 | Grupo de Pruebas | Archivos | Tests | Resultado |
 |---|---|---|---|
 | **Fase 0 & Fase 1 (Dominio, Sesión, Fachadas, Utils)** | 8 | 28 | 28/28 PASS |
-| **Nuevos Tests Fase 2A (`theme.service.spec.ts` + `route-transition.coordinator.spec.ts` + `login-page.component.spec.ts`)** | 3 | 13 | 13/13 PASS |
+| **Nuevos Tests Fase 2A (`theme.service.spec.ts` + `route-transition.coordinator.spec.ts` + `login-page.component.spec.ts` + `main-layout.component.spec.ts`)** | 4 | 17 | 17/17 PASS |
 | **Kit M3 Expressive (`shared/components/**` + `adaptive-layout.service.spec.ts`)** | 16 | 115 | 115/115 PASS |
-| **TOTAL VERIFICADO** | **27** | **156** | **156/156 PASS (3.61s)** |
+| **TOTAL VERIFICADO** | **28** | **160** | **160/160 PASS (7.16s)** |
 
 ---
 

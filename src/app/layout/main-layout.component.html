@@ -1,532 +1,843 @@
 <div
-  class="h-screen w-full overflow-hidden text-main relative"
-  [ngClass]="stageOverlay.isOverlayOpen() ? 'bg-black' : 'bg-surface'"
+  class="h-dvh w-full overflow-hidden text-main relative"
+  [class.bg-black]="stageOverlay.isOverlayOpen()"
+  [class.bg-surface-low]="!stageOverlay.isOverlayOpen()"
 >
-  <!-- Stage Principal aislado: se desenfoca en bloque cuando un modal/overlay M3 está activo -->
+  <!-- Stage Principal Google Workspace M3 (Sidebar libre sobre surface-low + única hoja de contenido) -->
   <div
     id="app-stage"
-    class="flex flex-col h-full w-full bg-surface text-main"
-    [ngClass]="stageOverlay.isOverlayOpen() ? 'stage-recessed' : 'stage-normal'"
+    class="flex flex-col md:flex-row h-full w-full bg-surface-low text-main md:py-2.5 md:pr-2.5 md:pl-1.5 md:gap-1.5"
+    [class.stage-recessed]="stageOverlay.isOverlayOpen()"
+    [class.stage-normal]="!stageOverlay.isOverlayOpen()"
     [attr.inert]="stageOverlay.isOverlayOpen() ? '' : null"
   >
     <!-- Sistema de Toasts -->
     <app-ui-toast />
 
-  <!-- Backdrop del "Más" Bottom Sheet (Mobile) -->
-  @if (moreSheetOpen()) {
-    <div
-      class="fixed inset-0 bg-scrim/45 backdrop-blur-xs z-[70] md:hidden m3-dialog-backdrop"
-      (click)="closeMoreSheet()"
-    ></div>
-  }
+    <!-- Backdrop del "Más" Bottom Sheet (Mobile) -->
+    @if (moreSheetOpen()) {
+      <div
+        class="fixed inset-0 bg-scrim/45 backdrop-blur-xs z-[70] md:hidden m3-dialog-backdrop"
+        (click)="closeMoreSheet()"
+      ></div>
+    }
 
-  <!-- Contenedor Flex: Navigation Rail/Drawer + Main -->
-  <div class="flex flex-1 overflow-hidden">
     <!-- ════════════════════════════════════════════════════════════
-         NAVIGATION RAIL / DRAWER DESKTOP (M3 Expressive)
+         BORDERLESS NAVIGATION RAIL / DRAWER (Tablet Rail + Desktop Drawer)
+         Flota libre en el aire sobre bg-surface-low con GPU Glider
          ════════════════════════════════════════════════════════════ -->
     <aside
-      class="hidden md:flex flex-col border-r border-outline-sub bg-surface-low py-5 z-20 relative will-change-[width] sidebar-transition"
-      [ngClass]="sidebarCollapsed() ? 'w-20' : 'w-64'"
       role="navigation"
       aria-label="Barra lateral de navegación"
+      (transitionend)="onLayoutTransitionEnd($event)"
+      class="hidden md:flex flex-col justify-between gap-3 shrink-0 min-h-0 bg-transparent py-2.5 z-20 relative sidebar-transition"
+      [class]="sidebarCollapsed() ? 'w-[78px] px-1.5' : 'w-[248px] px-2.5'"
     >
-      <!-- Header: Logo + Toggle -->
-      <div
-        class="mb-5 h-11 flex items-center w-full relative"
-        [ngClass]="sidebarCollapsed() ? 'justify-center px-0' : 'justify-between px-4'"
-      >
-        <div class="flex items-center gap-3 overflow-hidden ml-1 transition-all duration-300">
-          <div
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-m3-lg bg-primary text-on-primary font-display font-bold text-lg shadow-m3-level1 tracking-tight"
-          >
-            D
+      <!-- Top & Scrollable Navigation Core -->
+      <div class="flex flex-col gap-3.5 min-h-0 flex-1">
+        <!-- Brand Header (Unified SoftBurst DR Seal + Internal Toggle) -->
+        <div
+          class="flex items-center shrink-0"
+          [class]="sidebarCollapsed() ? 'flex-col gap-2.5 justify-center' : 'justify-between px-1'"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              (click)="cycleBrandShape()"
+              title="DenRaf Atelier & Retail"
+              aria-label="Sello de marca DenRaf"
+              class="m3-brand-seal relative h-10 w-10 shrink-0 grid place-items-center rounded-full focus-ring-m3 cursor-pointer"
+            >
+              <svg
+                viewBox="0 0 48 48"
+                class="m3-brand-seal-svg absolute inset-0 h-full w-full text-primary fill-current"
+                [style.transform]="brandShapeTransform()"
+                aria-hidden="true"
+              >
+                <path class="m3-brand-seal-path" [attr.d]="activeBrandPath()" />
+              </svg>
+              <span class="relative z-10 font-display font-extrabold text-xs tracking-tight text-on-primary select-none">
+                DR
+              </span>
+            </button>
+
+            @if (!sidebarCollapsed()) {
+              <div class="min-w-0 sidebar-text-fade">
+                <span class="block text-title-md-emphasized text-main tracking-tight leading-tight truncate">
+                  DenRaf
+                </span>
+                <span class="block text-[11px] text-muted tracking-wide truncate">
+                  Atelier &amp; Retail
+                </span>
+              </div>
+            }
           </div>
-          <span
-            class="text-lg font-bold tracking-tight text-main whitespace-nowrap sidebar-text-transition"
-            [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
+
+          <button
+            type="button"
+            (click)="toggleSidebar()"
+            [attr.aria-expanded]="!sidebarCollapsed()"
+            [attr.aria-label]="sidebarCollapsed() ? 'Expandir menú lateral' : 'Colapsar menú lateral'"
+            class="m3-icon-btn h-9 w-9 shrink-0 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
           >
-            Den<span class="text-primary">Raf</span>
-          </span>
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">
+              {{ sidebarCollapsed() ? 'menu' : 'menu_open' }}
+            </span>
+          </button>
         </div>
 
-        <!-- Toggle Button (Overlapping) -->
+        <!-- Command Palette Launcher (Container Transform -> Global Search Palette on click) -->
         <button
           type="button"
-          (click)="toggleSidebar()"
-          [attr.aria-expanded]="!sidebarCollapsed()"
-          aria-label="Contraer o expandir menú lateral"
-          class="absolute -right-[16px] h-8 w-8 rounded-full border border-outline-sub bg-surface-high flex items-center justify-center text-muted hover:text-main shadow-m3-level1 state-layer focus-ring-m3 m3-transition-fast z-50 cursor-pointer"
+          (click)="openSearch()"
+          [class.invisible]="searchService.isOpen() && searchService.openSource() === 'trigger' && !isMobileViewport()"
+          [style.view-transition-name]="searchService.isTransitioning() && !searchService.isOpen() && !isMobileViewport() ? 'search-transform' : null"
+          aria-label="Buscar módulo, producto o comando (Ctrl+K)"
+          class="m3-search-pill shrink-0 flex items-center bg-surface hover:bg-surface-high text-muted hover:text-main shadow-m3-level0 state-layer focus-ring-m3 cursor-pointer"
+          [class]="sidebarCollapsed()
+            ? 'h-11 w-11 mx-auto justify-center rounded-full'
+            : 'w-full justify-between px-3.5 py-2 rounded-full'"
         >
-          <span class="material-symbols-rounded text-lg">
-            {{ sidebarCollapsed() ? 'chevron_right' : 'chevron_left' }}
-          </span>
-        </button>
-      </div>
-
-      <!-- Navigation List -->
-      <nav
-        class="flex flex-1 flex-col gap-1 px-3 no-scrollbar pb-6"
-        [ngClass]="sidebarCollapsed() ? 'overflow-visible' : 'overflow-y-auto'"
-        aria-label="Navegación principal"
-      >
-        @for (section of visibleSections(); track section.title) {
-          @if (!$first) {
-            <div class="my-2 mx-2 border-t border-outline-sub/70"></div>
-          }
-
-          @if (section.title && !sidebarCollapsed()) {
-            <span
-              class="px-3.5 pt-2 pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-muted select-none"
-            >
-              {{ section.title }}
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-rounded text-[19px] text-primary shrink-0" aria-hidden="true">
+              search
             </span>
+            @if (!sidebarCollapsed()) {
+              <span class="text-body-sm font-medium truncate">Buscar módulo...</span>
+            }
+          </span>
+          @if (!sidebarCollapsed()) {
+            <kbd class="px-1.5 py-0.5 rounded-m3-xs bg-surface-high text-[10px] font-mono text-muted shrink-0">
+              Ctrl K
+            </kbd>
           }
+        </button>
 
-          @for (item of section.items; track item.route) {
-            @if (item.children) {
-              <!-- Item con submenú (Inventario) -->
-              <div class="relative">
-                <button
-                  type="button"
-                  (click)="toggleInventorySubmenu()"
-                  [attr.aria-expanded]="inventorySubmenuOpen()"
-                  class="m3-nav-item group relative flex items-center gap-3 w-full px-3.5 py-2.5 text-sm font-medium text-muted hover:text-main state-layer focus-ring-m3 cursor-pointer"
-                  [ngClass]="
-                    inventorySubmenuOpen()
-                      ? 'bg-surface-high text-main font-semibold'
-                      : 'bg-transparent'
-                  "
-                >
-                  <span class="material-symbols-rounded text-[22px] shrink-0">{{ item.icon }}</span>
-                  <span
-                    class="whitespace-nowrap sidebar-text-transition flex-1 text-left"
-                    [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
-                  >
-                    {{ item.label }}
-                  </span>
-                  <span
-                    class="material-symbols-rounded text-lg m3-transition-fast"
-                    [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
-                    [style.transform]="inventorySubmenuOpen() ? 'rotate(90deg)' : 'rotate(0deg)'"
-                  >
-                    chevron_right
-                  </span>
-                </button>
+        <!-- Streamlined 3-Group Navigation with Liquid GPU Gliding Pill (strictly behind text at z-0) -->
+        <nav
+          #desktopNav
+          aria-label="Navegación principal"
+          class="relative flex-1 min-h-0 flex flex-col gap-3.5 no-scrollbar pb-2"
+          [class]="sidebarCollapsed() ? 'overflow-visible' : 'overflow-y-auto'"
+        >
+          <!-- Single GPU Gliding Indicator Pill (NEVER covers labels or icons) -->
+          <div
+            class="m3-nav-glider"
+            [class.is-animated]="glider().animated"
+            [class.is-visible]="glider().visible"
+            [style.transform]="'translate3d(' + glider().x + 'px, ' + glider().y + 'px, 0)'"
+            [style.width.px]="glider().width"
+            [style.height.px]="glider().height"
+            [style.border-radius.px]="glider().radius"
+            aria-hidden="true"
+          ></div>
 
-                <!-- Submenú expandido -->
-                @if (!sidebarCollapsed()) {
-                  <div
-                    class="overflow-hidden transition-all duration-200 ease-out"
-                    [style.max-height]="inventorySubmenuOpen() ? '300px' : '0px'"
-                  >
-                    <div class="pl-8 pr-1 py-1 space-y-0.5">
-                      @for (child of item.children; track child.route) {
+          @for (section of visibleSections(); track section.title; let isFirst = $first) {
+            <div class="space-y-1 relative z-10">
+              @if (!sidebarCollapsed() && section.title) {
+                <p class="px-3 pt-1 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted/75 select-none">
+                  {{ section.title }}
+                </p>
+              } @else if (sidebarCollapsed() && !isFirst) {
+                <div class="w-6 h-px bg-outline-sub/70 mx-auto my-1.5" aria-hidden="true"></div>
+              }
+
+              <ul role="list" class="list-none m-0 p-0 space-y-0.5">
+                @for (item of section.items; track item.route) {
+                  <li>
+                    @if (item.children) {
+                      <!-- Parent Item with Submenu (Inventario) -->
+                      <div class="relative">
+                        @if (!sidebarCollapsed()) {
+                          <button
+                            type="button"
+                            (click)="toggleInventorySubmenu()"
+                            [attr.aria-expanded]="inventorySubmenuOpen()"
+                            aria-controls="inventory-submenu"
+                            [attr.data-nav-active]="isInventoryRoute() && !inventorySubmenuOpen() ? 'pill' : null"
+                            class="m3-nav-item relative w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-sm state-layer focus-ring-m3 cursor-pointer"
+                            [class]="isInventoryRoute() && !inventorySubmenuOpen()
+                              ? 'is-active-pill text-on-sec-box font-semibold'
+                              : (isInventoryRoute()
+                                  ? 'is-active-pill bg-surface-high/65 text-main font-semibold'
+                                  : (inventorySubmenuOpen()
+                                      ? 'bg-surface-high/65 text-main font-medium'
+                                      : 'font-medium text-muted hover:text-main hover:bg-surface-high/60'))"
+                          >
+                            <span class="relative z-10 flex items-center gap-3 min-w-0">
+                              <span class="material-symbols-rounded m3-nav-icon text-[21px] shrink-0" aria-hidden="true">
+                                {{ item.icon }}
+                              </span>
+                              <span class="truncate">{{ item.label }}</span>
+                            </span>
+                            <span
+                              class="relative z-10 material-symbols-rounded text-[18px] m3-chevron shrink-0"
+                              [class.rotate-180]="inventorySubmenuOpen()"
+                              aria-hidden="true"
+                            >
+                              expand_more
+                            </span>
+                          </button>
+
+                          <!-- Fluid M3 Grid-Rows Accordion Submenu -->
+                          <div
+                            id="inventory-submenu"
+                            (transitionend)="onLayoutTransitionEnd($event)"
+                            [attr.inert]="!inventorySubmenuOpen() ? '' : null"
+                            class="grid m3-accordion"
+                            [class]="inventorySubmenuOpen() ? 'grid-rows-[1fr] opacity-100 mt-1' : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'"
+                          >
+                            <div class="overflow-hidden">
+                              <ul
+                                role="list"
+                                class="list-none m-0 ml-5 pl-2.5 border-l border-outline-sub/75 space-y-0.5 py-0.5"
+                              >
+                                @for (child of item.children; track child.route) {
+                                  <li>
+                                    <a
+                                      [routerLink]="child.route"
+                                      routerLinkActive
+                                      #rlaChild="routerLinkActive"
+                                      [ariaCurrentWhenActive]="'page'"
+                                      [attr.data-nav-active]="rlaChild.isActive && inventorySubmenuOpen() ? 'pill' : null"
+                                      class="m3-nav-item relative flex items-center gap-2.5 px-3 py-2 text-[13px] state-layer focus-ring-m3"
+                                      [class]="rlaChild.isActive
+                                        ? 'is-active-pill text-on-sec-box font-semibold'
+                                        : 'font-medium text-muted hover:text-main hover:bg-surface-high/60'"
+                                    >
+                                      <span class="material-symbols-rounded m3-nav-icon text-[18px] shrink-0" aria-hidden="true">
+                                        {{ child.icon }}
+                                      </span>
+                                      <span class="truncate">{{ child.label }}</span>
+                                    </a>
+                                  </li>
+                                }
+                              </ul>
+                            </div>
+                          </div>
+                        } @else {
+                          <!-- Collapsed Rail Trigger (M3 56x32 pill + 10px short label) -->
+                          <button
+                            type="button"
+                            (click)="toggleInventorySubmenu()"
+                            [attr.aria-expanded]="inventorySubmenuOpen()"
+                            [attr.aria-label]="item.label"
+                            class="m3-rail-item w-full flex flex-col items-center justify-center gap-1 py-1 focus-ring-m3 cursor-pointer"
+                            [class]="isInventoryRoute() || inventorySubmenuOpen() ? 'is-active-rail text-main' : 'text-muted hover:text-main'"
+                          >
+                            <span
+                              [attr.data-nav-active]="isInventoryRoute() ? 'rail' : null"
+                              class="m3-rail-pill relative h-8 w-14 flex items-center justify-center state-layer"
+                              [class]="isInventoryRoute()
+                                ? 'text-on-sec-box'
+                                : (inventorySubmenuOpen() ? 'bg-surface-high text-main' : 'bg-transparent')"
+                            >
+                              <span class="material-symbols-rounded m3-nav-icon text-[21px]" aria-hidden="true">
+                                {{ item.icon }}
+                              </span>
+                            </span>
+                            <span
+                              class="text-[10px] leading-none tracking-tight truncate max-w-full"
+                              [class]="isInventoryRoute() ? 'font-bold text-main' : 'font-medium text-muted'"
+                            >
+                              {{ item.shortLabel || item.label }}
+                            </span>
+                          </button>
+
+                          <!-- Collapsed Rail Flyout Card -->
+                          @if (inventorySubmenuOpen()) {
+                            <div
+                              class="absolute left-[calc(100%+12px)] top-0 min-w-[12.5rem] p-2 bg-surface rounded-m3-lg shadow-m3-level3 border border-outline-sub/80 z-[60] origin-top-left m3-menu-pop"
+                              appClickOutside
+                              (clickedOutside)="inventorySubmenuOpen.set(false)"
+                            >
+                              <p class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-muted">
+                                Inventario
+                              </p>
+                              <ul role="list" class="list-none m-0 p-0 space-y-0.5">
+                                @for (child of item.children; track child.route) {
+                                  <li>
+                                    <a
+                                      [routerLink]="child.route"
+                                      routerLinkActive
+                                      #rlaFlyout="routerLinkActive"
+                                      [ariaCurrentWhenActive]="'page'"
+                                      (click)="inventorySubmenuOpen.set(false)"
+                                      class="m3-nav-item flex items-center gap-2.5 px-3 py-2 text-[13px] state-layer focus-ring-m3"
+                                      [class]="rlaFlyout.isActive
+                                        ? 'is-active-pill bg-sec-box text-on-sec-box font-semibold'
+                                        : 'font-medium text-muted hover:text-main hover:bg-surface-low'"
+                                    >
+                                      <span class="material-symbols-rounded m3-nav-icon text-[18px] shrink-0" aria-hidden="true">
+                                        {{ child.icon }}
+                                      </span>
+                                      <span>{{ child.label }}</span>
+                                    </a>
+                                  </li>
+                                }
+                              </ul>
+                            </div>
+                          }
+                        }
+                      </div>
+                    } @else {
+                      <!-- Standard Destination Item tracked by GPU Gliding Pill -->
+                      @if (!sidebarCollapsed()) {
                         <a
-                          [routerLink]="child.route"
-                          routerLinkActive="sidebar-active"
-                          #rlaChild="routerLinkActive"
-                          [attr.aria-current]="rlaChild.isActive ? 'page' : null"
-                          class="m3-nav-item group/sub relative flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium state-layer focus-ring-m3"
-                          [ngClass]="
-                            rlaChild.isActive
-                              ? 'bg-sec-box text-on-sec-box font-semibold'
-                              : 'text-muted hover:text-main'
-                          "
+                          [routerLink]="item.route"
+                          routerLinkActive
+                          #rlaDesktop="routerLinkActive"
+                          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                          [ariaCurrentWhenActive]="'page'"
+                          [attr.data-nav-active]="rlaDesktop.isActive ? 'pill' : null"
+                          class="m3-nav-item relative flex items-center gap-3 px-3.5 py-2.5 text-sm state-layer focus-ring-m3"
+                          [class]="rlaDesktop.isActive
+                            ? 'is-active-pill text-on-sec-box font-semibold'
+                            : 'font-medium text-muted hover:text-main hover:bg-surface-high/60'"
                         >
-                          <span class="material-symbols-rounded text-[18px]">{{ child.icon }}</span>
-                          <span>{{ child.label }}</span>
+                          <span class="material-symbols-rounded m3-nav-icon text-[21px] shrink-0" aria-hidden="true">
+                            {{ item.icon }}
+                          </span>
+                          <span class="truncate">{{ item.label }}</span>
+                        </a>
+                      } @else {
+                        <a
+                          [routerLink]="item.route"
+                          routerLinkActive="is-active-rail text-main"
+                          #rlaRail="routerLinkActive"
+                          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                          [ariaCurrentWhenActive]="'page'"
+                          [attr.aria-label]="item.label"
+                          class="m3-rail-item w-full flex flex-col items-center justify-center gap-1 py-1 text-muted hover:text-main focus-ring-m3"
+                        >
+                          <span
+                            [attr.data-nav-active]="rlaRail.isActive ? 'rail' : null"
+                            class="m3-rail-pill relative h-8 w-14 flex items-center justify-center state-layer"
+                            [class]="rlaRail.isActive ? 'text-on-sec-box' : 'bg-transparent'"
+                          >
+                            <span class="material-symbols-rounded m3-nav-icon text-[21px]" aria-hidden="true">
+                              {{ item.icon }}
+                            </span>
+                          </span>
+                          <span
+                            class="text-[10px] leading-none tracking-tight truncate max-w-full"
+                            [class]="rlaRail.isActive ? 'font-bold text-main' : 'font-medium text-muted'"
+                          >
+                            {{ item.shortLabel || item.label }}
+                          </span>
                         </a>
                       }
-                    </div>
-                  </div>
-                }
-
-                <!-- Mini Popover (Rail colapsado) -->
-                @if (sidebarCollapsed() && inventorySubmenuOpen()) {
-                  <div
-                    class="absolute left-[calc(100%+10px)] top-0 min-w-[12rem] py-2 bg-surface-high rounded-m3-lg shadow-m3-level3 border border-outline-sub z-[60] animate-scale-in"
-                    appClickOutside
-                    (clickedOutside)="inventorySubmenuOpen.set(false)"
-                  >
-                    <div class="px-3.5 py-1 mb-1">
-                      <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
-                        Inventario
-                      </span>
-                    </div>
-
-                    @for (child of item.children; track child.route) {
-                      <a
-                        [routerLink]="child.route"
-                        routerLinkActive="sidebar-active"
-                        #rlaPopover="routerLinkActive"
-                        [attr.aria-current]="rlaPopover.isActive ? 'page' : null"
-                        (click)="inventorySubmenuOpen.set(false)"
-                        class="flex items-center gap-2.5 mx-1.5 rounded-m3-full px-3 py-2 text-[13px] font-medium state-layer focus-ring-m3 m3-transition-fast"
-                        [ngClass]="
-                          rlaPopover.isActive
-                            ? 'bg-sec-box text-on-sec-box font-semibold'
-                            : 'text-muted hover:text-main'
-                        "
-                      >
-                        <span class="material-symbols-rounded text-[17px]">{{ child.icon }}</span>
-                        <span>{{ child.label }}</span>
-                      </a>
                     }
-                  </div>
+                  </li>
                 }
-              </div>
-            } @else {
-              <!-- Item simple con M3 Active Indicator Pill -->
-              <a
-                [routerLink]="item.route"
-                routerLinkActive="sidebar-active"
-                #rla="routerLinkActive"
-                [routerLinkActiveOptions]="{ exact: !!item.exact }"
-                [attr.aria-current]="rla.isActive ? 'page' : null"
-                class="m3-nav-item group relative flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium state-layer focus-ring-m3 overflow-hidden"
-                [ngClass]="
-                  rla.isActive
-                    ? 'bg-sec-box text-on-sec-box font-semibold'
-                    : 'text-muted hover:text-main'
-                "
-                [title]="sidebarCollapsed() ? item.tooltip || item.label : ''"
-              >
-                <span class="material-symbols-rounded text-[22px] shrink-0">
-                  {{ item.icon }}
-                </span>
-                <span
-                  class="whitespace-nowrap sidebar-text-transition"
-                  [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
-                >
-                  {{ item.label }}
-                </span>
-
-                @if (sidebarCollapsed()) {
-                  <div
-                    class="pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-m3-sm bg-inverse-surface text-inverse-on-surface text-xs font-semibold shadow-m3-level2 opacity-0 group-hover:opacity-100 translate-x-1 group-hover:translate-x-0 m3-transition-fast z-50 whitespace-nowrap"
-                  >
-                    {{ item.tooltip || item.label }}
-                  </div>
-                }
-              </a>
-            }
+              </ul>
+            </div>
           }
-        }
-      </nav>
+        </nav>
+      </div>
 
-      <!-- Footer del Rail/Drawer Desktop -->
-      <div
-        class="mt-auto px-3 flex flex-col gap-2 relative border-t border-outline-sub/80 pt-3.5 z-30"
-      >
-        <!-- Notificaciones y Toggle de Tema Circular Reveal -->
+      <!-- Footer: 100% Interactive Utility Row + In-Place Anchored Profile Container Transform Trigger -->
+      <div class="shrink-0 flex flex-col gap-2 pt-2 relative z-30">
+        <!-- Fully Interactive Utility Pill (Bell + Liquid Theme Toggle anchored to Moon/Sun Icon) -->
         <div
-          class="flex items-center gap-1 w-full"
-          [ngClass]="sidebarCollapsed() ? 'flex-col' : 'justify-between px-1'"
+          class="flex items-center bg-surface rounded-m3-full p-1 shadow-m3-level0"
+          [class]="sidebarCollapsed() ? 'flex-col gap-1 w-11 mx-auto' : 'gap-1'"
         >
           <app-ui-notification-center />
 
-          <button
-            type="button"
-            (click)="themeService.toggleThemeMode($event)"
-            aria-label="Cambiar tema claro u oscuro"
-            class="group relative h-10 w-10 shrink-0 rounded-full flex items-center justify-center text-muted hover:text-main state-layer focus-ring-m3 m3-transition-fast cursor-pointer"
-          >
-            <span
-              class="material-symbols-rounded text-[20px] transition-transform duration-300 group-hover:rotate-12"
+          @if (!sidebarCollapsed()) {
+            <span class="h-5 w-px bg-outline-sub/70 shrink-0" aria-hidden="true"></span>
+            <button
+              type="button"
+              (click)="themeService.toggleThemeMode($event)"
+              [attr.aria-label]="themeService.darkMode() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+              class="m3-nav-item flex-1 h-9 px-3 flex items-center justify-between gap-2 text-xs font-medium text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
             >
-              {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
-            </span>
-          </button>
-        </div>
-
-        <!-- Perfil de Usuario -->
-        <div class="relative w-full" appClickOutside (clickedOutside)="closeUserMenu()">
-          <button
-            type="button"
-            (click)="toggleUserMenu()"
-            [attr.aria-expanded]="userMenuOpen()"
-            aria-label="Menú de usuario"
-            class="group relative w-full flex items-center gap-3 rounded-m3-lg p-2 state-layer focus-ring-m3 m3-transition-fast cursor-pointer"
-            [ngClass]="sidebarCollapsed() ? 'justify-center mx-auto' : 'justify-start'"
-          >
-            <div
-              class="h-9 w-9 shrink-0 rounded-full flex items-center justify-center bg-primary-box text-on-primary-box font-bold text-xs shadow-m3-level0"
-            >
-              <span>{{ userInitials() }}</span>
-            </div>
-            <div
-              class="flex flex-col items-start overflow-hidden sidebar-text-transition"
-              [ngClass]="sidebarCollapsed() ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'"
-            >
-              <span class="text-[13px] font-semibold tracking-tight text-main truncate w-full text-left">
-                {{ authService.currentUser()?.nombre || 'Usuario' }}
+              <span>{{ themeService.darkMode() ? 'Modo oscuro' : 'Modo claro' }}</span>
+              <span
+                data-theme-origin
+                class="material-symbols-rounded text-[19px] text-primary"
+                aria-hidden="true"
+              >
+                {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
               </span>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-muted">
-                {{ authService.currentUser()?.rol || 'Rol' }}
-              </span>
-            </div>
-          </button>
-
-          <!-- Popup de Usuario con selector rápido de color M3 -->
-          @if (userMenuOpen()) {
-            <div
-              class="absolute bottom-full left-0 mb-3 w-64 rounded-m3-xl bg-surface-high shadow-m3-level3 border border-outline-sub overflow-hidden z-[60] origin-bottom-left animate-scale-in"
+            </button>
+          } @else {
+            <button
+              type="button"
+              (click)="themeService.toggleThemeMode($event)"
+              [attr.aria-label]="themeService.darkMode() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+              class="m3-icon-btn h-9 w-9 shrink-0 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
             >
-              <div class="p-4 border-b border-outline-sub flex flex-col items-center text-center">
-                <div
-                  class="h-12 w-12 rounded-full bg-primary-box text-on-primary-box mb-2.5 flex items-center justify-center font-bold text-sm"
-                >
-                  {{ userInitials() }}
-                </div>
-                <p class="text-sm font-semibold text-main tracking-tight">
-                  {{ authService.currentUser()?.nombre }}
-                </p>
-                <p class="text-[11px] text-muted mt-0.5 truncate w-full px-2">
-                  {{ authService.currentUser()?.email }}
-                </p>
-              </div>
-
-              <!-- Selector rápido de color OKLCH -->
-              <div class="px-4 py-3 border-b border-outline-sub">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-muted mb-2">
-                  Tema M3 Expressive
-                </p>
-                <div class="flex items-center justify-between gap-1.5">
-                  @for (preset of themeService.themes; track preset.name) {
-                    <button
-                      type="button"
-                      (click)="themeService.applyThemePreset(preset)"
-                      [title]="preset.name"
-                      [attr.aria-label]="'Tema ' + preset.name"
-                      class="h-7 w-7 rounded-full flex items-center justify-center transition-transform hover:scale-110 focus-ring-m3 cursor-pointer"
-                      [style.background-color]="preset.preview"
-                      [ngClass]="
-                        themeService.currentHue() === preset.hue &&
-                        themeService.seedChroma() === preset.chroma
-                          ? 'ring-2 ring-offset-2 ring-primary ring-offset-[var(--md-sys-color-surface-container-high)] scale-110'
-                          : ''
-                      "
-                    >
-                      @if (
-                        themeService.currentHue() === preset.hue &&
-                        themeService.seedChroma() === preset.chroma
-                      ) {
-                        <span class="material-symbols-rounded text-[14px] text-white">check</span>
-                      }
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <div class="p-2 space-y-1">
-                @if (isAdmin()) {
-                  <button
-                    type="button"
-                    routerLink="/settings"
-                    (click)="closeUserMenu()"
-                    class="w-full flex items-center gap-3 px-3 py-2.5 rounded-m3-md text-sm font-medium text-main state-layer focus-ring-m3 m3-transition-fast cursor-pointer"
-                  >
-                    <span class="material-symbols-rounded text-[19px] text-muted">settings</span>
-                    <span>Ajustes</span>
-                  </button>
-                }
-                <button
-                  type="button"
-                  (click)="logout()"
-                  class="w-full flex items-center gap-3 px-3 py-2.5 rounded-m3-md text-sm font-medium text-error hover:bg-error-box/40 focus-ring-m3 m3-transition-fast cursor-pointer"
-                >
-                  <span class="material-symbols-rounded text-[19px]">logout</span>
-                  <span>Cerrar sesión</span>
-                </button>
-              </div>
-            </div>
+              <span
+                data-theme-origin
+                class="material-symbols-rounded text-[20px]"
+                aria-hidden="true"
+              >
+                {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
+              </span>
+            </button>
           }
         </div>
+
+        <!-- User Profile Trigger (Morphs RIGHT IN PLACE into the anchored card dragging avatar + name + role) -->
+        <button
+          type="button"
+          (click)="openProfileDialog()"
+          [class.invisible]="profileDialogOpen()"
+          [style.view-transition-name]="profileDialogTransitioning() && !profileDialogOpen() && !isMobileViewport() ? 'profile-card-transform' : null"
+          [attr.aria-expanded]="profileDialogOpen()"
+          aria-haspopup="dialog"
+          aria-label="Abrir perfil y preferencias"
+          class="m3-nav-item w-full flex items-center gap-2.5 bg-surface hover:bg-surface-high shadow-m3-level0 state-layer focus-ring-m3 cursor-pointer"
+          [class]="sidebarCollapsed() ? 'justify-center p-1.5' : 'justify-between p-2'"
+        >
+          <span class="flex items-center gap-2.5 min-w-0">
+            <span
+              [style.view-transition-name]="profileDialogTransitioning() && !profileDialogOpen() && !isMobileViewport() ? 'profile-avatar' : null"
+              class="h-9 w-9 shrink-0 rounded-full flex items-center justify-center bg-primary-box text-on-primary-box font-bold text-xs"
+            >
+              {{ userInitials() }}
+            </span>
+            @if (!sidebarCollapsed()) {
+              <span class="flex flex-col items-start min-w-0">
+                <span
+                  [style.view-transition-name]="profileDialogTransitioning() && !profileDialogOpen() && canMorphProfileTitles() ? 'profile-name' : null"
+                  class="text-[13px] font-semibold tracking-tight text-main truncate max-w-[128px]"
+                >
+                  {{ authService.currentUser()?.nombre || 'Usuario' }}
+                </span>
+                <span
+                  [style.view-transition-name]="profileDialogTransitioning() && !profileDialogOpen() && canMorphProfileTitles() ? 'profile-role' : null"
+                  class="text-[10px] font-bold uppercase tracking-wider text-muted"
+                >
+                  {{ authService.currentUser()?.rol || 'Rol' }}
+                </span>
+              </span>
+            }
+          </span>
+          @if (!sidebarCollapsed()) {
+            <span class="material-symbols-rounded text-lg text-muted shrink-0" aria-hidden="true">
+              tune
+            </span>
+          }
+        </button>
       </div>
     </aside>
 
     <!-- ════════════════════════════════════════════════════════════
-         MAIN CONTENT
+         SINGLE ELEVATED WORKSPACE SHEET (#route-stage — Gmail / Gemini pattern)
+         Ends cleanly ABOVE the Mobile Bottom Bar so View Transitions NEVER cover it
          ════════════════════════════════════════════════════════════ -->
-    <main class="flex-1 flex flex-col overflow-hidden relative bg-surface">
-      <!-- Header Móvil -->
+    <main
+      class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative bg-surface md:rounded-m3-xl md:shadow-m3-level0"
+    >
+      <!-- Mobile Header (Aligned Google Workspace Mobile: Brand + Search + Theme + Bell + Profile Avatar) -->
       <header
-        class="flex h-14 items-center justify-between bg-surface-low px-4 md:hidden sticky top-0 z-30 border-b border-outline-sub"
+        class="flex h-14 items-center justify-between bg-surface-low px-3.5 md:hidden shrink-0 z-20 border-b border-outline-sub"
       >
         <div class="flex items-center gap-2.5">
-          <div
-            class="flex h-8 w-8 items-center justify-center rounded-m3-md bg-primary text-on-primary font-display font-bold text-sm shadow-m3-level1"
+          <button
+            type="button"
+            (click)="cycleBrandShape()"
+            aria-label="DenRaf Atelier"
+            class="m3-brand-seal relative h-8 w-8 grid place-items-center cursor-pointer"
           >
-            D
-          </div>
-          <span class="font-bold text-main tracking-tight">
-            Den<span class="text-primary">Raf</span>
-          </span>
+            <svg
+              viewBox="0 0 48 48"
+              class="m3-brand-seal-svg absolute inset-0 h-full w-full text-primary fill-current"
+              [style.transform]="brandShapeTransform()"
+              aria-hidden="true"
+            >
+              <path class="m3-brand-seal-path" [attr.d]="activeBrandPath()" />
+            </svg>
+            <span class="relative z-10 font-display font-extrabold text-[11px] text-on-primary">DR</span>
+          </button>
+          <span class="font-bold text-main tracking-tight">DenRaf</span>
         </div>
 
-        <app-ui-notification-center />
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            (click)="openSearch()"
+            [class.invisible]="searchService.isOpen() && searchService.openSource() === 'trigger' && isMobileViewport()"
+            [style.view-transition-name]="searchService.isTransitioning() && !searchService.isOpen() && isMobileViewport() ? 'search-transform' : null"
+            aria-label="Buscar módulo o comando"
+            class="h-9 w-9 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">search</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="themeService.toggleThemeMode($event)"
+            [attr.aria-label]="themeService.darkMode() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+            class="h-9 w-9 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span
+              data-theme-origin
+              class="material-symbols-rounded text-[20px]"
+              aria-hidden="true"
+            >
+              {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
+            </span>
+          </button>
+
+          <app-ui-notification-center />
+
+          <button
+            type="button"
+            (click)="openProfileDialog()"
+            [class.invisible]="profileDialogOpen()"
+            [style.view-transition-name]="profileDialogTransitioning() && !profileDialogOpen() && isMobileViewport() ? 'profile-card-transform' : null"
+            aria-label="Abrir perfil y preferencias"
+            aria-haspopup="dialog"
+            class="h-8 w-8 ml-0.5 rounded-full bg-primary-box text-on-primary-box font-bold text-[11px] grid place-items-center state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span
+              [style.view-transition-name]="profileDialogTransitioning() && !profileDialogOpen() && isMobileViewport() ? 'profile-avatar' : null"
+            >
+              {{ userInitials() }}
+            </span>
+          </button>
+        </div>
       </header>
 
-      <!-- Scrollable Route Stage (única superficie animada por View Transitions al navegar) -->
+      <!-- Scrollable Route Stage (isolated above Mobile Bottom Bar — NEVER occludes mobile nav!) -->
       <div
         id="route-stage"
         tabindex="-1"
-        class="flex-1 overflow-y-auto pb-[5rem] md:pb-0 m3-scrollbar"
+        class="flex-1 min-h-0 overflow-y-auto m3-scrollbar"
       >
         <router-outlet></router-outlet>
       </div>
     </main>
-  </div>
 
-  <!-- ════════════════════════════════════════════════════════════
-       BOTTOM NAVIGATION BAR (M3 Expressive — Mobile Only)
-       ════════════════════════════════════════════════════════════ -->
-  <nav
-    class="fixed bottom-0 left-0 right-0 z-[60] md:hidden bg-surface-low border-t border-outline-sub safe-bottom"
-    aria-label="Navegación principal móvil"
-  >
-    <div class="flex items-stretch h-[4.75rem]">
-      @for (tab of visibleBottomTabs(); track tab.route) {
-        <a
-          [routerLink]="tab.route"
-          routerLinkActive="tab-active"
-          #rlaTab="routerLinkActive"
-          [routerLinkActiveOptions]="{ exact: !!tab.exact }"
-          [attr.aria-current]="rlaTab.isActive ? 'page' : null"
-          class="flex-1 flex flex-col items-center justify-center gap-1 relative m3-transition-fast focus-ring-m3"
-          [ngClass]="rlaTab.isActive ? 'text-on-sec-box' : 'text-muted'"
+    <!-- ════════════════════════════════════════════════════════════
+         BOTTOM NAVIGATION BAR (M3 Expressive — Mobile Only)
+         Normal flex child (NOT fixed over #route-stage): stays 100% visible during View Transitions!
+         ════════════════════════════════════════════════════════════ -->
+    <nav
+      class="shrink-0 z-20 md:hidden bg-surface-low border-t border-outline-sub safe-bottom"
+      aria-label="Navegación principal móvil"
+    >
+      <div class="flex items-stretch h-[4.75rem] px-1">
+        @for (tab of visibleBottomTabs(); track tab.route) {
+          <a
+            [routerLink]="tab.route"
+            routerLinkActive="is-active-rail"
+            #rlaTab="routerLinkActive"
+            [routerLinkActiveOptions]="{ exact: !!tab.exact }"
+            [ariaCurrentWhenActive]="'page'"
+            class="flex-1 flex flex-col items-center justify-center gap-1 rounded-m3-lg relative focus-ring-m3"
+            [class]="rlaTab.isActive ? 'text-on-sec-box' : 'text-muted'"
+          >
+            <span
+              class="m3-rail-pill flex items-center justify-center w-14 h-8"
+              [class]="rlaTab.isActive ? 'bg-sec-box text-on-sec-box' : 'bg-transparent'"
+            >
+              <span class="material-symbols-rounded m3-nav-icon text-[22px]" aria-hidden="true">{{ tab.icon }}</span>
+            </span>
+            <span
+              class="text-[11px] tracking-tight leading-none"
+              [class]="rlaTab.isActive ? 'font-bold text-main' : 'font-medium text-muted'"
+            >
+              {{ tab.label }}
+            </span>
+          </a>
+        }
+
+        <!-- "Más" Tab -->
+        <button
+          type="button"
+          (click)="toggleMoreSheet()"
+          class="flex-1 flex flex-col items-center justify-center gap-1 rounded-m3-lg relative focus-ring-m3 cursor-pointer"
+          [attr.aria-expanded]="moreSheetOpen()"
+          aria-label="Más opciones"
         >
           <span
-            class="flex items-center justify-center w-14 h-8 rounded-full m3-transition-fast"
-            [ngClass]="rlaTab.isActive ? 'bg-sec-box text-on-sec-box' : 'bg-transparent'"
+            class="m3-rail-pill flex items-center justify-center w-14 h-8"
+            [class]="moreSheetOpen() ? 'bg-sec-box text-on-sec-box' : 'text-muted'"
           >
-            <span class="material-symbols-rounded text-[22px]">{{ tab.icon }}</span>
+            <span class="material-symbols-rounded text-[22px]" aria-hidden="true">
+              {{ moreSheetOpen() ? 'close' : 'more_horiz' }}
+            </span>
           </span>
           <span
             class="text-[11px] tracking-tight leading-none"
-            [ngClass]="rlaTab.isActive ? 'font-bold text-main' : 'font-medium text-muted'"
+            [class]="moreSheetOpen() ? 'font-bold text-main' : 'font-medium text-muted'"
           >
-            {{ tab.label }}
+            Más
           </span>
-        </a>
-      }
+        </button>
+      </div>
+    </nav>
 
-      <!-- "Más" Tab -->
-      <button
-        type="button"
-        (click)="toggleMoreSheet()"
-        class="flex-1 flex flex-col items-center justify-center gap-1 relative m3-transition-fast focus-ring-m3 cursor-pointer"
-        [attr.aria-expanded]="moreSheetOpen()"
-        aria-label="Más opciones"
-      >
-        <span
-          class="flex items-center justify-center w-14 h-8 rounded-full m3-transition-fast"
-          [ngClass]="moreSheetOpen() ? 'bg-sec-box text-on-sec-box' : 'text-muted'"
+    <!-- ════════════════════════════════════════════════════════════
+         "MÁS" BOTTOM SHEET (M3 Expressive — Mobile Only, Zero Duplication)
+         ════════════════════════════════════════════════════════════ -->
+    @if (moreSheetOpen()) {
+      <div class="fixed bottom-[4.75rem] left-0 right-0 z-[75] md:hidden animate-slideUp">
+        <div
+          class="mx-3 mb-2 bg-surface-high rounded-m3-xl shadow-m3-level3 border border-outline-sub overflow-hidden"
         >
-          <span class="material-symbols-rounded text-[22px]">
-            {{ moreSheetOpen() ? 'close' : 'more_horiz' }}
-          </span>
-        </span>
-        <span
-          class="text-[11px] tracking-tight leading-none"
-          [ngClass]="moreSheetOpen() ? 'font-bold text-main' : 'font-medium text-muted'"
-        >
-          Más
-        </span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- ════════════════════════════════════════════════════════════
-       "MÁS" BOTTOM SHEET (M3 Expressive — Mobile Only)
-       ════════════════════════════════════════════════════════════ -->
-  @if (moreSheetOpen()) {
-    <div class="fixed bottom-[4.75rem] left-0 right-0 z-[75] md:hidden animate-slideUp">
-      <div
-        class="mx-3 mb-2 bg-surface-high rounded-m3-xl shadow-m3-level3 border border-outline-sub overflow-hidden"
-      >
-        <!-- Drag Handle -->
-        <div class="flex justify-center pt-3 pb-1">
-          <div class="w-9 h-1 rounded-full bg-outline-sub"></div>
-        </div>
-
-        <!-- Navigation Items -->
-        @if (moreSheetItems().length > 0) {
-          <div class="px-2 pb-2 space-y-0.5">
-            @for (item of moreSheetItems(); track item.route) {
-              <a
-                [routerLink]="item.route"
-                routerLinkActive="more-active"
-                #rlaMore="routerLinkActive"
-                [attr.aria-current]="rlaMore.isActive ? 'page' : null"
-                (click)="closeMoreSheet()"
-                class="flex items-center gap-3.5 rounded-m3-full px-4 py-3 text-sm font-medium state-layer m3-transition-fast"
-                [ngClass]="
-                  rlaMore.isActive
-                    ? 'bg-sec-box text-on-sec-box font-semibold'
-                    : 'text-muted hover:text-main'
-                "
-              >
-                <span class="material-symbols-rounded text-[22px]">{{ item.icon }}</span>
-                <span>{{ item.label }}</span>
-              </a>
-            }
+          <div class="flex justify-center pt-3 pb-1">
+            <div class="w-9 h-1 rounded-full bg-outline-sub"></div>
           </div>
-          <div class="mx-4 border-t border-outline-sub"></div>
-        }
 
-        <!-- Utilities Row -->
-        <div class="px-2 py-2 flex items-center gap-2">
-          <button
-            type="button"
-            (click)="themeService.toggleThemeMode($event)"
-            class="flex-1 flex items-center gap-3 rounded-m3-full px-4 py-2.5 text-sm font-medium text-main state-layer m3-transition-fast"
-          >
-            <span class="material-symbols-rounded text-[20px] text-primary">
-              {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
-            </span>
-            <span>{{ themeService.darkMode() ? 'Modo Claro' : 'Modo Oscuro' }}</span>
-          </button>
-        </div>
-
-        <div class="mx-4 border-t border-outline-sub"></div>
-
-        <!-- User Section -->
-        <div class="px-2 py-2">
-          <div class="flex items-center gap-3 rounded-m3-lg px-4 py-2">
-            <div
-              class="h-9 w-9 shrink-0 rounded-full bg-primary-box text-on-primary-box flex items-center justify-center text-xs font-bold"
-            >
-              {{ userInitials() }}
+          @if (moreSheetItems().length > 0) {
+            <div class="px-2 pb-2.5 space-y-0.5">
+              @for (item of moreSheetItems(); track item.route) {
+                <a
+                  [routerLink]="item.route"
+                  routerLinkActive
+                  #rlaMore="routerLinkActive"
+                  [ariaCurrentWhenActive]="'page'"
+                  (click)="closeMoreSheet()"
+                  class="m3-nav-item flex items-center gap-3.5 px-4 py-3 text-sm state-layer"
+                  [class]="rlaMore.isActive
+                    ? 'is-active-pill bg-sec-box text-on-sec-box font-semibold'
+                    : 'font-medium text-muted hover:text-main'"
+                >
+                  <span class="material-symbols-rounded m3-nav-icon text-[22px]" aria-hidden="true">{{ item.icon }}</span>
+                  <span>{{ item.label }}</span>
+                </a>
+              }
             </div>
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-semibold text-main truncate">
-                {{ authService.currentUser()?.nombre || 'Usuario' }}
-              </p>
-              <p class="text-[10px] font-bold uppercase tracking-wider text-muted">
-                {{ authService.currentUser()?.rol || 'Rol' }}
-              </p>
-            </div>
-            <button
-              type="button"
-              (click)="logout()"
-              class="h-10 w-10 rounded-full flex items-center justify-center text-error hover:bg-error-box/40 state-layer"
-              aria-label="Cerrar sesión"
-            >
-              <span class="material-symbols-rounded text-[20px]">logout</span>
-            </button>
-          </div>
+          }
         </div>
       </div>
-    </div>
-  }
+    }
 
-  <!-- Componentes globales -->
-  <app-connection-status />
-  <app-pwa-install-prompt />
-  <app-ui-error-logger />
+    <!-- Componentes globales -->
+    <app-connection-status />
+    <app-pwa-install-prompt />
+    <app-ui-error-logger />
   </div><!-- /#app-stage -->
+
+  <!-- ════════════════════════════════════════════════════════════
+       ANCHORED IN-PLACE CONTAINER TRANSFORM CARD (Slim Frosted M3)
+       Aligned to sidebar width (254px), frosted glass blur, bare icons,
+       single-line rows & full Container Transform carrying titles + icons.
+       ════════════════════════════════════════════════════════════ -->
+  @if (profileDialogOpen()) {
+    <!-- Transparent outside click-catcher -->
+    <div
+      class="fixed inset-0 z-[75] bg-transparent"
+      (click)="closeProfileDialog()"
+      aria-hidden="true"
+    ></div>
+
+    <section
+      role="dialog"
+      aria-modal="false"
+      aria-label="Perfil y preferencias"
+      [style.view-transition-name]="profileDialogTransitioning() || profileSubviewTransitioning() ? 'profile-card-transform' : null"
+      class="fixed z-[80] top-2.5 right-3 md:top-auto md:right-auto md:bottom-4 md:left-2.5 w-[min(254px,calc(100vw-1.5rem))] rounded-[20px] bg-surface-lowest/90 dark:bg-surface-box/90 backdrop-blur-md border border-outline-sub/60 shadow-m3-level2 overflow-hidden text-main"
+    >
+      <!-- SINGLE COMPACT MORPHING HEADER (Zero redundant X button) -->
+      <header class="flex items-center gap-2.5 px-3 py-2.5 border-b border-outline-sub/45">
+        @if (profileDialogView() === 'root') {
+          <span
+            [style.view-transition-name]="profileDialogTransitioning() ? 'profile-avatar' : null"
+            class="h-8 w-8 shrink-0 rounded-full bg-primary-box text-on-primary-box flex items-center justify-center font-bold text-[11px]"
+          >
+            {{ userInitials() }}
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span
+                [style.view-transition-name]="profileDialogTransitioning() && canMorphProfileTitles() ? 'profile-name' : null"
+                class="text-[13px] font-semibold text-main tracking-tight truncate"
+              >
+                {{ authService.currentUser()?.nombre || 'Usuario' }}
+              </span>
+              <span
+                [style.view-transition-name]="profileDialogTransitioning() && canMorphProfileTitles() ? 'profile-role' : null"
+                class="px-1.5 py-0.5 rounded-m3-full bg-sec-box text-on-sec-box text-[9px] font-bold uppercase tracking-wider shrink-0"
+              >
+                {{ authService.currentUser()?.rol || 'STAFF' }}
+              </span>
+            </div>
+            <p class="text-[11px] text-muted truncate leading-tight mt-0.5">
+              {{ authService.currentUser()?.email || 'Workspace DenRaf' }}
+            </p>
+          </div>
+        } @else if (profileDialogView() === 'appearance') {
+          <button
+            type="button"
+            (click)="navigateProfileView('root')"
+            aria-label="Volver al perfil"
+            class="h-7 w-7 -ml-1 shrink-0 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high/80 state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span class="material-symbols-rounded text-[18px]" aria-hidden="true">arrow_back</span>
+          </button>
+          <span
+            [style.view-transition-name]="profileSubviewTransitioning() && profileMorphSection() === 'appearance' ? 'profile-subview-icon' : null"
+            class="material-symbols-rounded text-[18px] text-primary shrink-0"
+            aria-hidden="true"
+          >
+            palette
+          </span>
+          <h3
+            [style.view-transition-name]="profileSubviewTransitioning() && profileMorphSection() === 'appearance' ? 'profile-subview-title' : null"
+            class="text-[13px] font-semibold text-main tracking-tight truncate"
+          >
+            Apariencia
+          </h3>
+        } @else if (profileDialogView() === 'motion') {
+          <button
+            type="button"
+            (click)="navigateProfileView('root')"
+            aria-label="Volver al perfil"
+            class="h-7 w-7 -ml-1 shrink-0 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high/80 state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span class="material-symbols-rounded text-[18px]" aria-hidden="true">arrow_back</span>
+          </button>
+          <span
+            [style.view-transition-name]="profileSubviewTransitioning() && profileMorphSection() === 'motion' ? 'profile-subview-icon' : null"
+            class="material-symbols-rounded text-[18px] text-primary shrink-0"
+            aria-hidden="true"
+          >
+            tune
+          </span>
+          <h3
+            [style.view-transition-name]="profileSubviewTransitioning() && profileMorphSection() === 'motion' ? 'profile-subview-title' : null"
+            class="text-[13px] font-semibold text-main tracking-tight truncate"
+          >
+            Movimiento
+          </h3>
+        }
+      </header>
+
+      <!-- FEATHER-LIGHT BODY (Single-line bare-icon rows, zero boxes) -->
+      @if (profileDialogView() === 'root') {
+        <div class="p-1.5 space-y-0.5">
+          <button
+            type="button"
+            (click)="navigateProfileView('appearance')"
+            class="m3-option-row w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-m3-md hover:bg-surface-low/90 dark:hover:bg-surface-high/65 text-left state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span
+                [style.view-transition-name]="profileSubviewTransitioning() && profileMorphSection() === 'appearance' ? 'profile-subview-icon' : null"
+                class="material-symbols-rounded text-[18px] text-muted shrink-0"
+                aria-hidden="true"
+              >
+                palette
+              </span>
+              <span
+                [style.view-transition-name]="profileSubviewTransitioning() && profileMorphSection() === 'appearance' ? 'profile-subview-title' : null"
+                class="text-[13px] font-medium text-main truncate"
+              >
+                Apariencia
+              </span>
+            </span>
+            <span class="flex items-center gap-1.5 shrink-0">
+              <span
+                class="h-2.5 w-2.5 rounded-full ring-1 ring-outline-sub/70"
+                [style.background-color]="activePreset().preview"
+                aria-hidden="true"
+              ></span>
+              <span class="material-symbols-rounded text-[16px] text-muted" aria-hidden="true">
+                chevron_right
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            (click)="navigateProfileView('motion')"
+            class="m3-option-row w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-m3-md hover:bg-surface-low/90 dark:hover:bg-surface-high/65 text-left state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span
+                [style.view-transition-name]="profileSubviewTransitioning() && profileMorphSection() === 'motion' ? 'profile-subview-icon' : null"
+                class="material-symbols-rounded text-[18px] text-muted shrink-0"
+                aria-hidden="true"
+              >
+                tune
+              </span>
+              <span
+                [style.view-transition-name]="profileSubviewTransitioning() && profileMorphSection() === 'motion' ? 'profile-subview-title' : null"
+                class="text-[13px] font-medium text-main truncate"
+              >
+                Movimiento
+              </span>
+            </span>
+            <span class="flex items-center gap-1 shrink-0">
+              <span class="text-[11px] text-muted">{{ motionShortLabel() }}</span>
+              <span class="material-symbols-rounded text-[16px] text-muted" aria-hidden="true">
+                chevron_right
+              </span>
+            </span>
+          </button>
+
+          <div class="my-1 mx-2 border-t border-outline-sub/45" aria-hidden="true"></div>
+
+          <button
+            type="button"
+            (click)="logout()"
+            class="m3-option-row w-full flex items-center gap-2.5 px-2.5 py-2 rounded-m3-md text-error hover:bg-error-box/30 text-[13px] font-medium state-layer focus-ring-m3 cursor-pointer"
+          >
+            <span class="material-symbols-rounded text-[18px] shrink-0" aria-hidden="true">logout</span>
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      } @else if (profileDialogView() === 'appearance') {
+        <div class="px-3 py-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium text-muted">Paleta OKLCH</span>
+            <span class="text-[11px] font-semibold text-primary truncate">{{ activePresetName() }}</span>
+          </div>
+          <div class="flex items-center justify-between gap-1.5 py-0.5">
+            @for (preset of themeService.themes; track preset.name) {
+              <button
+                type="button"
+                (click)="selectThemePreset(preset)"
+                [title]="preset.name"
+                [attr.aria-label]="'Tema ' + preset.name"
+                [attr.aria-pressed]="isActivePreset(preset)"
+                class="m3-swatch-dot h-7 w-7 rounded-full flex items-center justify-center focus-ring-m3 cursor-pointer"
+                [class.is-active]="isActivePreset(preset)"
+                [style.background-color]="preset.preview"
+              >
+                @if (isActivePreset(preset)) {
+                  <span class="material-symbols-rounded text-[14px] text-white" aria-hidden="true">check</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      } @else if (profileDialogView() === 'motion') {
+        <div class="px-3 py-3 space-y-3">
+          <div class="space-y-1.5">
+            <p class="text-[11px] font-medium text-muted">Esquema</p>
+            <m3-button-group
+              variant="connected"
+              size="xs"
+              ariaLabel="Esquema de movimiento"
+              [options]="motionOptions"
+              [value]="[themeService.motionScheme()]"
+              (selectionChange)="onMotionSelection($event)"
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            <p class="text-[11px] font-medium text-muted">Contraste WCAG</p>
+            <m3-button-group
+              variant="connected"
+              size="xs"
+              ariaLabel="Nivel de contraste"
+              [options]="contrastOptions"
+              [value]="[themeService.contrastLevel()]"
+              (selectionChange)="onContrastSelection($event)"
+            />
+          </div>
+        </div>
+      }
+    </section>
+  }
 
   <!-- Portal externo M3 para modales/sheets de módulos lazy fuera del blur espacial -->
   @if (stageOverlay.overlayTemplate(); as featureOverlay) {

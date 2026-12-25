@@ -78,8 +78,8 @@
 }
 
 .stage-normal {
-  filter: blur(0px) brightness(1);
-  transform: scale(1);
+  filter: none;
+  transform: none;
   border-radius: 0px;
   transition:
     filter var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-emphasized-accelerate),
@@ -193,7 +193,14 @@ html.vt-route-nav:not(.theme-transition)::view-transition-new(root) {
 ::view-transition-group(route-stage) {
   animation: none;
   overflow: clip;
+  border-radius: var(--md-sys-shape-corner-extra-large, 28px);
   background-color: var(--md-sys-color-surface);
+}
+
+@media (max-width: 767px) {
+  ::view-transition-group(route-stage) {
+    border-radius: 0;
+  }
 }
 
 /* Top-level destinations: M3 Fade Through secuencial */
@@ -242,14 +249,148 @@ html.vt-route-nav:active-view-transition-type(backward):not(.theme-transition)::
 }
 
 /* Container Transform (dialog-transform / hero-transform / nav-transform) con asimetría perceptual M3 */
-html.vt-running:not(.theme-transition):not(.vt-route-nav)::view-transition-old(root) {
+html.vt-running:not(.theme-transition):not(.vt-route-nav):not(.vt-profile-card):not(.vt-profile-subview):not(.vt-search-palette)::view-transition-old(root) {
   animation-name: fade-out;
   animation-fill-mode: both;
 }
 
-html.vt-running:not(.theme-transition):not(.vt-route-nav)::view-transition-new(root) {
+html.vt-running:not(.theme-transition):not(.vt-route-nav):not(.vt-profile-card):not(.vt-profile-subview):not(.vt-search-palette)::view-transition-new(root) {
   animation-name: fade-in;
   animation-fill-mode: both;
+}
+
+/* Anchored In-Place Profile Card & Search Palette Container Transforms (zero background flash) */
+html.vt-profile-card:not(.theme-transition),
+html.vt-profile-subview:not(.theme-transition),
+html.vt-search-palette:not(.theme-transition) {
+  view-transition-name: none;
+}
+
+/* Search Bar -> Command Palette Container Transform (click trigger only; Ctrl+K uses instant spring) */
+::view-transition-group(search-transform) {
+  animation-duration: var(--md-sys-motion-duration-medium2, 300ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  border-radius: 24px;
+  background-color: color-mix(in oklch, var(--md-sys-color-surface-container-lowest) 95%, transparent);
+  box-shadow: var(--md-sys-elevation-level-3);
+  overflow: clip;
+}
+
+html[data-theme="dark"]::view-transition-group(search-transform),
+html.dark::view-transition-group(search-transform) {
+  background-color: color-mix(in oklch, var(--md-sys-color-surface-container) 95%, transparent);
+}
+
+::view-transition-old(search-transform) {
+  animation: var(--md-sys-motion-duration-short2, 85ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+::view-transition-new(search-transform) {
+  animation: var(--md-sys-motion-duration-medium1, 220ms) var(--md-sys-motion-easing-emphasized-decelerate) 50ms both fade-in;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+html.vt-exiting::view-transition-group(search-transform) {
+  animation-duration: var(--md-sys-motion-duration-short4, 190ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
+}
+
+html.vt-exiting::view-transition-old(search-transform) {
+  animation: var(--md-sys-motion-duration-short2, 80ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+}
+
+html.vt-exiting::view-transition-new(search-transform) {
+  animation: var(--md-sys-motion-duration-short3, 140ms) var(--md-sys-motion-easing-emphasized-accelerate) 30ms both fade-in;
+  object-position: center;
+}
+
+::view-transition-group(profile-card-transform) {
+  animation-duration: var(--md-sys-motion-duration-medium3, 340ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  border-radius: 20px;
+  background-color: color-mix(in oklch, var(--md-sys-color-surface-container-lowest) 92%, transparent);
+  box-shadow: var(--md-sys-elevation-level-2);
+  overflow: clip;
+}
+
+html[data-theme="dark"]::view-transition-group(profile-card-transform),
+html.dark::view-transition-group(profile-card-transform) {
+  background-color: color-mix(in oklch, var(--md-sys-color-surface-container) 92%, transparent);
+}
+
+::view-transition-old(profile-card-transform) {
+  animation: var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+  object-fit: none;
+  object-position: bottom left;
+  width: 100%;
+  height: 100%;
+}
+
+::view-transition-new(profile-card-transform) {
+  animation: var(--md-sys-motion-duration-medium1, 240ms) var(--md-sys-motion-easing-emphasized-decelerate) 60ms both fade-in;
+  object-fit: none;
+  object-position: top left;
+  width: 100%;
+  height: 100%;
+}
+
+::view-transition-group(profile-avatar),
+::view-transition-group(profile-name),
+::view-transition-group(profile-role) {
+  animation-duration: var(--md-sys-motion-duration-medium3, 340ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  z-index: 2;
+}
+
+::view-transition-old(profile-name),
+::view-transition-new(profile-name),
+::view-transition-old(profile-role),
+::view-transition-new(profile-role) {
+  width: fit-content;
+  height: fit-content;
+  object-fit: none;
+}
+
+::view-transition-group(profile-subview-title),
+::view-transition-group(profile-subview-icon) {
+  animation-duration: var(--md-sys-motion-duration-medium2, 300ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
+  z-index: 3;
+}
+
+::view-transition-old(profile-subview-title),
+::view-transition-new(profile-subview-title),
+::view-transition-old(profile-subview-icon),
+::view-transition-new(profile-subview-icon) {
+  width: fit-content;
+  height: fit-content;
+  object-fit: none;
+}
+
+html.vt-exiting::view-transition-group(profile-card-transform),
+html.vt-exiting::view-transition-group(profile-avatar),
+html.vt-exiting::view-transition-group(profile-name),
+html.vt-exiting::view-transition-group(profile-role),
+html.vt-exiting::view-transition-group(profile-subview-title),
+html.vt-exiting::view-transition-group(profile-subview-icon) {
+  animation-duration: var(--md-sys-motion-duration-short4, 220ms);
+  animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
+}
+
+html.vt-exiting::view-transition-old(profile-card-transform) {
+  animation: var(--md-sys-motion-duration-short2, 90ms) var(--md-sys-motion-easing-emphasized-accelerate) both fade-out;
+}
+
+html.vt-exiting::view-transition-new(profile-card-transform) {
+  animation: var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-emphasized-accelerate) 40ms both fade-in;
+  object-position: center;
 }
 
 html.vt-running:not(.theme-transition):not(.vt-route-nav):not(.vt-hero):not(.vt-exiting)::view-transition-old(root) {

@@ -1,11 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, output, signal } from '@angular/core';
+import {
+  ApplicationRef,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
 import { toLocalDateString } from '../../../core/utils/date.utils';
+import { StageOverlayService } from '../../../core/dialog/stage-overlay.service';
 import {
   M3ButtonGroupComponent,
   M3ButtonGroupOption,
 } from '../../components/button/button-group.component';
-import { M3ButtonComponent } from '../../components/button/button.component';
-import { ClickOutsideDirective } from '../../directives/click-outside/click-outside.component';
+import {
+  DateRangeSelection,
+  M3DateRangeDialogComponent,
+} from '../m3-date-range-dialog/m3-date-range-dialog.component';
 
 export type PeriodOption = 'today' | 'week' | 'month' | 'custom';
 
@@ -19,18 +30,14 @@ export interface Period {
 @Component({
   selector: 'app-period-selector',
   standalone: true,
-  imports: [M3ButtonGroupComponent, M3ButtonComponent, ClickOutsideDirective],
+  imports: [M3ButtonGroupComponent, M3DateRangeDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div
-      class="relative inline-flex items-center gap-1.5 max-w-full"
-      appClickOutside
-      (clickedOutside)="showCustomPicker.set(false)"
-    >
+    <div class="relative inline-flex items-center gap-1.5 max-w-full">
       <m3-button-group
         variant="connected"
         size="sm"
-        ariaLabel="Período del dashboard"
+        ariaLabel="Período de análisis"
         [options]="groupOptions"
         [value]="[selectedPeriod()]"
         (selectionChange)="onGroupSelection($event)"
@@ -41,7 +48,8 @@ export interface Period {
         (click)="toggleCustomDate()"
         [attr.aria-expanded]="showCustomPicker()"
         aria-label="Seleccionar rango de fechas personalizado"
-        title="Rango personalizado"
+        [title]="selectedPeriod() === 'custom' ? customRangePreview() : 'Rango personalizado'"
+        [style.view-transition-name]="activeVt() === 'period-range-transform' && !showCustomPicker() ? 'period-range-transform' : null"
         class="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-full grid place-items-center border state-layer focus-ring-m3 cursor-pointer m3-transition-fast"
         [class]="selectedPeriod() === 'custom' || showCustomPicker()
           ? 'bg-sec-box text-on-sec-box border-primary/40'
@@ -50,54 +58,14 @@ export interface Period {
         <span class="material-symbols-rounded text-[18px]" aria-hidden="true">calendar_month</span>
       </button>
 
-      @if (showCustomPicker()) {
-        <div
-          class="absolute top-full right-0 mt-2 w-[min(320px,calc(100vw-2rem))] p-4 rounded-m3-xl bg-surface-lowest/95 dark:bg-surface-box/95 backdrop-blur-md border border-outline-sub/70 shadow-m3-level3 z-50 space-y-3 m3-anim-item-in"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold text-main">Rango personalizado</span>
-            <span class="text-[11px] text-muted font-mono">{{ customRangePreview() }}</span>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <label class="flex flex-col gap-1">
-              <span class="text-[10px] font-bold text-muted uppercase tracking-wider px-0.5">
-                Inicio
-              </span>
-              <input
-                type="date"
-                [value]="customStartDate()"
-                [max]="today"
-                (change)="onCustomDateChange($event, 'start')"
-                class="px-3 py-2 rounded-m3-md bg-surface-low border border-outline-sub/80 text-xs text-main outline-none focus:border-primary cursor-pointer"
-              />
-            </label>
-
-            <label class="flex flex-col gap-1">
-              <span class="text-[10px] font-bold text-muted uppercase tracking-wider px-0.5">
-                Fin
-              </span>
-              <input
-                type="date"
-                [value]="customEndDate()"
-                [min]="customStartDate()"
-                [max]="today"
-                (change)="onCustomDateChange($event, 'end')"
-                class="px-3 py-2 rounded-m3-md bg-surface-low border border-outline-sub/80 text-xs text-main outline-none focus:border-primary cursor-pointer"
-              />
-            </label>
-          </div>
-
-          <div class="flex items-center justify-end gap-2 pt-1 border-t border-outline-sub/50">
-            <m3-button variant="text" size="xs" (action)="showCustomPicker.set(false)">
-              Cancelar
-            </m3-button>
-            <m3-button variant="filled" size="xs" icon="check" (action)="applyCustomRange()">
-              Aplicar
-            </m3-button>
-          </div>
-        </div>
-      }
+      <app-m3-date-range-dialog
+        [isOpen]="showCustomPicker()"
+        [startDate]="customStartDate()"
+        [endDate]="customEndDate()"
+        [viewTransitionName]="activeVt() === 'period-range-transform' && showCustomPicker() ? 'period-range-transform' : null"
+        (applied)="onDateRangeApplied($event)"
+        (closed)="closeCustomDate()"
+      />
     </div>
   `,
   styles: [
@@ -105,20 +73,17 @@ export interface Period {
       :host {
         display: inline-block;
       }
-      input[type='date']::-webkit-calendar-picker-indicator {
-        cursor: pointer;
-        opacity: 0.65;
-      }
-      input[type='date']::-webkit-calendar-picker-indicator:hover {
-        opacity: 1;
-      }
     `,
   ],
 })
 export class PeriodSelectorComponent {
+  private readonly appRef = inject(ApplicationRef);
+  private readonly stageOverlay = inject(StageOverlayService);
+
   readonly selectedPeriod = signal<PeriodOption>('week');
   readonly periodChange = output<Period>();
   readonly showCustomPicker = signal(false);
+  readonly activeVt = signal<string | null>(null);
 
   // Local timezone YYYY-MM-DD (avoids UTC next-day drift after 19:00 PET)
   readonly today = toLocalDateString(new Date());
@@ -153,7 +118,26 @@ export class PeriodSelectorComponent {
   }
 
   toggleCustomDate(): void {
-    this.showCustomPicker.update((open) => !open);
+    if (this.showCustomPicker()) {
+      this.closeCustomDate();
+    } else {
+      this.runContainerTransform(() => this.showCustomPicker.set(true), false);
+    }
+  }
+
+  closeCustomDate(): void {
+    if (!this.showCustomPicker()) return;
+    this.runContainerTransform(() => this.showCustomPicker.set(false), true);
+  }
+
+  onDateRangeApplied(range: DateRangeSelection): void {
+    const start = range.start;
+    const end = range.end < start ? start : range.end;
+    this.customStartDate.set(start);
+    this.customEndDate.set(end);
+    this.selectedPeriod.set('custom');
+    this.runContainerTransform(() => this.showCustomPicker.set(false), true);
+    this.emitCustomRange(start, end);
   }
 
   onCustomDateChange(event: Event, type: 'start' | 'end'): void {
@@ -174,14 +158,31 @@ export class PeriodSelectorComponent {
   applyCustomRange(): void {
     this.selectedPeriod.set('custom');
     this.showCustomPicker.set(false);
-    const start = new Date(`${this.customStartDate()}T00:00:00`);
-    const end = new Date(`${this.customEndDate()}T23:59:59`);
+    this.emitCustomRange(this.customStartDate(), this.customEndDate());
+  }
+
+  private emitCustomRange(startIso: string, endIso: string): void {
+    const start = new Date(`${startIso}T00:00:00`);
+    const end = new Date(`${endIso}T23:59:59`);
     this.periodChange.emit({
       option: 'custom',
-      label: this.customRangePreview(),
+      label: startIso === endIso ? startIso : `${startIso} → ${endIso}`,
       startDate: start,
       endDate: end,
     });
+  }
+
+  private runContainerTransform(mutate: () => void, isClosing: boolean): void {
+    this.activeVt.set('period-range-transform');
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      mutate,
+      () => {
+        this.activeVt.set(null);
+      },
+      { isExiting: isClosing }
+    );
   }
 
   private calculatePeriod(option: Exclude<PeriodOption, 'custom'>): Period {

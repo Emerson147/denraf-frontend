@@ -49,6 +49,26 @@ export class ApexChartConfigService {
   }
 
   /**
+   * Linearly interpolates two #rrggbb hex colors for smooth OKLCH tonal ramps in heatmaps.
+   */
+  private mixHex(baseHex: string, targetHex: string, ratio: number): string {
+    const parse = (hex: string): [number, number, number] => {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return [120, 120, 140];
+      return [
+        parseInt(clean.slice(0, 2), 16),
+        parseInt(clean.slice(2, 4), 16),
+        parseInt(clean.slice(4, 6), 16),
+      ];
+    };
+    const [r1, g1, b1] = parse(baseHex);
+    const [r2, g2, b2] = parse(targetHex);
+    const t = Math.max(0, Math.min(1, ratio));
+    const toHex = (n: number) => Math.round(n).toString(16).padStart(2, '0');
+    return `#${toHex(r1 + (r2 - r1) * t)}${toHex(g1 + (g2 - g1) * t)}${toHex(b1 + (b2 - b1) * t)}`;
+  }
+
+  /**
    * Configuración base para todos los gráficos, sincronizada con OKLCH M3 Expressive
    */
   getBaseConfig(): Partial<ApexOptions> {
@@ -254,7 +274,9 @@ export class ApexChartConfigService {
 
     const formatNumeric = (value: number): string => {
       if (typeof value !== 'number' || !Number.isFinite(value)) return String(value ?? '');
-      if (formatType === 'currency') return `S/ ${value.toFixed(0)}`;
+      if (formatType === 'currency') {
+        return `S/ ${new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 }).format(Math.round(value))}`;
+      }
       if (formatType === 'decimal') return `${value.toFixed(2)}${suffix}`;
       return `${Math.round(value)}${suffix}`;
     };
@@ -271,10 +293,11 @@ export class ApexChartConfigService {
       },
       plotOptions: {
         bar: {
-          borderRadius: 6,
+          borderRadius: 8,
+          borderRadiusApplication: 'end',
           horizontal,
-          columnWidth: options.series.length > 1 ? '64%' : '54%',
-          barHeight: '58%',
+          columnWidth: options.series.length > 1 ? '64%' : '48%',
+          barHeight: '46%',
           dataLabels: {
             position: 'top',
           },
@@ -412,11 +435,26 @@ export class ApexChartConfigService {
     height?: number;
     formatType?: 'currency' | 'quantity';
     colors?: string[];
+    showLegend?: boolean;
   }): ApexOptions {
     const isDark = this.themeService.settledDarkMode();
     const colors = this.getColors();
     const formatType = options.formatType || 'currency';
     const base = this.getBaseConfig();
+    const mainText = this.resolveCssColor(
+      '--md-sys-color-on-surface',
+      isDark ? '#e4e2e6' : '#1c1917'
+    );
+    const mutedText = this.resolveCssColor(
+      '--md-sys-color-on-surface-variant',
+      isDark ? '#c4c6d0' : '#57534e'
+    );
+    const surfaceBg = this.resolveCssColor(
+      '--md-sys-color-surface-container-low',
+      isDark ? '#16181f' : '#f7f8fc'
+    );
+    const formatInt = (num: number): string =>
+      new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 }).format(Math.round(num || 0));
 
     return {
       ...base,
@@ -429,54 +467,61 @@ export class ApexChartConfigService {
       labels: options.labels,
       colors: options.colors ?? [
         colors.primary,
-        colors.secondary,
         colors.accent,
         colors.success,
         colors.warning,
+        colors.info,
         colors.purple,
         colors.amber,
       ],
+      stroke: {
+        show: true,
+        width: 2,
+        colors: [surfaceBg],
+      },
       plotOptions: {
         pie: {
           donut: {
-            size: '70%',
+            size: '72%',
             labels: {
               show: true,
               name: {
                 show: true,
-                fontSize: '16px',
-                color: isDark ? '#e7e5e4' : '#57534e', // stone-200 dark / stone-600 light
-                offsetY: -10
+                fontSize: '13px',
+                fontWeight: 600,
+                color: mutedText,
+                offsetY: -8,
               },
               value: {
                 show: true,
-                fontSize: '24px',
-                fontWeight: 600,
-                color: isDark ? '#fafaf9' : '#1c1917', // stone-50 dark / stone-900 light
-                offsetY: 10,
+                fontSize: '21px',
+                fontWeight: 800,
+                color: mainText,
+                offsetY: 8,
                 formatter: (val: string) => {
                   const num = parseFloat(val);
-                  return formatType === 'currency' ? `S/ ${num.toFixed(0)}` : `${num.toFixed(0)}`;
-                }
+                  return formatType === 'currency' ? `S/ ${formatInt(num)}` : formatInt(num);
+                },
               },
               total: {
                 show: true,
                 label: 'Total',
-                fontSize: '14px',
-                color: isDark ? '#a8a29e' : '#78716c', // stone-400 dark / stone-500 light
+                fontSize: '12px',
+                fontWeight: 600,
+                color: mutedText,
                 formatter: (w: any) => {
                   const total = w.globals.seriesTotals.reduce((a: number, b: number) => a + b, 0);
-                  return formatType === 'currency' ? `S/ ${total.toFixed(0)}` : `${total.toFixed(0)}`;
-                }
-              }
-            }
-          }
-        }
+                  return formatType === 'currency' ? `S/ ${formatInt(total)}` : formatInt(total);
+                },
+              },
+            },
+          },
+        },
       },
       legend: {
-        ...this.getBaseConfig().legend,
-        show: true,
-        position: 'bottom'
+        ...base.legend,
+        show: options.showLegend ?? true,
+        position: 'bottom',
       },
       dataLabels: {
         enabled: false
@@ -659,57 +704,107 @@ export class ApexChartConfigService {
   }
 
   /**
-   * Configuración para mapa de calor (Heatmap)
+   * Configuración para mapa de calor (Heatmap) adaptada a la paleta OKLCH activa
+   * con rampa tonal continua de 4 niveles (enableShades: false para evitar celdas lavadas).
    */
   getHeatmapChartConfig(options: {
     series: any[];
     height?: number;
+    maxValue?: number;
   }): ApexOptions {
     const isDark = this.themeService.settledDarkMode();
-    
+    const base = this.getBaseConfig();
+    const palette = this.getColors();
+
+    const emptyCell = this.resolveCssColor(
+      '--md-sys-color-surface-container-highest',
+      isDark ? '#242731' : '#e6e8f0'
+    );
+    const highCell = palette.primary;
+    const lowCell = this.mixHex(emptyCell, highCell, isDark ? 0.34 : 0.32);
+    const midCell = this.mixHex(emptyCell, highCell, isDark ? 0.66 : 0.65);
+    const axisColor = this.resolveCssColor(
+      '--md-sys-color-on-surface-variant',
+      isDark ? '#c4c6d0' : '#57534e'
+    );
+
+    const max = Math.max(options.maxValue || 0, 100);
+    const t1 = Math.max(1, Math.round(max * 0.33));
+    const t2 = Math.max(t1 + 1, Math.round(max * 0.66));
+    const upper = Math.max(t2 + 1, Math.ceil(max * 1.25));
+
     return {
-      ...this.getBaseConfig(),
+      ...base,
       series: options.series,
       chart: {
-        ...this.getBaseConfig().chart,
+        ...base.chart,
         type: 'heatmap',
-        height: options.height || 350,
+        height: options.height || 310,
       },
       dataLabels: {
-        enabled: false
+        enabled: false,
+      },
+      stroke: {
+        width: 3,
+        colors: [
+          this.resolveCssColor(
+            '--md-sys-color-surface-container-low',
+            isDark ? '#16181f' : '#f7f8fc'
+          ),
+        ],
       },
       plotOptions: {
         heatmap: {
-          shadeIntensity: 0.5,
+          enableShades: false,
           radius: 8,
           useFillColorAsStroke: false,
           colorScale: {
             ranges: [
-              { from: 0, to: 0, color: isDark ? '#1c1917' : '#f5f5f4', name: 'Sin Ventas' }, // stone-900 / stone-100
-              { from: 1, to: 500, color: isDark ? '#064e3b' : '#a7f3d0', name: 'Bajo' }, // emerald-900 / emerald-200
-              { from: 501, to: 2000, color: isDark ? '#047857' : '#34d399', name: 'Medio' }, // emerald-700 / emerald-400
-              { from: 2001, to: 100000, color: isDark ? '#10b981' : '#059669', name: 'Alto' } // emerald-500 / emerald-600
-            ]
-          }
-        }
+              { from: 0, to: 0, color: emptyCell, name: 'Sin ventas' },
+              { from: 0.01, to: t1, color: lowCell, name: 'Bajo' },
+              { from: t1 + 0.01, to: t2, color: midCell, name: 'Medio' },
+              { from: t2 + 0.01, to: upper, color: highCell, name: 'Pico alto' },
+            ],
+          },
+        },
+      },
+      legend: {
+        ...base.legend,
+        show: true,
+        position: 'top',
+        horizontalAlign: 'right',
+        fontSize: '11px',
       },
       xaxis: {
+        axisBorder: { show: false },
+        axisTicks: { show: false },
         labels: {
           style: {
-            colors: '#a8a29e', // stone-400
-            fontSize: '12px'
-          }
-        }
+            colors: axisColor,
+            fontSize: '11px',
+            fontWeight: 600,
+          },
+        },
       },
       yaxis: {
         labels: {
           style: {
-            colors: '#a8a29e', // stone-400
+            colors: axisColor,
             fontSize: '12px',
-            fontWeight: 600
-          }
-        }
-      }
+            fontWeight: 600,
+          },
+        },
+      },
+      tooltip: {
+        ...base.tooltip,
+        y: {
+          formatter: (val: number) =>
+            `S/ ${new Intl.NumberFormat('es-PE', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }).format(val || 0)}`,
+        },
+      },
     };
   }
 }

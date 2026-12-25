@@ -253,6 +253,19 @@ sequenceDiagram
 
 ---
 
+## 13. Fase 2B.8 — Reportes Financieros M3 Expressive (Frontend + Backend)
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Métricas Reales en Backend (`denraf-backend`)** | Ampliación de `ReporteVentas`, `ObtenerReporteUseCase` y `ReporteController` para calcular y exponer `ventasPorMetodoPago`, `ventasPorHora`, `totalDescuentos`, `ventasAnuladas`, `montoAnuladas`, `ingresosFeriaJueves`/`ingresosFeriaDomingo` y tendencia/confianza real de ferias (`tendenciaJueves`, `tendenciaDomingo`, `tendenciaProximaFeria`, `confianzaProximaFeria`), además de soporte `desde`/`hasta` y `custom` en `/exportar/excel`, `/pdf` y `/csv` | `denraf-backend/.../ReporteVentas.java`, `ObtenerReporteUseCase.java`, `ReporteController.java`, `FinanzasYReportesPrecisionTest.java` |
+| **Reglas Puras y Respaldo por Ventana de Fechas** | `computeRealProfitSeries()` (margen real `netProfit / totalRevenue`), `computeNextFairSchedule()` (días reales + fecha en español `es-PE` + contexto honesto cuando una feria aún no tiene histórico), `filterSalesByReportWindow()`, `resolveOperationalMetrics()`, `buildPaymentBreakdown()`, `buildCategoryBreakdown()`, `enrichTopProducts()` (miniaturas reales `4:5` desde `ProductService` + ganancia neta en `S/`), `buildHeatmapMatrix()` (expansión dinámica de horas nocturnas + franja horaria fuerte), `mergeVendorsPerformance()`, `buildAbcBreakdown()` y exportación contable numérica de 7 hojas | `src/app/features/reports/domain/reports.rules.ts`, `src/app/features/reports/domain/reports.rules.spec.ts` |
+| **Hardening `ReportService` y Gráficos OKLCH** | `ReportService` con `error`, `isRefreshing`, `refresh()`, `refreshSilent()` y `BroadcastChannel('denraf-sales-sync')`; `ApexChartConfigService` actualiza `getHeatmapChartConfig()` con rampa tonal OKLCH de 4 niveles vía `mixHex()` y `enableShades: false` (eliminando celdas lavadas en blanco/gris), `getDonutChartConfig()` con `showLegend` configurable, separador de miles `es-PE` y paleta viva sin gris pizarra, y `getBarChartConfig()` horizontal estilizado | `src/app/core/services/report.service.ts`, `src/app/core/services/apex-chart-config.service.ts` |
+| **Reportes Financieros Full-Width M3 Expressive (P&L + 3 Lentes BI)** | Re-arquitectura completa abandonando el muro vertical de 5 filas: Hero Ejecutivo P&L unificado con aureola OKLCH (**Ingresos Netos → Costo Mercadería → Ganancia Neta → Ticket Promedio**, barra de rentabilidad y counters de Descuentos/Anuladas/Mejor Feria) + navegación por **3 lentes enfocadas** (`Finanzas y Canales` con curva real, `Ferias vs. Tienda` armonizado en tonos M3 sin caja negra disruptiva y `Mix de Cobros` en barra apilada limpia; `Catálogo y ABC` con fotos `4:5` ordenables por Ingresos/Margen/Unidades, dona limpia sin etiquetas superpuestas y Matriz Pareto interactiva; `Equipo, Ferias y Horas` con barras horizontales de vendedores, predicción en español y Heatmap OKLCH de 4 tonos reales) | `src/app/features/reports/reports-page.component.*`, `src/app/features/reports/reports-page.component.spec.ts` |
+
+- **Verificación Fase 2B.8:** Backend `./mvnw test` (**66/66 tests PASS**); Frontend `npm run build` (**0 errores**) y `npx ng test --watch=false` (**46/46 archivos, 240/240 tests PASS**).
+
+---
+
 ## 6. Ruta de Estudio (Ingeniería Inversa — Dashboard)
 
 1. Revisar [period-selector.component.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.ts) y su test [period-selector.component.spec.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.spec.ts) para estudiar el control de zona horaria local y el invariante `fin >= inicio`.

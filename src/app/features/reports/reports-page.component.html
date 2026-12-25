@@ -1,1013 +1,798 @@
-<div
-  class="min-h-screen bg-stone-50 dark:bg-stone-950 p-4 sm:p-6 lg:p-8 transition-colors duration-300 ease-out"
->
-  <div class="w-full space-y-6">
-    <!-- ═══════════════════════════════════════════ -->
-    <!-- HEADER                                      -->
-    <!-- ═══════════════════════════════════════════ -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-      <app-ui-page-header
-        title="Reportes"
-        subtitle="DenRaf • Análisis Financiero"
-        materialIcon="query_stats"
+<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-4">
+  <!-- Compact M3 Expressive Header -->
+  <header class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+    <app-ui-page-header
+      [compact]="true"
+      title="Reportes"
+      [subtitle]="headerSubtitle()"
+      materialIcon="query_stats"
+    />
+
+    <div class="flex flex-wrap items-center gap-2">
+      <app-period-selector (periodChange)="onPeriodChange($event)" />
+      <app-ui-export-menu
+        [data]="exportData()"
+        type="reports"
+        (excelExport)="descargarExcel()"
       />
-      <div class="flex items-center gap-3 w-full sm:w-auto">
-        <app-period-selector
-          class="flex-1 sm:flex-initial"
-          (periodChange)="onPeriodChange($event)"
-        />
-        <app-ui-export-menu 
-          [data]="exportData()" 
-          type="reports" 
-          (excelExport)="descargarExcel()"
-        />
-      </div>
+      <m3-button
+        variant="tonal"
+        size="sm"
+        icon="refresh"
+        [iconOnly]="true"
+        [loading]="loading() || refreshing()"
+        ariaLabel="Actualizar reportes"
+        (action)="refreshReport()"
+      />
     </div>
+  </header>
 
-    <!-- ═══════════════════════════════════════════ -->
-    <!-- SKELETON LOADING (Solo carga inicial)       -->
-    <!-- ═══════════════════════════════════════════ -->
-    @if (loading() && !reportData()) {
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <app-ui-skeleton variant="card" class="lg:col-span-8 h-96" />
-        <div class="lg:col-span-4 space-y-6">
-          <app-ui-skeleton variant="card" class="h-44" />
-          <app-ui-skeleton variant="card" class="h-44" />
-        </div>
+  @if (loading() && !reportData()) {
+    <app-ui-skeleton variant="card" class="h-44" />
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <app-ui-skeleton variant="card" class="lg:col-span-8 h-80" />
+      <app-ui-skeleton variant="card" class="lg:col-span-4 h-80" />
+    </div>
+  } @else if (error() && !reportData()) {
+    <m3-card variant="filled" surface="low" padding="lg">
+      <div role="alert" class="py-10 flex flex-col items-center text-center gap-3">
+        <span class="material-symbols-rounded text-4xl text-error">cloud_off</span>
+        <p class="text-sm font-bold text-main">{{ error() }}</p>
+        <m3-button variant="filled" size="sm" icon="refresh" (action)="refreshReport()">
+          Reintentar
+        </m3-button>
       </div>
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-        <app-ui-skeleton variant="card" class="h-24" />
-        <app-ui-skeleton variant="card" class="h-24" />
-        <app-ui-skeleton variant="card" class="h-24" />
-        <app-ui-skeleton variant="card" class="h-24" />
+    </m3-card>
+  } @else {
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- EXECUTIVE P&L COMMAND HERO (ALWAYS VISIBLE · COHESIVE OKLCH AURA) -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="pnl-hero relative overflow-hidden">
+      <div class="m3-aurora-layer" aria-hidden="true">
+        <span class="m3-aurora-orb m3-aurora-orb-1"></span>
+        <span class="m3-aurora-orb m3-aurora-orb-2"></span>
+        <span class="m3-aurora-orb m3-aurora-orb-3"></span>
       </div>
-    } @else {
-      <div [class.opacity-60]="loading()" [class.pointer-events-none]="loading()" class="w-full space-y-6 transition-opacity duration-300 ease-in-out">
-      <!-- ═══════════════════════════════════════════════════════ -->
-      <!-- MÓDULO 1: HERO BENTO — REVENUE OVERVIEW               -->
-      <!-- Responsabilidad: Visión general financiera del período -->
-      <!-- ═══════════════════════════════════════════════════════ -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- ┌─────────────────────────────────────────┐ -->
-        <!-- │  BIG BOX: Gráfico de Ingresos (Col 1-8)  │ -->
-        <!-- └─────────────────────────────────────────┘ -->
-        <div
-          class="lg:col-span-8 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm p-6 lg:p-8 relative overflow-hidden group"
-        >
-          <!-- Mesh gradient decorativo -->
-          <div
-            class="absolute top-0 right-0 w-96 h-96 bg-linear-to-bl from-emerald-100/50 dark:from-emerald-900/20 rounded-full blur-3xl opacity-50 pointer-events-none transition-opacity group-hover:opacity-100"
-          ></div>
-          <div class="relative z-10 flex flex-col h-full">
-            <div class="flex items-center justify-between mb-8">
-              <div>
-                <h2 class="text-2xl font-bold text-stone-900 dark:text-stone-100 tracking-tight">
-                  Evolución de Ingresos
-                </h2>
-                <p class="text-sm text-stone-500 dark:text-stone-400 mt-1">
-                  Comparativa de ingresos y ganancia neta
-                </p>
-              </div>
-              <!-- Crecimiento Tag -->
-              <div
-                class="px-4 py-2 rounded-full border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 flex items-center gap-2"
-              >
-                <span
-                  class="text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider"
-                  >Crecimiento</span
-                >
-                <div
-                  class="flex items-center gap-1"
-                  [ngClass]="{
-                    'text-emerald-600 dark:text-emerald-400': weekComparison().isPositive,
-                    'text-rose-600 dark:text-rose-400': !weekComparison().isPositive,
-                  }"
-                >
-                  <span class="material-symbols-outlined text-sm">{{
-                    weekComparison().isPositive ? 'trending_up' : 'trending_down'
-                  }}</span>
-                  <span class="font-bold text-sm"
-                    >{{ weekComparison().arrow }}
-                    {{ weekComparison().percentage | number: '1.1-1' }}%</span
-                  >
-                </div>
-              </div>
-            </div>
-            <!-- Chart -->
-            <div class="flex-1 min-h-[280px]">
-              <apx-chart
-                [series]="weeklyChartOptions().series!"
-                [chart]="weeklyChartOptions().chart!"
-                [xaxis]="weeklyChartOptions().xaxis!"
-                [yaxis]="weeklyChartOptions().yaxis!"
-                [colors]="weeklyChartOptions().colors!"
-                [fill]="weeklyChartOptions().fill!"
-                [stroke]="weeklyChartOptions().stroke!"
-                [grid]="weeklyChartOptions().grid!"
-                [tooltip]="weeklyChartOptions().tooltip!"
-                [dataLabels]="weeklyChartOptions().dataLabels!"
-              ></apx-chart>
-            </div>
-          </div>
-        </div>
 
-        <!-- ┌──────────────────────────────────────────┐ -->
-        <!-- │  RIGHT COLUMN: Hero KPIs (Col 9-12)       │ -->
-        <!-- └──────────────────────────────────────────┘ -->
-        <div class="lg:col-span-4 flex flex-col gap-6">
-          <!-- HERO BOX: Ingresos Totales (DARK) -->
-          <div
-            class="flex-1 bg-stone-900 rounded-3xl p-6 lg:p-8 flex flex-col justify-between relative overflow-hidden group"
-          >
-            <div
-              class="absolute -right-10 -bottom-10 opacity-10 group-hover:scale-110 transition-transform duration-700"
-            >
-              <span class="material-symbols-outlined text-[150px] text-white">query_stats</span>
+      @if (loading() || refreshing()) {
+        <div class="absolute top-0 inset-x-0 z-20">
+          <m3-linear-progress [value]="null" [wavy]="true" size="sm" ariaLabel="Sincronizando reporte" />
+        </div>
+      }
+
+      <div class="relative z-10 space-y-4">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center">
+          <!-- Primary Revenue Figure -->
+          <div class="xl:col-span-4 space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="eyebrow">Estado de Resultados · Ingresos Netos</span>
             </div>
-            <div class="relative z-10">
-              <div class="flex items-center gap-2 text-stone-400 mb-2">
-                <span class="material-symbols-outlined text-sm">attach_money</span>
-                <span class="text-xs uppercase tracking-widest font-semibold"
-                  >Ingresos Totales</span
-                >
-              </div>
-              <p class="text-4xl lg:text-5xl font-bold text-white tracking-tight">
-                S/ {{ totalRevenue() | number: '1.0-0' }}
-              </p>
-            </div>
-            <div
-              class="relative z-10 mt-6 pt-6 border-t border-white/10 flex items-center justify-between"
-            >
-              <p class="text-sm text-stone-400">
-                {{ reportData()?.totalVentas || 0 }} ventas este período
+            <div class="flex flex-wrap items-baseline gap-2.5">
+              <p class="text-3xl sm:text-4xl font-display font-extrabold text-main tracking-tight tabular-nums">
+                S/ {{ totalRevenue() | number:'1.2-2' }}
               </p>
               <span
-                class="px-3 py-1 rounded-full text-xs font-bold"
-                [ngClass]="{
-                  'bg-emerald-500/20 text-emerald-400': weekComparison().isPositive,
-                  'bg-rose-500/20 text-rose-400': !weekComparison().isPositive,
-                }"
-                >{{ weekComparison().arrow }}
-                {{ weekComparison().percentage | number: '1.1-1' }}%</span
+                class="pill"
+                [class.pill--up]="!weekComparison().isNeutral && weekComparison().isPositive"
+                [class.pill--down]="!weekComparison().isNeutral && !weekComparison().isPositive"
+                [class.pill--flat]="weekComparison().isNeutral"
               >
+                <span class="material-symbols-rounded text-[14px]">
+                  {{ weekComparison().isNeutral ? 'trending_flat' : (weekComparison().isPositive ? 'trending_up' : 'trending_down') }}
+                </span>
+                {{ weekComparison().percentage | number:'1.1-1' }}%
+              </span>
             </div>
+            <p class="text-xs text-muted tabular-nums">
+              {{ reportData()?.totalVentas || 0 }} ventas válidas · {{ totalProductsSold() }} prendas vendidas
+            </p>
           </div>
 
-          <!-- Ganancia Neta + Margen -->
-          <div
-            class="flex-1 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm p-6 lg:p-8 flex flex-col justify-between"
-          >
-            <div>
-              <div class="flex items-center gap-2 text-stone-500 dark:text-stone-400 mb-2">
-                <span class="material-symbols-outlined text-sm">trending_up</span>
-                <span class="text-xs uppercase tracking-widest font-semibold">Ganancia Neta</span>
+          <!-- P&L Formula Pillars: Costo -> Ganancia -> Ticket -->
+          <div class="xl:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="pnl-pillar">
+              <div class="flex items-center justify-between gap-2">
+                <span class="eyebrow">Costo Mercadería</span>
+                <span class="text-[11px] font-bold text-muted tabular-nums">{{ costShare() | number:'1.1-1' }}%</span>
               </div>
-              <p
-                class="text-3xl lg:text-4xl font-bold text-emerald-600 dark:text-emerald-500 tracking-tight"
-              >
-                S/ {{ totalProfit() | number: '1.0-0' }}
+              <p class="text-xl font-display font-extrabold text-main tabular-nums mt-1">
+                S/ {{ totalCostOfGoods() | number:'1.0-0' }}
               </p>
+              <p class="text-[11px] text-muted mt-0.5">Costo directo de prendas</p>
             </div>
-            <div class="mt-4 pt-4 border-t border-stone-100 dark:border-stone-800">
-              <div class="flex items-center justify-between text-sm">
-                <span class="text-stone-500">Margen de rentabilidad</span>
-                <span class="font-bold text-stone-800 dark:text-stone-200"
-                  >{{ profitMargin() | number: '1.0-0' }}%</span
-                >
+
+            <div class="pnl-pillar pnl-pillar--profit">
+              <div class="flex items-center justify-between gap-2">
+                <span class="eyebrow">Ganancia Neta</span>
+                <span class="pill pill--up">{{ profitMargin() | number:'1.1-1' }}%</span>
               </div>
-              <div
-                class="w-full bg-stone-100 dark:bg-stone-800 h-1.5 rounded-full overflow-hidden mt-2"
-              >
-                <div
-                  class="h-full bg-emerald-500 rounded-full transition-all duration-1000"
-                  [style.width.%]="profitMargin()"
-                ></div>
-              </div>
+              <p class="text-xl font-display font-extrabold text-ok tabular-nums mt-1">
+                S/ {{ totalProfit() | number:'1.2-2' }}
+              </p>
+              <p class="text-[11px] text-muted mt-0.5">Utilidad real tras descuentos</p>
             </div>
+
+            <div class="pnl-pillar">
+              <div class="flex items-center justify-between gap-2">
+                <span class="eyebrow">Ticket Promedio</span>
+                <span class="material-symbols-rounded text-[16px] text-primary">receipt_long</span>
+              </div>
+              <p class="text-xl font-display font-extrabold text-main tabular-nums mt-1">
+                S/ {{ reportData()?.ticketPromedio || 0 | number:'1.2-2' }}
+              </p>
+              <p class="text-[11px] text-muted mt-0.5">Promedio por comprobante</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Profitability Bar + Operational Counters -->
+        <div class="pt-3 border-t border-outline-sub/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-1 max-w-md">
+            <div class="pnl-split-bar flex-1" role="img" [attr.aria-label]="'Margen neto ' + (profitMargin() | number:'1.0-0') + '%'">
+              <div class="pnl-split-bar--profit" [style.width.%]="profitMargin()"></div>
+              <div class="pnl-split-bar--cost" [style.width.%]="costShare()"></div>
+            </div>
+            <span class="text-[11px] font-bold text-ok tabular-nums shrink-0">
+              {{ profitMargin() | number:'1.1-1' }}% utilidad
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums">
+            <span class="op-chip">
+              <span class="material-symbols-rounded text-[15px] text-warn">sell</span>
+              Descuentos: <strong class="text-main">S/ {{ operationalMetrics().totalDiscounts | number:'1.0-0' }}</strong>
+            </span>
+            <span class="op-chip">
+              <span class="material-symbols-rounded text-[15px] text-err">cancel</span>
+              Anuladas: <strong class="text-main">{{ operationalMetrics().cancelledCount }}</strong>
+              @if (operationalMetrics().cancelledAmount > 0) {
+                <span class="text-err font-semibold">(S/ {{ operationalMetrics().cancelledAmount | number:'1.0-0' }})</span>
+              }
+            </span>
+            <span class="op-chip">
+              <span class="material-symbols-rounded text-[15px] text-ok">stars</span>
+              Mejor feria: <strong class="text-main">{{ fairComparison().mejorFeria }}</strong>
+              @if (fairComparison().ingresosMejorFeria > 0) {
+                <span class="text-ok font-semibold">(S/ {{ fairComparison().ingresosMejorFeria | number:'1.0-0' }})</span>
+              }
+            </span>
           </div>
         </div>
       </div>
+    </section>
 
-      <!-- ═══════════════════════════════════════════════════════ -->
-      <!-- MÓDULO 2: MICRO-MÉTRICAS PILLS                         -->
-      <!-- Responsabilidad: KPIs rápidos de un vistazo             -->
-      <!-- ═══════════════════════════════════════════════════════ -->
-      <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-        <!-- Productos Vendidos -->
-        <div
-          class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-[2rem] p-5 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors shadow-xs group"
-        >
-          <div
-            class="w-12 h-12 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-600 dark:text-stone-400 group-hover:scale-105 transition-transform shrink-0"
-          >
-            <span class="material-symbols-outlined text-xl">inventory_2</span>
-          </div>
-          <div class="min-w-0">
-            <p
-              class="text-[10px] uppercase tracking-widest font-black text-stone-500 dark:text-stone-400 truncate"
-            >
-              Prod. Vendidos
-            </p>
-            <p
-              class="text-2xl font-black text-stone-900 dark:text-stone-100 mt-0.5 tracking-tight leading-none"
-            >
-              {{ totalProductsSold() }}
-            </p>
-          </div>
-        </div>
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- 3 FOCUSED BI ANALYTICAL LENSES (ZERO SCROLL WALL)                  -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div class="lens-bar">
+      <m3-tabs
+        [tabs]="reportLenses"
+        [value]="activeLens()"
+        variant="secondary"
+        ariaLabel="Vistas de reportes financieros"
+        (tabChange)="onLensChange($event)"
+      />
+    </div>
 
-        <!-- Ventas Anuladas -->
-        <div
-          class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-[2rem] p-5 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors shadow-xs group"
-        >
-          <div
-            class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-900/20 flex items-center justify-center text-rose-600 dark:text-rose-400 group-hover:scale-105 transition-transform shrink-0"
-          >
-            <span class="material-symbols-outlined text-xl">cancel</span>
-          </div>
-          <div class="min-w-0">
-            <p
-              class="text-[10px] uppercase tracking-widest font-black text-rose-500 dark:text-rose-400 truncate"
-            >
-              Anuladas
-            </p>
-            <p
-              class="text-2xl font-black text-stone-900 dark:text-stone-100 mt-0.5 tracking-tight leading-none"
-            >
-              {{ reportData()?.ventasAnuladas || 0 }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Total Descuentos -->
-        <div
-          class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-[2rem] p-5 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors shadow-xs group"
-        >
-          <div
-            class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform shrink-0"
-          >
-            <span class="material-symbols-outlined text-xl">loyalty</span>
-          </div>
-          <div class="min-w-0">
-            <p
-              class="text-[10px] uppercase tracking-widest font-black text-amber-500 dark:text-amber-400 truncate"
-            >
-              Descuentos
-            </p>
-            <p
-              class="text-2xl font-black text-stone-900 dark:text-stone-100 mt-0.5 tracking-tight leading-none"
-            >
-              S/ {{ reportData()?.totalDescuentos || 0 | number: '1.0-0' }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Meta Mensual -->
-        <div
-          class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-[2rem] p-5 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors shadow-xs group"
-        >
-          <div
-            class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 group-hover:scale-105 transition-transform shrink-0"
-          >
-            <span class="material-symbols-outlined text-xl">flag</span>
-          </div>
-          <div class="flex-1 min-w-0">
-            <p
-              class="text-[10px] uppercase tracking-widest font-black text-emerald-600/80 dark:text-emerald-500 truncate"
-            >
-              Meta Mensual
-            </p>
-            <p
-              class="text-2xl font-black text-stone-900 dark:text-stone-100 mt-0.5 tracking-tight leading-none mb-1.5"
-            >
-              {{ monthlyGoalPercentage() | number: '1.0-0' }}%
-            </p>
-            <div class="w-full bg-stone-100 dark:bg-stone-800 h-1.5 rounded-full overflow-hidden">
-              <div
-                class="h-full bg-emerald-500 rounded-full transition-all duration-1000"
-                [style.width.%]="monthlyGoalPercentage()"
-              ></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Ticket Promedio -->
-        <div
-          class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-[2rem] p-5 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors shadow-xs group"
-        >
-          <div
-            class="w-12 h-12 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-600 dark:text-stone-400 group-hover:scale-105 transition-transform shrink-0"
-          >
-            <span class="material-symbols-outlined text-xl">receipt</span>
-          </div>
-          <div class="min-w-0">
-            <p
-              class="text-[10px] uppercase tracking-widest font-black text-stone-500 dark:text-stone-400 truncate"
-            >
-              Ticket Promedio
-            </p>
-            <p
-              class="text-2xl font-black text-stone-900 dark:text-stone-100 mt-0.5 tracking-tight leading-none truncate"
-            >
-              S/ {{ reportData()?.ticketPromedio || 0 | number: '1.2-2' }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Mejor Feria -->
-        <div
-          class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-[2rem] p-5 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors shadow-xs group"
-        >
-          <div
-            class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center text-amber-500 dark:text-amber-400 group-hover:scale-105 transition-transform shrink-0"
-          >
-            <span class="material-symbols-outlined text-xl">star</span>
-          </div>
-          <div class="min-w-0">
-            <p
-              class="text-[10px] uppercase tracking-widest font-black text-amber-600/80 dark:text-amber-500 truncate"
-            >
-              Mejor Feria
-            </p>
-            <p
-              class="text-xl font-black text-stone-900 dark:text-stone-100 mt-1 tracking-tight leading-none truncate"
-            >
-              {{ fairComparison().mejorFeria }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- ═══════════════════════════════════════════════════════════ -->
-      <!-- MÓDULO 3: ANÁLISIS DUAL BENTO                              -->
-      <!-- Responsabilidad: Ferias vs Tienda + Análisis de Productos  -->
-      <!-- ═══════════════════════════════════════════════════════════ -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- ┌────────────────────────────────────────┐ -->
-        <!-- │  FERIAS vs TIENDA — Hero Dark (Col 1-5) │ -->
-        <!-- └────────────────────────────────────────┘ -->
-        <div
-          class="lg:col-span-5 bg-stone-900 rounded-3xl p-6 lg:p-8 relative overflow-hidden group flex flex-col"
-        >
-          <!-- Icon de fondo -->
-          <div
-            class="absolute -right-8 -bottom-8 opacity-10 group-hover:scale-110 transition-transform duration-700"
-          >
-            <span class="material-symbols-outlined text-[140px] text-white">celebration</span>
-          </div>
-
-          <div class="relative z-10 flex-1 flex flex-col">
-            <div class="flex items-center gap-3 mb-6">
-              <div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center">
-                <span class="material-symbols-outlined text-amber-400">celebration</span>
-              </div>
-              <div>
-                <h3 class="text-lg font-bold text-white">Ferias vs Tienda</h3>
-                <p class="text-xs text-stone-400">Distribución de ingresos por canal</p>
-              </div>
-            </div>
-
-            <!-- Ferias -->
-            <div class="bg-white/5 backdrop-blur-sm rounded-2xl p-5 mb-4 border border-white/10">
-              <div class="flex items-center justify-between mb-3">
-                <div class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-amber-400 text-sm">storefront</span>
-                  <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold"
-                    >Ferias</span
-                  >
+    <div class="lens-stage">
+      @switch (activeLens()) {
+        <!-- ───────────────────────────────────────────────────────────── -->
+        <!-- LENS 1: FINANZAS Y CANALES (EXECUTIVE & ACCOUNTING VIEW)      -->
+        <!-- ───────────────────────────────────────────────────────────── -->
+        @case ('finanzas') {
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch view-enter">
+            <!-- Left 8 cols: Revenue vs. Real Net Profit Area Chart -->
+            <m3-card variant="filled" surface="low" padding="md" class="lg:col-span-8 flex flex-col">
+              <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div>
+                  <h2 class="text-base sm:text-lg font-display font-bold text-main tracking-tight">
+                    Evolución de Ingresos y Utilidad
+                  </h2>
+                  <p class="text-xs text-muted mt-0.5">
+                    Curva diaria de facturación frente a ganancia neta real ({{ profitMargin() | number:'1.1-1' }}% margen)
+                  </p>
                 </div>
-                <span class="text-xs text-stone-400">Jue + Dom</span>
-              </div>
-              <p class="text-3xl font-bold text-white tracking-tight mb-1">
-                S/ {{ fairComparison().ferias.revenue | number: '1.0-0' }}
-              </p>
-              <p class="text-sm text-emerald-400 font-medium">
-                +S/ {{ fairComparison().ferias.profit | number: '1.0-0' }} ganancia
-              </p>
-            </div>
 
-            <!-- Tienda -->
-            <div class="bg-white/5 backdrop-blur-sm rounded-2xl p-5 mb-6 border border-white/10">
-              <div class="flex items-center justify-between mb-3">
-                <div class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-stone-400 text-sm">store</span>
-                  <span class="text-xs uppercase tracking-wider text-stone-400 font-semibold"
-                    >Tienda</span
-                  >
+                @if (bestSalesDay(); as best) {
+                  <span class="pill pill--pri">
+                    <span class="material-symbols-rounded text-[15px]">bolt</span>
+                    Pico: {{ best.day }} · S/ {{ best.revenue | number:'1.0-0' }}
+                  </span>
+                }
+              </div>
+
+              <div class="flex-1 min-h-[300px]">
+                <apx-chart
+                  [series]="weeklyChartOptions().series!"
+                  [chart]="weeklyChartOptions().chart!"
+                  [xaxis]="weeklyChartOptions().xaxis!"
+                  [yaxis]="weeklyChartOptions().yaxis!"
+                  [colors]="weeklyChartOptions().colors!"
+                  [fill]="weeklyChartOptions().fill!"
+                  [stroke]="weeklyChartOptions().stroke!"
+                  [grid]="weeklyChartOptions().grid!"
+                  [tooltip]="weeklyChartOptions().tooltip!"
+                  [dataLabels]="weeklyChartOptions().dataLabels!"
+                ></apx-chart>
+              </div>
+            </m3-card>
+
+            <!-- Right 4 cols: Harmonized Channels + Payment Mix Stack -->
+            <div class="lg:col-span-4 flex flex-col gap-4">
+              <!-- Canales: Ferias vs Tienda (100% M3 Tonal Harmonized) -->
+              <m3-card variant="filled" surface="low" padding="md" class="flex-1 flex flex-col justify-between gap-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-sm font-display font-bold text-main">Ferias vs. Tienda</h3>
+                    <p class="text-[11px] text-muted">Margen y peso por canal comercial</p>
+                  </div>
+                  <span class="pill pill--pri">Canales</span>
                 </div>
-                <span class="text-xs text-stone-500">Lun–Sáb</span>
-              </div>
-              <p class="text-3xl font-bold text-white tracking-tight mb-1">
-                S/ {{ fairComparison().tienda.revenue | number: '1.0-0' }}
-              </p>
-              <p class="text-sm text-emerald-400 font-medium">
-                +S/ {{ fairComparison().tienda.profit | number: '1.0-0' }} ganancia
-              </p>
-            </div>
 
-            <!-- Distribución -->
-            <div class="mt-auto">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs text-stone-400"
-                  >Ferias {{ fairPercentage() | number: '1.0-0' }}%</span
-                >
-                <span class="text-xs text-stone-400"
-                  >Tienda {{ storePercentage() | number: '1.0-0' }}%</span
-                >
-              </div>
-              <div class="w-full h-2.5 bg-stone-700 rounded-full overflow-hidden flex">
-                <div
-                  class="h-full bg-amber-500 rounded-l-full transition-all duration-1000"
-                  [style.width.%]="fairPercentage()"
-                ></div>
-                <div
-                  class="h-full bg-stone-500 rounded-r-full transition-all duration-1000"
-                  [style.width.%]="storePercentage()"
-                ></div>
-              </div>
-              <p class="text-xs text-amber-400/80 mt-3">Mejor: {{ fairComparison().mejorFeria }}</p>
+                <div class="space-y-2.5">
+                  <!-- Ferias Tonal Tile -->
+                  <div class="channel-tile channel-tile--fair">
+                    <div class="flex items-center justify-between text-xs mb-1">
+                      <span class="font-bold text-warn flex items-center gap-1.5">
+                        <span class="material-symbols-rounded text-[16px]">festival</span>
+                        Ferias (Jue + Dom)
+                      </span>
+                      <span class="font-extrabold text-main tabular-nums">{{ fairPercentage() | number:'1.0-0' }}%</span>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="text-xl font-display font-extrabold text-main tabular-nums">
+                        S/ {{ fairComparison().ferias.revenue | number:'1.0-0' }}
+                      </span>
+                      <span class="text-xs font-bold text-ok tabular-nums">
+                        +S/ {{ fairComparison().ferias.profit | number:'1.0-0' }} · {{ fairComparison().ferias.margin | number:'1.0-0' }}%
+                      </span>
+                    </div>
+                    @if (fairComparison().ferias.thursdayRevenue !== null || fairComparison().ferias.sundayRevenue !== null) {
+                      <div class="flex items-center justify-between text-[11px] text-muted mt-1.5 pt-1.5 border-t border-outline-sub/35 tabular-nums">
+                        <span>Jue {{ fairComparison().ferias.thursdayName }}: <strong class="text-main">S/ {{ fairComparison().ferias.thursdayRevenue || 0 | number:'1.0-0' }}</strong></span>
+                        <span>Dom {{ fairComparison().ferias.sundayName }}: <strong class="text-main">S/ {{ fairComparison().ferias.sundayRevenue || 0 | number:'1.0-0' }}</strong></span>
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Tienda Tonal Tile -->
+                  <div class="channel-tile channel-tile--store">
+                    <div class="flex items-center justify-between text-xs mb-1">
+                      <span class="font-bold text-primary flex items-center gap-1.5">
+                        <span class="material-symbols-rounded text-[16px]">store</span>
+                        Tienda Física (Lun–Sáb)
+                      </span>
+                      <span class="font-extrabold text-main tabular-nums">{{ storePercentage() | number:'1.0-0' }}%</span>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="text-xl font-display font-extrabold text-main tabular-nums">
+                        S/ {{ fairComparison().tienda.revenue | number:'1.0-0' }}
+                      </span>
+                      <span class="text-xs font-bold text-ok tabular-nums">
+                        +S/ {{ fairComparison().tienda.profit | number:'1.0-0' }} · {{ fairComparison().tienda.margin | number:'1.0-0' }}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <div class="split-bar">
+                    <div class="split-bar--fair" [style.width.%]="fairPercentage()"></div>
+                    <div class="split-bar--store" [style.width.%]="storePercentage()"></div>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-muted">
+                    <span>Líder ferias: <strong class="text-main">{{ fairComparison().mejorFeria }}</strong></span>
+                    <span class="tabular-nums">Total: S/ {{ totalChannelRevenue() | number:'1.0-0' }}</span>
+                  </div>
+                </div>
+              </m3-card>
+
+              <!-- Mix de Pagos (Clean Proportional Stack Bar · Zero Donut Collisions) -->
+              <m3-card variant="filled" surface="low" padding="md">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 class="text-sm font-display font-bold text-main">Mix de Cobros</h3>
+                    <p class="text-[11px] text-muted">Distribución real por medio de pago</p>
+                  </div>
+                  <span class="material-symbols-rounded text-[18px] text-primary">payments</span>
+                </div>
+
+                @if (paymentBreakdown().length > 0) {
+                  <div class="stack-bar mb-3" role="img" aria-label="Distribución de métodos de pago">
+                    @for (pm of paymentBreakdown(); track pm.key; let i = $index) {
+                      <div
+                        class="stack-bar-seg"
+                        [style.width.%]="pm.share"
+                        [style.background-color]="sliceColor(i)"
+                        [title]="pm.label + ': S/ ' + pm.amount"
+                      ></div>
+                    }
+                  </div>
+
+                  <div class="space-y-2">
+                    @for (pm of paymentBreakdown(); track pm.key; let i = $index) {
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="flex items-center gap-2 min-w-0 font-bold text-main">
+                          <span class="swatch-dot" [style.background-color]="sliceColor(i)"></span>
+                          <span class="truncate">{{ pm.label }}</span>
+                          @if (pm.count) {
+                            <span class="text-[11px] text-muted font-medium">
+                              · {{ pm.count }} {{ pm.count === 1 ? 'op.' : 'ops.' }}
+                            </span>
+                          }
+                        </span>
+                        <span class="font-extrabold text-main tabular-nums shrink-0">
+                          S/ {{ pm.amount | number:'1.0-0' }}
+                          <span class="text-muted font-semibold ml-0.5">({{ pm.share | number:'1.1-1' }}%)</span>
+                        </span>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <p class="py-5 text-center text-xs text-muted">Sin cobros registrados en este período</p>
+                }
+              </m3-card>
             </div>
           </div>
-        </div>
+        }
 
-        <!-- ┌───────────────────────────────────────────────────────┐ -->
-        <!-- │  ANÁLISIS DE PRODUCTOS — Tabbed Box (Col 6-12)        │ -->
-        <!-- │  Tabs: Top Productos | Categorías | ABC               │ -->
-        <!-- └───────────────────────────────────────────────────────┘ -->
-        <div
-          class="lg:col-span-7 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm overflow-hidden flex flex-col"
-        >
-          <!-- TABS HEADER -->
-          <div class="flex p-2 bg-stone-50 dark:bg-stone-800/50 shrink-0">
-            <button
-              (click)="activeAnalysisTab.set('topProductos')"
-              [ngClass]="
-                activeAnalysisTab() === 'topProductos'
-                  ? 'bg-white dark:bg-stone-700 shadow-sm text-stone-900 dark:text-stone-100'
-                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
-              "
-              class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all"
-            >
-              Top Productos
-            </button>
-            <button
-              (click)="activeAnalysisTab.set('categorias')"
-              [ngClass]="
-                activeAnalysisTab() === 'categorias'
-                  ? 'bg-white dark:bg-stone-700 shadow-sm text-stone-900 dark:text-stone-100'
-                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
-              "
-              class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all"
-            >
-              Categorías
-            </button>
-            <button
-              (click)="activeAnalysisTab.set('abc')"
-              [ngClass]="
-                activeAnalysisTab() === 'abc'
-                  ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-sm'
-                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
-              "
-              class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all"
-            >
-              ABC
-            </button>
-            <button
-              (click)="activeAnalysisTab.set('pagos')"
-              [ngClass]="
-                activeAnalysisTab() === 'pagos'
-                  ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-sm'
-                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
-              "
-              class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all"
-            >
-              Pagos
-            </button>
-          </div>
+        <!-- ───────────────────────────────────────────────────────────── -->
+        <!-- LENS 2: CATÁLOGO Y PARETO ABC (MERCHANDISING & MARGIN VIEW)   -->
+        <!-- ───────────────────────────────────────────────────────────── -->
+        @case ('catalogo') {
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start view-enter">
+            <!-- Left 7 cols: Boutique Top Products Ranking with Interactive Sort -->
+            <m3-card variant="filled" surface="low" padding="md" class="lg:col-span-7">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2 class="text-base font-display font-bold text-main tracking-tight">
+                    Ranking de Prendas
+                  </h2>
+                  <p class="text-xs text-muted">
+                    Rendimiento real, ganancia neta y margen por SKU
+                  </p>
+                </div>
 
-          <div class="p-6 flex-1 overflow-y-auto bento-scroll">
-            <!-- TAB 1: TOP PRODUCTOS -->
-            @if (activeAnalysisTab() === 'topProductos') {
-              <div class="space-y-4 bento-tab-content">
-                <p class="text-sm text-stone-500 mb-4">Productos ordenados por mayores ingresos.</p>
-                @for (item of topProducts().slice(0, 7); track item.name; let i = $index) {
-                  <div
-                    class="flex items-center gap-4 group hover:bg-stone-50 dark:hover:bg-stone-800/50 rounded-xl p-3 -mx-3 transition-all duration-200 cursor-pointer"
-                  >
-                    <div
-                      class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs"
-                      [ngClass]="{
-                        'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400':
-                          i === 0,
-                        'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400': i > 0,
-                      }"
-                    >
-                      #{{ i + 1 }}
-                    </div>
-                    <div class="flex-1 min-w-0">
-                      <p class="text-sm font-bold text-stone-800 dark:text-stone-200 truncate">
-                        {{ item.name }}
-                      </p>
-                      <p class="text-xs text-stone-500">{{ item.sold }} u. vendidas</p>
-                    </div>
-                    <div class="text-right">
-                      <p class="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                        S/ {{ item.revenue | number: '1.0-0' }}
-                      </p>
-                      <p class="text-xs text-emerald-500 font-medium">{{ item.trend }}</p>
+                <m3-button-group
+                  [options]="productSortOptions"
+                  [value]="[productSortBy()]"
+                  size="sm"
+                  variant="connected"
+                  ariaLabel="Ordenar prendas"
+                  (selectionChange)="onProductSortChange($event)"
+                />
+              </div>
+
+              <div class="space-y-2.5">
+                @for (product of topProducts(); track product.name; let i = $index) {
+                  <div class="ranking-row">
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                      <span class="rank-pill" [class.rank-pill--gold]="i === 0">#{{ i + 1 }}</span>
+
+                      <div class="product-thumb">
+                        @if (product.image) {
+                          <img [src]="product.image" [alt]="product.name" loading="lazy" />
+                        } @else {
+                          <span class="material-symbols-rounded text-[18px] text-muted">checkroom</span>
+                        }
+                      </div>
+
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xs sm:text-sm font-bold text-main truncate">{{ product.name }}</span>
+                            <span class="cat-chip hidden sm:inline-flex">{{ product.category }}</span>
+                          </div>
+                          <span class="text-xs sm:text-sm font-extrabold text-main tabular-nums shrink-0">
+                            S/ {{ product.revenue | number:'1.0-0' }}
+                          </span>
+                        </div>
+                        <div class="flex items-center gap-2.5 mt-1.5">
+                          <div class="mini-bar flex-1">
+                            <div class="mini-bar-fill" [style.width.%]="product.sharePercent"></div>
+                          </div>
+                          <span class="text-[11px] text-muted tabular-nums shrink-0">
+                            {{ product.sold }} uds.
+                          </span>
+                          <span class="text-[11px] font-bold text-ok tabular-nums shrink-0">
+                            +S/ {{ product.profit | number:'1.0-0' }}
+                          </span>
+                          <span class="margin-badge" [ngClass]="marginBadgeClass(product.margin)">
+                            {{ product.margin | number:'1.0-0' }}%
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 } @empty {
-                  <p class="text-center text-sm text-stone-400 mt-10">Sin datos de productos.</p>
+                  <div class="py-12 text-center text-xs text-muted">
+                    Sin ventas de productos en este período
+                  </div>
                 }
               </div>
-            }
+            </m3-card>
 
-            <!-- TAB 2: CATEGORÍAS (DONUT CHART) -->
-            @if (activeAnalysisTab() === 'categorias') {
-              <div class="bento-tab-content flex flex-col items-center">
-                <p class="text-sm text-stone-500 mb-4 self-start">
-                  Distribución de ventas por categoría.
-                </p>
-                <div class="w-full">
-                  <apx-chart
-                    [series]="categoriesChartOptions().series!"
-                    [chart]="categoriesChartOptions().chart!"
-                    [labels]="categoriesChartOptions().labels!"
-                    [colors]="categoriesChartOptions().colors!"
-                    [plotOptions]="categoriesChartOptions().plotOptions!"
-                    [legend]="categoriesChartOptions().legend!"
-                    [dataLabels]="categoriesChartOptions().dataLabels!"
-                  ></apx-chart>
-                </div>
-              </div>
-            }
-
-            <!-- TAB 3: ANÁLISIS ABC -->
-            @if (activeAnalysisTab() === 'abc') {
-              <div class="bento-tab-content">
-                <p class="text-sm text-stone-500 mb-4">Regla 80/20 · Productos por importancia</p>
-
-                <!-- ABC Summary Cards -->
-                <div class="grid grid-cols-3 gap-3 mb-6">
-                  <div
-                    class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-center"
-                  >
-                    <div
-                      class="w-8 h-8 mx-auto bg-emerald-500 rounded-full flex items-center justify-center mb-2"
-                    >
-                      <span class="text-white font-bold text-sm">A</span>
-                    </div>
-                    <p class="text-lg font-bold text-emerald-900 dark:text-emerald-100">
-                      {{ abcSummary().A.count }}
-                    </p>
-                    <p class="text-xs text-emerald-600 dark:text-emerald-400">
-                      S/ {{ abcSummary().A.revenue | number: '1.0-0' }}
-                    </p>
+            <!-- Right 5 cols: Categories Donut + Pareto ABC Interactive Matrix -->
+            <div class="lg:col-span-5 space-y-4">
+              <!-- Categorías (Clean Donut without Overlapping Labels + Side Ranking) -->
+              <m3-card variant="filled" surface="low" padding="md">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 class="text-sm font-display font-bold text-main">Ventas por Categoría</h3>
+                    <p class="text-[11px] text-muted">Participación por línea de producto</p>
                   </div>
-                  <div
-                    class="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-center"
-                  >
-                    <div
-                      class="w-8 h-8 mx-auto bg-amber-500 rounded-full flex items-center justify-center mb-2"
-                    >
-                      <span class="text-white font-bold text-sm">B</span>
-                    </div>
-                    <p class="text-lg font-bold text-amber-900 dark:text-amber-100">
-                      {{ abcSummary().B.count }}
-                    </p>
-                    <p class="text-xs text-amber-600 dark:text-amber-400">
-                      S/ {{ abcSummary().B.revenue | number: '1.0-0' }}
-                    </p>
-                  </div>
-                  <div
-                    class="p-3 rounded-xl bg-stone-100 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700 text-center"
-                  >
-                    <div
-                      class="w-8 h-8 mx-auto bg-stone-400 rounded-full flex items-center justify-center mb-2"
-                    >
-                      <span class="text-white font-bold text-sm">C</span>
-                    </div>
-                    <p class="text-lg font-bold text-stone-800 dark:text-stone-200">
-                      {{ abcSummary().C.count }}
-                    </p>
-                    <p class="text-xs text-stone-500">
-                      S/ {{ abcSummary().C.revenue | number: '1.0-0' }}
-                    </p>
-                  </div>
+                  <span class="material-symbols-rounded text-[18px] text-primary">donut_large</span>
                 </div>
 
-                <!-- Top 10 ABC List -->
-                <div class="space-y-2">
-                  @for (product of productABC().slice(0, 8); track product.name; let i = $index) {
-                    <div
-                      class="flex items-center justify-between p-2 rounded-lg hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors"
-                    >
-                      <div class="flex items-center gap-3">
-                        <div
-                          class="h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white"
-                          [ngClass]="{
-                            'bg-emerald-500': product.class === 'A',
-                            'bg-amber-500': product.class === 'B',
-                            'bg-stone-400': product.class === 'C',
-                          }"
-                        >
-                          {{ product.class }}
+                @if (categoryBreakdown().length > 0) {
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                    <div class="sm:col-span-5 flex items-center justify-center">
+                      <apx-chart
+                        [series]="categoriesChartOptions().series!"
+                        [chart]="categoriesChartOptions().chart!"
+                        [labels]="categoriesChartOptions().labels!"
+                        [colors]="categoriesChartOptions().colors!"
+                        [stroke]="categoriesChartOptions().stroke!"
+                        [dataLabels]="categoriesChartOptions().dataLabels!"
+                        [plotOptions]="categoriesChartOptions().plotOptions!"
+                        [legend]="categoriesChartOptions().legend!"
+                        [tooltip]="categoriesChartOptions().tooltip!"
+                      ></apx-chart>
+                    </div>
+                    <div class="sm:col-span-7 space-y-2">
+                      @for (cat of categoryBreakdown(); track cat.key; let i = $index) {
+                        <div class="breakdown-row">
+                          <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="flex items-center gap-2 font-bold text-main min-w-0">
+                              <span class="swatch-dot" [style.background-color]="sliceColor(i)"></span>
+                              <span class="truncate">{{ cat.label }}</span>
+                            </span>
+                            <span class="font-extrabold text-main tabular-nums shrink-0">
+                              S/ {{ cat.amount | number:'1.0-0' }}
+                              <span class="text-muted font-semibold ml-0.5">({{ cat.share | number:'1.0-0' }}%)</span>
+                            </span>
+                          </div>
+                          <div class="mini-bar mt-1.5">
+                            <div
+                              class="mini-bar-fill"
+                              [style.width.%]="cat.share"
+                              [style.background-color]="sliceColor(i)"
+                            ></div>
+                          </div>
                         </div>
-                        <div>
-                          <p class="text-sm font-medium text-stone-800 dark:text-stone-200">
-                            {{ product.name }}
-                          </p>
-                          <p class="text-xs text-stone-500">
-                            {{ product.quantity }} u. ·
-                            {{ product.percentageOfTotal | number: '1.1-1' }}%
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <p class="py-6 text-center text-xs text-muted">Sin ventas por categoría</p>
+                }
+              </m3-card>
+
+              <!-- Matriz Pareto ABC -->
+              <m3-card variant="filled" surface="low" padding="md">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 class="text-sm font-display font-bold text-main">Matriz Pareto ABC</h3>
+                    <p class="text-[11px] text-muted">Filtra por impacto en facturación (80 / 15 / 5)</p>
+                  </div>
+                  @if (activeAbcFilter() !== 'ALL') {
+                    <button
+                      type="button"
+                      class="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                      (click)="activeAbcFilter.set('ALL')"
+                    >
+                      Ver todos
+                    </button>
+                  }
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 mb-3">
+                  <button
+                    type="button"
+                    class="abc-tile abc-tile--a"
+                    [class.abc-tile--active]="activeAbcFilter() === 'A'"
+                    (click)="toggleAbcFilter('A')"
+                  >
+                    <span class="abc-letter">A</span>
+                    <p class="text-xs font-extrabold text-main tabular-nums">
+                      {{ abcSummary().A.count }} {{ abcSummary().A.count === 1 ? 'SKU' : 'SKUs' }}
+                    </p>
+                    <p class="text-[10px] text-muted tabular-nums">{{ abcSummary().A.share }}%</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="abc-tile abc-tile--b"
+                    [class.abc-tile--active]="activeAbcFilter() === 'B'"
+                    (click)="toggleAbcFilter('B')"
+                  >
+                    <span class="abc-letter">B</span>
+                    <p class="text-xs font-extrabold text-main tabular-nums">
+                      {{ abcSummary().B.count }} {{ abcSummary().B.count === 1 ? 'SKU' : 'SKUs' }}
+                    </p>
+                    <p class="text-[10px] text-muted tabular-nums">{{ abcSummary().B.share }}%</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="abc-tile abc-tile--c"
+                    [class.abc-tile--active]="activeAbcFilter() === 'C'"
+                    (click)="toggleAbcFilter('C')"
+                  >
+                    <span class="abc-letter">C</span>
+                    <p class="text-xs font-extrabold text-main tabular-nums">
+                      {{ abcSummary().C.count }} {{ abcSummary().C.count === 1 ? 'SKU' : 'SKUs' }}
+                    </p>
+                    <p class="text-[10px] text-muted tabular-nums">{{ abcSummary().C.share }}%</p>
+                  </button>
+                </div>
+
+                <div class="space-y-1.5 max-h-[210px] overflow-y-auto pr-1">
+                  @for (item of filteredAbcRows(); track item.name) {
+                    <div class="abc-row">
+                      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span
+                          class="abc-badge"
+                          [class.abc-badge--a]="item.class === 'A'"
+                          [class.abc-badge--b]="item.class === 'B'"
+                          [class.abc-badge--c]="item.class === 'C'"
+                        >{{ item.class }}</span>
+                        <div class="min-w-0 flex-1">
+                          <p class="text-xs font-bold text-main truncate">{{ item.name }}</p>
+                          <p class="text-[11px] text-muted tabular-nums">
+                            {{ item.quantity }} uds. · {{ item.percentageOfTotal }}% del total
                           </p>
                         </div>
                       </div>
-                      <p class="text-sm font-bold text-stone-900 dark:text-stone-100">
-                        S/ {{ product.revenue | number: '1.0-0' }}
-                      </p>
+                      <span class="text-xs font-extrabold text-main tabular-nums shrink-0">
+                        S/ {{ item.revenue | number:'1.0-0' }}
+                      </span>
+                    </div>
+                  } @empty {
+                    <p class="py-6 text-center text-xs text-muted">Sin productos en esta clase</p>
+                  }
+                </div>
+              </m3-card>
+            </div>
+          </div>
+        }
+
+        <!-- ───────────────────────────────────────────────────────────── -->
+        <!-- LENS 3: EQUIPO, FERIAS Y HORAS PICO (OPERATIONAL VIEW)        -->
+        <!-- ───────────────────────────────────────────────────────────── -->
+        @case ('operacion') {
+          <div class="space-y-4 view-enter">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <!-- Vendor Performance -->
+              <m3-card variant="filled" surface="low" padding="md" class="lg:col-span-7">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h2 class="text-base font-display font-bold text-main tracking-tight">
+                      Rendimiento por Vendedor
+                    </h2>
+                    <p class="text-xs text-muted">Facturación válida y ticket promedio por miembro</p>
+                  </div>
+                  <m3-button variant="tonal" size="sm" icon="emoji_events" routerLink="/goals">
+                    Ver Metas
+                  </m3-button>
+                </div>
+
+                @if (vendorSalesWithPercentage().length > 0) {
+                  <apx-chart
+                    [series]="vendorChartOptions().series!"
+                    [chart]="vendorChartOptions().chart!"
+                    [xaxis]="vendorChartOptions().xaxis!"
+                    [yaxis]="vendorChartOptions().yaxis!"
+                    [colors]="vendorChartOptions().colors!"
+                    [plotOptions]="vendorChartOptions().plotOptions!"
+                    [grid]="vendorChartOptions().grid!"
+                    [tooltip]="vendorChartOptions().tooltip!"
+                    [dataLabels]="vendorChartOptions().dataLabels!"
+                  ></apx-chart>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-3">
+                    @for (vendor of vendorSalesWithPercentage().slice(0, 3); track vendor.name; let i = $index) {
+                      <div class="podium-tile" [class.podium-tile--first]="i === 0">
+                        <span class="vendor-avatar" [class.vendor-avatar--gold]="i === 0">
+                          {{ vendor.initials }}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center justify-between gap-1">
+                            <p class="text-xs font-bold text-main truncate">{{ vendor.name }}</p>
+                            <span class="text-[10px] font-extrabold text-primary tabular-nums">{{ vendor.percentage }}%</span>
+                          </div>
+                          <p class="text-sm font-extrabold text-main tabular-nums">
+                            S/ {{ vendor.revenue | number:'1.0-0' }}
+                          </p>
+                          <p class="text-[10px] text-muted tabular-nums">
+                            {{ vendor.count }} ventas · Ticket S/ {{ vendor.avgTicket | number:'1.0-0' }}
+                          </p>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="py-12 text-center text-xs text-muted">
+                    Sin ventas registradas por vendedor en este período
+                  </div>
+                }
+              </m3-card>
+
+              <!-- Fair Intelligence -->
+              <m3-card variant="filled" surface="low" padding="none" class="lg:col-span-5 overflow-hidden flex flex-col">
+                <m3-tabs
+                  [tabs]="insightsTabs"
+                  [value]="activeInsightsTab()"
+                  variant="secondary"
+                  (tabChange)="onInsightsTabChange($event)"
+                />
+
+                <div class="p-4 sm:p-5 flex-1">
+                  @if (activeInsightsTab() === 'prediccion') {
+                    <div class="space-y-3">
+                      <div class="fair-banner">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="eyebrow">Próxima Feria · {{ nextFairPrediction().dayLabel }}</span>
+                          <span class="pill pill--pri">{{ nextFairPrediction().countdownLabel }}</span>
+                        </div>
+                        <p class="text-lg font-display font-extrabold text-main mt-1">
+                          {{ nextFairPrediction().fairName }}
+                        </p>
+                        <p class="text-xs text-muted mt-0.5">
+                          {{ nextFairPrediction().formattedDateEs }}
+                        </p>
+                      </div>
+
+                      @if (nextFairPrediction().hasHistoricalData) {
+                        <div class="insight-box">
+                          <p class="eyebrow">Ingreso Proyectado</p>
+                          <p class="text-2xl font-display font-extrabold text-main tabular-nums mt-1">
+                            S/ {{ nextFairPrediction().estimatedRevenue | number:'1.0-0' }}
+                          </p>
+                          <div class="flex flex-wrap items-center gap-2 mt-2">
+                            <span class="pill" [ngClass]="trendToneClass(nextFairPrediction().trend)">
+                              <span class="material-symbols-rounded text-[14px]">
+                                {{ trendIcon(nextFairPrediction().trend) }}
+                              </span>
+                              {{ nextFairPrediction().trend }}
+                            </span>
+                            <span class="text-xs text-muted">
+                              Confianza: <strong class="text-main">{{ nextFairPrediction().confidence }}</strong>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                          <div class="insight-box">
+                            <p class="eyebrow">Stock Sugerido</p>
+                            <p class="text-lg font-extrabold text-main tabular-nums mt-1">
+                              ~{{ nextFairPrediction().suggestedUnits }} uds.
+                            </p>
+                          </div>
+                          <div class="insight-box">
+                            <p class="eyebrow">Confianza</p>
+                            <p class="text-lg font-extrabold text-primary mt-1">
+                              {{ nextFairPrediction().confidence }}
+                            </p>
+                          </div>
+                        </div>
+                      } @else {
+                        <div class="insight-box space-y-2">
+                          <div class="flex items-center gap-2 text-xs font-bold text-main">
+                            <span class="material-symbols-rounded text-[18px] text-primary">insights</span>
+                            <span>Sin sesiones previas de {{ nextFairPrediction().dayLabel }}</span>
+                          </div>
+                          <p class="text-xs text-muted leading-relaxed">
+                            Aún no existen ventas registradas en {{ nextFairPrediction().dayLabel | lowercase }} para proyectar el promedio móvil de esta feria.
+                          </p>
+                          @if (nextFairPrediction().referenceFairAverage > 0) {
+                            <div class="pt-2 border-t border-outline-sub/40 flex items-center justify-between text-xs">
+                              <span class="text-muted">Ref. {{ nextFairPrediction().referenceFairName }}</span>
+                              <strong class="text-primary font-extrabold tabular-nums">
+                                S/ {{ nextFairPrediction().referenceFairAverage | number:'1.0-0' }}
+                              </strong>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <div class="space-y-3">
+                      <div class="insight-box space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                          <div>
+                            <p class="eyebrow">Jueves · {{ fairTrend().thursday.name }}</p>
+                            <p class="text-xl font-display font-extrabold text-main tabular-nums mt-0.5">
+                              S/ {{ fairTrend().thursday.average | number:'1.0-0' }}
+                            </p>
+                          </div>
+                          <span class="pill" [ngClass]="trendToneClass(fairTrend().thursday.trend)">
+                            <span class="material-symbols-rounded text-[14px]">
+                              {{ trendIcon(fairTrend().thursday.trend) }}
+                            </span>
+                            {{ fairTrend().thursday.trend }}
+                          </span>
+                        </div>
+                        <div class="mini-bar">
+                          <div class="mini-bar-fill mini-bar-fill--warn" [style.width.%]="fairTrend().thursday.barPercent"></div>
+                        </div>
+                        <p class="text-[11px] text-muted">Promedio móvil últimas 4 ferias de jueves</p>
+                      </div>
+
+                      <div class="insight-box space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                          <div>
+                            <p class="eyebrow">Domingo · {{ fairTrend().sunday.name }}</p>
+                            <p class="text-xl font-display font-extrabold text-main tabular-nums mt-0.5">
+                              S/ {{ fairTrend().sunday.average | number:'1.0-0' }}
+                            </p>
+                          </div>
+                          <span class="pill" [ngClass]="trendToneClass(fairTrend().sunday.trend)">
+                            <span class="material-symbols-rounded text-[14px]">
+                              {{ trendIcon(fairTrend().sunday.trend) }}
+                            </span>
+                            {{ fairTrend().sunday.trend }}
+                          </span>
+                        </div>
+                        <div class="mini-bar">
+                          <div class="mini-bar-fill" [style.width.%]="fairTrend().sunday.barPercent"></div>
+                        </div>
+                        <p class="text-[11px] text-muted">Promedio móvil últimas 4 ferias de domingo</p>
+                      </div>
                     </div>
                   }
                 </div>
-              </div>
-            }
-
-            <!-- TAB 4: MÉTODOS DE PAGO -->
-            @if (activeAnalysisTab() === 'pagos') {
-              <div class="flex flex-col h-full bento-tab-content">
-                <p class="text-sm text-stone-500 mb-4">Distribución de ingresos por método de pago.</p>
-                <div class="flex-1 flex flex-col justify-center min-h-[300px]">
-                  <apx-chart
-                    [series]="paymentMethodsChartOptions().series!"
-                    [chart]="paymentMethodsChartOptions().chart!"
-                    [labels]="paymentMethodsChartOptions().labels!"
-                    [colors]="paymentMethodsChartOptions().colors!"
-                    [plotOptions]="paymentMethodsChartOptions().plotOptions!"
-                    [dataLabels]="paymentMethodsChartOptions().dataLabels!"
-                    [stroke]="paymentMethodsChartOptions().stroke!"
-                    [tooltip]="paymentMethodsChartOptions().tooltip!"
-                  ></apx-chart>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
-      </div>
-
-      <!-- ══════════════════════════════════════════════════════════ -->
-      <!-- MÓDULO 4: INSIGHTS BENTO (Bottom)                         -->
-      <!-- Responsabilidad: Vendedores + Predicciones/Tendencias     -->
-      <!-- ══════════════════════════════════════════════════════════ -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- ┌──────────────────────────────────────────────┐ -->
-        <!-- │  VENDEDORES — Gráfico + Podio (Col 1-7)       │ -->
-        <!-- └──────────────────────────────────────────────┘ -->
-        <div
-          class="lg:col-span-7 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm overflow-hidden flex flex-col h-[560px]"
-        >
-          <div
-            class="p-6 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between shrink-0"
-          >
-            <div>
-              <h3 class="text-lg font-bold text-stone-900 dark:text-stone-100">
-                Ventas por Vendedor
-              </h3>
-              <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                Rendimiento del equipo
-              </p>
+              </m3-card>
             </div>
-            <a
-              routerLink="/goals"
-              class="group flex items-center gap-1.5 px-3 py-1.5 bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700 text-xs rounded-full font-bold transition-colors cursor-pointer"
-            >
-              <span class="material-symbols-outlined text-[14px] text-amber-500"
-                >military_tech</span
-              >
-              Ver Logros
-              <span
-                class="material-symbols-outlined text-[14px] group-hover:translate-x-0.5 transition-transform"
-                >arrow_forward</span
-              >
-            </a>
-          </div>
 
-          <!-- Chart de Barras -->
-          <div class="px-6 pt-4">
-            <apx-chart
-              [series]="vendorChartOptions().series!"
-              [chart]="vendorChartOptions().chart!"
-              [plotOptions]="vendorChartOptions().plotOptions!"
-              [xaxis]="vendorChartOptions().xaxis!"
-              [yaxis]="vendorChartOptions().yaxis!"
-              [colors]="vendorChartOptions().colors!"
-              [grid]="vendorChartOptions().grid!"
-              [tooltip]="vendorChartOptions().tooltip!"
-              [dataLabels]="vendorChartOptions().dataLabels!"
-            ></apx-chart>
-          </div>
-
-          <!-- Podio — Nombres debajo del gráfico (Sin Scroll) -->
-          <div class="px-6 pb-6 mt-auto">
-            <p
-              class="text-[10px] uppercase tracking-widest font-black text-stone-400 mb-3 text-center"
-            >
-              Top 3 Rendimiento
-            </p>
-            <div class="grid grid-cols-3 gap-3">
-              @for (
-                vendor of vendorSalesWithPercentage().slice(0, 3);
-                track vendor.name;
-                let i = $index
-              ) {
-                <div
-                  class="flex items-center gap-3 p-3 rounded-2xl border transition-colors hover:border-stone-300 dark:hover:border-stone-600 cursor-pointer"
-                  [ngClass]="{
-                    'bg-stone-900 border-stone-900 dark:bg-stone-100 dark:border-stone-100 text-white dark:text-stone-900 shadow-sm':
-                      i === 0,
-                    'bg-stone-50 border-stone-200/60 dark:bg-stone-800/50 dark:border-stone-700 text-stone-800 dark:text-stone-200':
-                      i > 0,
-                  }"
-                >
-                  <div
-                    class="h-8 w-8 shrink-0 rounded-lg flex items-center justify-center font-bold text-sm"
-                    [ngClass]="{
-                      'bg-white/20 dark:bg-black/10': i === 0,
-                      'bg-stone-200 dark:bg-stone-700': i > 0,
-                    }"
-                  >
-                    #{{ i + 1 }}
+            <!-- Peak Hours Heatmap -->
+            <m3-card variant="filled" surface="low" padding="md">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="kpi-icon">
+                    <span class="material-symbols-rounded text-[20px]">calendar_view_week</span>
                   </div>
-                  <div class="min-w-0">
-                    <p class="font-bold text-sm truncate leading-tight">{{ vendor.name }}</p>
-                    <p class="text-xs font-medium opacity-80 truncate mt-0.5">
-                      S/ {{ vendor.revenue | number: '1.0-0' }}
+                  <div>
+                    <h3 class="text-base font-display font-bold text-main tracking-tight">
+                      Horas Pico de Venta
+                    </h3>
+                    <p class="text-xs text-muted">
+                      Intensidad horaria de ingresos ({{ heatmapHourSpanLabel() }})
                     </p>
                   </div>
                 </div>
-              }
-            </div>
-          </div>
-        </div>
 
-        <!-- ┌────────────────────────────────────────────────────────┐ -->
-        <!-- │  INSIGHTS TABULADO — Predicción + Tendencia (Col 8-12) │ -->
-        <!-- └────────────────────────────────────────────────────────┘ -->
-        <div
-          class="lg:col-span-5 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm overflow-hidden flex flex-col h-[560px]"
-        >
-          <!-- TABS HEADER -->
-          <div class="flex p-2 bg-stone-50 dark:bg-stone-800/50 shrink-0">
-            <button
-              (click)="activeInsightsTab.set('prediccion')"
-              [ngClass]="
-                activeInsightsTab() === 'prediccion'
-                  ? 'bg-white dark:bg-stone-700 shadow-sm text-stone-900 dark:text-stone-100'
-                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
-              "
-              class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all"
-            >
-              🔮 Predicción
-            </button>
-            <button
-              (click)="activeInsightsTab.set('tendencia')"
-              [ngClass]="
-                activeInsightsTab() === 'tendencia'
-                  ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-sm'
-                  : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'
-              "
-              class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all"
-            >
-              📈 Tendencia
-            </button>
-          </div>
-
-          <div class="p-6 flex-1 overflow-y-auto bento-scroll">
-            <!-- TAB: PREDICCIÓN PRÓXIMA FERIA -->
-            @if (activeInsightsTab() === 'prediccion') {
-              <div class="flex flex-col h-full bento-tab-content">
-                <div class="text-center mb-6 mt-2">
-                  <span
-                    class="material-symbols-outlined text-4xl text-stone-300 dark:text-stone-600 mb-2"
-                    >auto_graph</span
-                  >
-                  <h3 class="text-lg font-bold text-stone-900 dark:text-stone-100">
-                    Próxima Feria
-                  </h3>
-                  <p class="text-xs text-stone-500">Cálculo basado en histórico transaccional.</p>
-                </div>
-
-                <!-- Fecha + Nombre -->
-                <div
-                  class="bg-linear-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-2xl p-5 mb-4 border border-amber-200 dark:border-amber-800"
-                >
-                  <div class="flex items-center gap-3 mb-2">
-                    <span class="material-symbols-outlined text-2xl text-amber-600">event</span>
-                    <div>
-                      <p class="text-xs font-medium text-amber-700 dark:text-amber-400">
-                        {{ nextFairPrediction().day }}
-                      </p>
-                      <p class="text-lg font-bold text-amber-900 dark:text-amber-100">
-                        {{ nextFairPrediction().name }}
-                      </p>
-                    </div>
-                  </div>
-                  <p class="text-sm text-amber-600 dark:text-amber-400">
-                    En {{ nextFairPrediction().daysUntil }} días ·
-                    {{ nextFairPrediction().date | date: 'dd MMM' }}
-                  </p>
-                </div>
-
-                <!-- Expectativa de Ingresos -->
-                <div
-                  class="bg-stone-50 dark:bg-stone-800/50 rounded-2xl p-5 mb-4 border border-stone-100 dark:border-stone-700"
-                >
-                  <p class="text-xs font-bold uppercase text-stone-400 mb-1">
-                    Expectativa de Ingresos
-                  </p>
-                  <p class="text-4xl font-bold text-stone-900 dark:text-stone-100 tabular-nums">
-                    S/ {{ nextFairPrediction().estimatedRevenue | number: '1.0-0' }}
-                  </p>
-                  <div class="flex items-center gap-2 mt-3">
-                    <span
-                      class="text-xs px-2 py-0.5 rounded-full font-medium flex items-center gap-1"
-                      [ngClass]="{
-                        'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400': nextFairPrediction().trend.includes('Crecimiento'),
-                        'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400': nextFairPrediction().trend.includes('Descenso'),
-                        'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-400': !nextFairPrediction().trend.includes('Crecimiento') && !nextFairPrediction().trend.includes('Descenso')
-                      }"
-                    >
-                      <span class="material-symbols-outlined text-[12px]">
-                        {{ nextFairPrediction().trend.includes('Crecimiento') ? 'trending_up' : (nextFairPrediction().trend.includes('Descenso') ? 'trending_down' : 'trending_flat') }}
-                      </span>
-                      {{ nextFairPrediction().trend }}
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (heatmapSummary().peakWindowLabel) {
+                    <span class="pill pill--flat">
+                      <span class="material-symbols-rounded text-[15px]">schedule</span>
+                      Franja fuerte: {{ heatmapSummary().peakWindowLabel }}
                     </span>
-                    <span class="text-xs text-stone-500"
-                      >Confianza: <strong [ngClass]="{
-                        'text-emerald-500': nextFairPrediction().confidence === 'Alta',
-                        'text-amber-500': nextFairPrediction().confidence === 'Media',
-                        'text-rose-500': nextFairPrediction().confidence === 'Baja'
-                      }">{{ nextFairPrediction().confidence }}</strong></span
-                    >
-                  </div>
-                </div>
-
-                <!-- Stock Sugerido -->
-                <div class="grid grid-cols-2 gap-4">
-                  <div class="p-4 rounded-2xl border border-stone-100 dark:border-stone-700">
-                    <p class="text-xs text-stone-500 mb-1">Stock Sugerido</p>
-                    <p class="text-xl font-bold text-stone-900 dark:text-stone-100">
-                      ~{{ nextFairPrediction().suggestedStock }}
-                    </p>
-                  </div>
-                  <div class="p-4 rounded-2xl border border-stone-100 dark:border-stone-700">
-                    <p class="text-xs text-stone-500 mb-1">Confianza</p>
-                    <p class="text-xl font-bold capitalize" [ngClass]="{
-                      'text-emerald-500': nextFairPrediction().confidence === 'Alta',
-                      'text-amber-500': nextFairPrediction().confidence === 'Media',
-                      'text-rose-500': nextFairPrediction().confidence === 'Baja'
-                    }">
-                      {{ nextFairPrediction().confidence }}
-                    </p>
-                  </div>
+                  }
+                  @if (heatmapSummary().peakDay && heatmapSummary().peakHour) {
+                    <span class="pill pill--pri">
+                      <span class="material-symbols-rounded text-[15px]">local_fire_department</span>
+                      Pico: {{ heatmapSummary().peakDay }} {{ heatmapSummary().peakHour }} · S/ {{ heatmapSummary().peakRevenue | number:'1.0-0' }}
+                    </span>
+                  }
                 </div>
               </div>
-            }
 
-            <!-- TAB: TENDENCIA DE FERIAS -->
-            @if (activeInsightsTab() === 'tendencia') {
-              <div class="flex flex-col gap-6 bento-tab-content">
-                <p class="text-sm text-stone-500">Promedio móvil · Últimas 4 ferias</p>
-
-                <!-- Feria Acobamba (Jueves) -->
-                <div
-                  class="group p-5 bg-linear-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-2xl border border-amber-200 dark:border-amber-800 transition-all duration-300 hover:shadow-lg"
-                >
-                  <div class="flex items-center gap-3 mb-4">
-                    <span
-                      class="material-symbols-outlined text-3xl text-amber-600 transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110"
-                      >store</span
-                    >
-                    <div>
-                      <p class="text-xs font-medium text-amber-700 dark:text-amber-400">Jueves</p>
-                      <p class="text-xl font-bold text-amber-900 dark:text-amber-100">Acobamba</p>
-                    </div>
-                  </div>
-                  <div class="space-y-3">
-                    <div>
-                      <p class="text-xs text-amber-600 dark:text-amber-400 mb-1">Promedio Móvil</p>
-                      <p
-                        class="text-3xl font-bold text-amber-900 dark:text-amber-100 transition-transform duration-300 group-hover:scale-105 transform-gpu"
-                      >
-                        S/ {{ fairTrend().thursday.average | number: '1.0-0' }}
-                      </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span
-                        class="px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1"
-                        [ngClass]="{
-                          'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400': fairTrend().thursday.trend.includes('Crecimiento'),
-                          'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400': fairTrend().thursday.trend.includes('Descenso'),
-                          'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-400': !fairTrend().thursday.trend.includes('Crecimiento') && !fairTrend().thursday.trend.includes('Descenso')
-                        }"
-                      >
-                        <span class="material-symbols-outlined text-[12px]">
-                          {{ fairTrend().thursday.trend.includes('Crecimiento') ? 'trending_up' : (fairTrend().thursday.trend.includes('Descenso') ? 'trending_down' : 'trending_flat') }}
-                        </span>
-                        {{ fairTrend().thursday.trend }}
-                      </span>
-                    </div>
-                    <p class="text-xs text-amber-600 dark:text-amber-500">
-                      Basado en {{ fairTrend().thursday.count }} ferias recientes
-                    </p>
-                  </div>
-                </div>
-
-                <!-- Feria Paucara (Domingo) -->
-                <div
-                  class="group p-5 bg-linear-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 rounded-2xl border border-emerald-200 dark:border-emerald-800 transition-all duration-300 hover:shadow-lg"
-                >
-                  <div class="flex items-center gap-3 mb-4">
-                    <span
-                      class="material-symbols-outlined text-3xl text-emerald-600 transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110"
-                      >storefront</span
-                    >
-                    <div>
-                      <p class="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        Domingo
-                      </p>
-                      <p class="text-xl font-bold text-emerald-900 dark:text-emerald-100">
-                        Paucara
-                      </p>
-                    </div>
-                  </div>
-                  <div class="space-y-3">
-                    <div>
-                      <p class="text-xs text-emerald-600 dark:text-emerald-400 mb-1">
-                        Promedio Móvil
-                      </p>
-                      <p
-                        class="text-3xl font-bold text-emerald-900 dark:text-emerald-100 transition-transform duration-300 group-hover:scale-105 transform-gpu"
-                      >
-                        S/ {{ fairTrend().sunday.average | number: '1.0-0' }}
-                      </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span
-                        class="px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1"
-                        [ngClass]="{
-                          'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400': fairTrend().sunday.trend.includes('Crecimiento'),
-                          'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400': fairTrend().sunday.trend.includes('Descenso'),
-                          'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-400': !fairTrend().sunday.trend.includes('Crecimiento') && !fairTrend().sunday.trend.includes('Descenso')
-                        }"
-                      >
-                        <span class="material-symbols-outlined text-[12px]">
-                          {{ fairTrend().sunday.trend.includes('Crecimiento') ? 'trending_up' : (fairTrend().sunday.trend.includes('Descenso') ? 'trending_down' : 'trending_flat') }}
-                        </span>
-                        {{ fairTrend().sunday.trend }}
-                      </span>
-                    </div>
-                    <p class="text-xs text-emerald-600 dark:text-emerald-500">
-                      Basado en {{ fairTrend().sunday.count }} ferias recientes
-                    </p>
-                  </div>
-                </div>
-              </div>
-            }
+              <apx-chart
+                [series]="heatmapChartOptions().series!"
+                [chart]="heatmapChartOptions().chart!"
+                [xaxis]="heatmapChartOptions().xaxis!"
+                [yaxis]="heatmapChartOptions().yaxis!"
+                [plotOptions]="heatmapChartOptions().plotOptions!"
+                [stroke]="heatmapChartOptions().stroke!"
+                [legend]="heatmapChartOptions().legend!"
+                [tooltip]="heatmapChartOptions().tooltip!"
+                [dataLabels]="heatmapChartOptions().dataLabels!"
+              ></apx-chart>
+            </m3-card>
           </div>
-        </div>
-      </div>
-
-      <!-- ══════════════════════════════════════════════════════════ -->
-      <!-- MÓDULO 5: MAPA DE CALOR (Full Width)                       -->
-      <!-- Responsabilidad: Horas Pico y Tráfico                      -->
-      <!-- ══════════════════════════════════════════════════════════ -->
-      <div class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm overflow-hidden flex flex-col mt-6">
-        <div class="p-6 border-b border-stone-100 dark:border-stone-800 flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center">
-            <span class="material-symbols-outlined text-emerald-500">grid_on</span>
-          </div>
-          <div>
-            <h3 class="text-lg font-bold text-stone-900 dark:text-stone-100">Horas Pico de Venta</h3>
-            <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Intensidad de tráfico transaccional (Heatmap)</p>
-          </div>
-        </div>
-        <div class="p-6 overflow-x-auto">
-          <div class="min-w-[800px]">
-            <apx-chart
-              [series]="heatmapChartOptions().series!"
-              [chart]="heatmapChartOptions().chart!"
-              [colors]="heatmapChartOptions().colors!"
-              [plotOptions]="heatmapChartOptions().plotOptions!"
-              [dataLabels]="heatmapChartOptions().dataLabels!"
-              [xaxis]="heatmapChartOptions().xaxis!"
-              [yaxis]="heatmapChartOptions().yaxis!"
-            ></apx-chart>
-          </div>
-        </div>
-      </div>
-      
-      </div> <!-- End fade container -->
-    }
-  </div>
+        }
+      }
+    </div>
+  }
 </div>

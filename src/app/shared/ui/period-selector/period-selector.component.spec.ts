@@ -51,4 +51,23 @@ describe('PeriodSelectorComponent (M3 Expressive + Local Timezone)', () => {
     expect(toLocalDateString(emitted[0].startDate)).toBe('2026-12-20');
     expect(toLocalDateString(emitted[0].endDate)).toBe('2026-12-24');
   });
+
+  it('applies custom date range from M3DateRangeDialogComponent cleanly', () => {
+    TestBed.configureTestingModule({
+      imports: [PeriodSelectorComponent],
+    });
+    const fixture = TestBed.createComponent(PeriodSelectorComponent);
+    const component = fixture.componentInstance;
+
+    const emitted: Period[] = [];
+    component.periodChange.subscribe((p) => emitted.push(p));
+
+    component.onDateRangeApplied({ start: '2026-12-01', end: '2026-12-25' });
+
+    expect(component.selectedPeriod()).toBe('custom');
+    expect(component.showCustomPicker()).toBe(false);
+    expect(emitted).toHaveLength(1);
+    expect(toLocalDateString(emitted[0].startDate)).toBe('2026-12-01');
+    expect(toLocalDateString(emitted[0].endDate)).toBe('2026-12-25');
+  });
 });

@@ -1,9 +1,11 @@
-import { Injectable, signal, inject, computed } from '@angular/core';
+import { Injectable, signal, inject, computed, DestroyRef } from '@angular/core';
 import { InventoryMovement, SpringPage } from '../models';
 import { ErrorHandlerService } from './error-handler.service';
 import { firstValueFrom } from 'rxjs';
 import { ProductService } from './product.service';
 import { ApiService } from './api.service';
+
+const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
 
 /**
  * 🚀 InventoryMovementService - Gestión Paginada desde Spring Boot
@@ -20,6 +22,30 @@ export class InventoryMovementService {
   private api = inject(ApiService);
   private errorHandler = inject(ErrorHandlerService);
   private productService = inject(ProductService);
+  private destroyRef = inject(DestroyRef);
+  private syncChannel: BroadcastChannel | null = null;
+
+  constructor() {
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        this.syncChannel = new BroadcastChannel(SALES_SYNC_CHANNEL);
+        this.destroyRef.onDestroy(() => {
+          this.syncChannel?.close();
+          this.syncChannel = null;
+        });
+      } catch {
+        this.syncChannel = null;
+      }
+    }
+  }
+
+  notifyInventoryChanged(): void {
+    try {
+      this.syncChannel?.postMessage({ type: 'sales-changed' });
+    } catch {
+      // Ignore closed channel
+    }
+  }
 
   // --- ESTADO REACTIVO PAGINADO ---
   private movementsSignal = signal<InventoryMovement[]>([]);
@@ -57,16 +83,26 @@ export class InventoryMovementService {
         })
       );
       const isArray = Array.isArray(response);
-
       const items = isArray ? response : response.content || [];
       this.movementsSignal.set(items);
 
-      const totalCount = isArray ? items.length : Math.max(response.totalElements || 0, items.length);
-      this.totalElements.set(totalCount);
+      // Soporta tanto Spring Boot clásico (campos en raíz) como Spring Boot 3.3+ VIA_DTO (`response.page.*`)
+      const pageMeta = !isArray ? response.page : undefined;
+      const resolvedSize = isArray ? size : (pageMeta?.size ?? response.size ?? size);
+      const resolvedNumber = isArray ? 0 : (pageMeta?.number ?? response.number ?? page);
+      const resolvedTotalElements = isArray
+        ? items.length
+        : Math.max(pageMeta?.totalElements ?? response.totalElements ?? 0, items.length);
+      const resolvedTotalPages = isArray
+        ? 1
+        : (pageMeta?.totalPages ??
+            response.totalPages ??
+            Math.max(1, Math.ceil(resolvedTotalElements / Math.max(1, resolvedSize))));
 
-      this.totalPages.set(isArray ? 1 : response.totalPages || 0);
-      this.currentPage.set(isArray ? 0 : response.number || 0);
-      this.pageSize.set(isArray ? size : response.size || 20);
+      this.totalElements.set(resolvedTotalElements);
+      this.totalPages.set(resolvedTotalPages);
+      this.currentPage.set(resolvedNumber);
+      this.pageSize.set(resolvedSize);
     } catch (error) {
       this.errorHandler.handleError(error as Error, 'Error cargando historial de movimientos');
     } finally {
@@ -112,37 +148,36 @@ export class InventoryMovementService {
   ): Promise<InventoryMovement | null> {
     try {
       this.isLoading.set(true);
-      
+
       const payload = {
-        ...data,
-        type: type,
-        unitCost: data.cost // Adaptar de `cost` a `unitCost` para compatibilidad backend
+        type,
+        productId: data.productId,
+        varianteId: data.varianteId ?? data.variantId ?? undefined,
+        quantity: data.quantity,
+        reason: data.reason,
+        supplier: data.supplier || undefined,
+        invoice: data.invoice || undefined,
+        unitCost: data.unitCost ?? data.cost,
+        notes: data.notes || undefined,
       };
 
       const result = await firstValueFrom(
         this.api.post<InventoryMovement>('movimientos', payload)
       );
 
-      // Actualizar la grilla trayendo la página 0 (para ver el nuevo)
-      // Solo actualizamos la grilla si no estamos omitiendo el stock (para evitar spam de fetches en un batch)
+      // El backend actualiza transaccionalmente el stock de producto y variante.
+      // Solo refrescamos aquí si no es una operación en lote (el lote sincroniza una sola vez al final).
       if (!skipStockUpdate) {
-        await this.fetchPaginatedMovements(0, this.pageSize(), this.currentTypeFilter() || undefined);
-      }
-      
-      // Sincronizar el catálogo local de productos con la DB
-      if (!skipStockUpdate) {
-        if (type === 'entrada') {
-            this.productService.addStock(data.productId, data.quantity, data.variantId);
-        } else if (type === 'ajuste' && data.quantity > 0) {
-            this.productService.addStock(data.productId, data.quantity, data.variantId);
-        } else if (type === 'ajuste' && data.quantity < 0) {
-            this.productService.reduceStock(data.productId, Math.abs(data.quantity), data.variantId);
-        }
+        await Promise.all([
+          this.fetchPaginatedMovements(0, this.pageSize(), this.currentTypeFilter() || undefined),
+          this.productService.forceSync(),
+        ]);
+        this.notifyInventoryChanged();
       }
 
       return result;
     } catch (error) {
-      this.errorHandler.handleError(error as any, `Error al registrar ${type}`);
+      this.errorHandler.handleError(error as any, `registrar ${type}`);
       return null;
     } finally {
       this.isLoading.set(false);

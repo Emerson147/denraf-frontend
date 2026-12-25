@@ -3,6 +3,14 @@
   [class.bg-black]="stageOverlay.isOverlayOpen()"
   [class.bg-surface-low]="!stageOverlay.isOverlayOpen()"
 >
+  <!-- WCAG 2.2 AA Skip-to-Content Link (visible on first Tab keypress) -->
+  <a
+    href="#route-stage"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[120] focus:px-4 focus:py-2 focus:rounded-m3-full focus:bg-primary focus:text-on-primary focus:text-xs focus:font-bold focus:shadow-m3-level3 focus-ring-m3"
+  >
+    Saltar al contenido principal
+  </a>
+
   <!-- Stage Principal Google Workspace M3 (Sidebar libre sobre surface-low + única hoja de contenido) -->
   <div
     id="app-stage"
@@ -443,14 +451,16 @@
     </main>
 
     <!-- ════════════════════════════════════════════════════════════
-         BOTTOM NAVIGATION BAR (M3 Expressive — Mobile Only)
+         FLOATING EXPRESSIVE BOTTOM DOCK (M3 Expressive — Mobile Only)
          Normal flex child (NOT fixed over #route-stage): stays 100% visible during View Transitions!
          ════════════════════════════════════════════════════════════ -->
     <nav
-      class="shrink-0 z-20 md:hidden bg-surface-low border-t border-outline-sub safe-bottom"
+      class="shrink-0 z-20 md:hidden px-3 pt-1.5 pb-2.5 bg-surface safe-bottom"
       aria-label="Navegación principal móvil"
     >
-      <div class="flex items-stretch h-[4.75rem] px-1">
+      <div
+        class="mx-auto max-w-md flex items-center justify-around gap-0.5 p-1.5 rounded-m3-full bg-surface-high/92 backdrop-blur-xl shadow-m3-level2 border border-outline-sub/35"
+      >
         @for (tab of visibleBottomTabs(); track tab.route) {
           <a
             [routerLink]="tab.route"
@@ -458,17 +468,17 @@
             #rlaTab="routerLinkActive"
             [routerLinkActiveOptions]="{ exact: !!tab.exact }"
             [ariaCurrentWhenActive]="'page'"
-            class="flex-1 flex flex-col items-center justify-center gap-1 rounded-m3-lg relative focus-ring-m3"
+            class="m3-mobile-nav-item flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-m3-full relative focus-ring-m3"
             [class]="rlaTab.isActive ? 'text-on-sec-box' : 'text-muted'"
           >
             <span
-              class="m3-rail-pill flex items-center justify-center w-14 h-8"
-              [class]="rlaTab.isActive ? 'bg-sec-box text-on-sec-box' : 'bg-transparent'"
+              class="m3-rail-pill flex items-center justify-center w-12 h-7"
+              [class]="rlaTab.isActive ? 'bg-sec-box text-on-sec-box shadow-xs' : 'bg-transparent'"
             >
-              <span class="material-symbols-rounded m3-nav-icon text-[22px]" aria-hidden="true">{{ tab.icon }}</span>
+              <span class="material-symbols-rounded m3-nav-icon text-[21px]" aria-hidden="true">{{ tab.icon }}</span>
             </span>
             <span
-              class="text-[11px] tracking-tight leading-none"
+              class="text-[10px] tracking-tight leading-none"
               [class]="rlaTab.isActive ? 'font-bold text-main' : 'font-medium text-muted'"
             >
               {{ tab.label }}
@@ -476,25 +486,28 @@
           </a>
         }
 
-        <!-- "Más" Tab -->
+        <!-- "Más" Tab (Lights up whenever open OR when active route belongs to More Sheet) -->
         <button
           type="button"
           (click)="toggleMoreSheet()"
-          class="flex-1 flex flex-col items-center justify-center gap-1 rounded-m3-lg relative focus-ring-m3 cursor-pointer"
+          class="m3-mobile-nav-item flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-m3-full relative focus-ring-m3 cursor-pointer"
+          [class.is-active-rail]="moreSheetOpen() || isMoreRouteActive()"
           [attr.aria-expanded]="moreSheetOpen()"
           aria-label="Más opciones"
         >
           <span
-            class="m3-rail-pill flex items-center justify-center w-14 h-8"
-            [class]="moreSheetOpen() ? 'bg-sec-box text-on-sec-box' : 'text-muted'"
+            class="m3-rail-pill relative flex items-center justify-center w-12 h-7"
+            [class]="moreSheetOpen()
+              ? 'bg-primary text-on-primary shadow-xs'
+              : (isMoreRouteActive() ? 'bg-sec-box text-on-sec-box shadow-xs' : 'text-muted')"
           >
-            <span class="material-symbols-rounded text-[22px]" aria-hidden="true">
-              {{ moreSheetOpen() ? 'close' : 'more_horiz' }}
+            <span class="material-symbols-rounded m3-nav-icon text-[21px]" aria-hidden="true">
+              {{ moreSheetOpen() ? 'close' : 'apps' }}
             </span>
           </span>
           <span
-            class="text-[11px] tracking-tight leading-none"
-            [class]="moreSheetOpen() ? 'font-bold text-main' : 'font-medium text-muted'"
+            class="text-[10px] tracking-tight leading-none"
+            [class]="moreSheetOpen() || isMoreRouteActive() ? 'font-bold text-main' : 'font-medium text-muted'"
           >
             Más
           </span>
@@ -503,19 +516,19 @@
     </nav>
 
     <!-- ════════════════════════════════════════════════════════════
-         "MÁS" BOTTOM SHEET (M3 Expressive — Mobile Only, Zero Duplication)
+         "MÁS" EXPRESSIVE SHEET (M3 Expressive — Mobile Only, 2-Column Bento Tiles)
          ════════════════════════════════════════════════════════════ -->
     @if (moreSheetOpen()) {
-      <div class="fixed bottom-[4.75rem] left-0 right-0 z-[75] md:hidden animate-slideUp">
+      <div class="fixed bottom-[5.25rem] left-0 right-0 z-[75] md:hidden px-3 animate-slideUp">
         <div
-          class="mx-3 mb-2 bg-surface-high rounded-m3-xl shadow-m3-level3 border border-outline-sub overflow-hidden"
+          class="mx-auto max-w-md bg-surface-high/96 backdrop-blur-xl rounded-[28px] shadow-m3-level3 border border-outline-sub/35 overflow-hidden"
         >
-          <div class="flex justify-center pt-3 pb-1">
-            <div class="w-9 h-1 rounded-full bg-outline-sub"></div>
+          <div class="flex justify-center pt-2.5 pb-1">
+            <div class="w-9 h-1 rounded-full bg-outline-sub/70"></div>
           </div>
 
-          <!-- Compact Mobile Utility Row (Profile + Search + Theme Toggle) -->
-          <div class="px-3 py-2 border-b border-outline-sub/55 flex items-center justify-between gap-2">
+          <!-- Compact Mobile Utility Row (Profile + Notifications + Search + Theme Toggle) -->
+          <div class="px-3.5 py-2 border-b border-outline-sub/40 flex items-center justify-between gap-2">
             <button
               type="button"
               (click)="closeMoreSheet(); openProfileDialog()"
@@ -534,7 +547,8 @@
               </div>
             </button>
 
-            <div class="flex items-center gap-1 shrink-0">
+            <div class="flex items-center gap-0.5 shrink-0">
+              <app-ui-notification-center />
               <button
                 type="button"
                 (click)="closeMoreSheet(); openSearch()"
@@ -549,7 +563,7 @@
                 [attr.aria-label]="themeService.darkMode() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
                 class="h-9 w-9 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-low state-layer focus-ring-m3 cursor-pointer"
               >
-                <span data-theme-origin class="material-symbols-rounded text-[20px]" aria-hidden="true">
+                <span data-theme-origin class="material-symbols-rounded text-[20px] text-primary" aria-hidden="true">
                   {{ themeService.darkMode() ? 'light_mode' : 'dark_mode' }}
                 </span>
               </button>
@@ -557,7 +571,7 @@
           </div>
 
           @if (moreSheetItems().length > 0) {
-            <div class="px-2 pb-2.5 space-y-0.5">
+            <div class="p-2.5 grid grid-cols-2 gap-1.5">
               @for (item of moreSheetItems(); track item.route) {
                 <a
                   [routerLink]="item.route"
@@ -565,13 +579,18 @@
                   #rlaMore="routerLinkActive"
                   [ariaCurrentWhenActive]="'page'"
                   (click)="closeMoreSheet()"
-                  class="m3-nav-item flex items-center gap-3.5 px-4 py-3 text-sm state-layer"
+                  class="m3-mobile-tile flex items-center gap-2.5 px-3 py-2.5 rounded-m3-lg text-xs state-layer focus-ring-m3"
                   [class]="rlaMore.isActive
-                    ? 'is-active-pill bg-sec-box text-on-sec-box font-semibold'
-                    : 'font-medium text-muted hover:text-main'"
+                    ? 'is-active-pill bg-sec-box text-on-sec-box font-bold shadow-xs'
+                    : 'bg-surface-low/80 font-medium text-main hover:bg-surface-lowest'"
                 >
-                  <span class="material-symbols-rounded m3-nav-icon text-[22px]" aria-hidden="true">{{ item.icon }}</span>
-                  <span>{{ item.label }}</span>
+                  <span
+                    class="h-8 w-8 rounded-m3-md grid place-items-center shrink-0"
+                    [class]="rlaMore.isActive ? 'bg-primary text-on-primary' : 'bg-primary-box/65 text-on-primary-box'"
+                  >
+                    <span class="material-symbols-rounded m3-nav-icon text-[18px]" aria-hidden="true">{{ item.icon }}</span>
+                  </span>
+                  <span class="truncate leading-tight">{{ item.label }}</span>
                 </a>
               }
             </div>

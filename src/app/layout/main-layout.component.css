@@ -78,9 +78,21 @@
     border-radius var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
     transform var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
 }
-.m3-rail-item:active .m3-rail-pill {
+.m3-rail-item:active .m3-rail-pill,
+.m3-mobile-nav-item:active .m3-rail-pill {
   border-radius: 10px;
-  transform: scale(0.94);
+  transform: scale(0.92);
+}
+
+.m3-mobile-nav-item,
+.m3-mobile-tile {
+  transition:
+    background-color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects),
+    color var(--md-sys-motion-spring-fast-effects-duration) var(--md-sys-motion-spring-fast-effects),
+    transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-spring-fast-spatial);
+}
+.m3-mobile-tile:active {
+  transform: scale(0.97);
 }
 
 /* Optical M3 Active Icon Fill (FILL: 1 when active, FILL: 0 at rest) */

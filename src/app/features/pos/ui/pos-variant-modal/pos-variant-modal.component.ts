@@ -110,6 +110,7 @@ export function compareGarmentSizes(a: string, b: string): number {
       [style.view-transition-name]="viewTransitionName()"
       aria-labelledby="pos-variant-title"
       (cancel)="onNativeCancel($event)"
+      (keydown.escape)="onNativeCancel($event)"
       (pointerdown)="onBackdropDown($event)"
       (pointerup)="onBackdropUp($event)"
     >

@@ -153,7 +153,9 @@ describe('M3DialogComponent', () => {
     const dialog = fixture.nativeElement.querySelector('dialog.m3-dialog') as HTMLDialogElement;
     expect(dialog.getAttribute('closedby')).toBe('none');
 
-    component.dismiss('escape');
+    // Pressing Escape on <dialog closedby="none"> suppresses native cancel in Chrome 134+,
+    // so keydown.escape must still emit closeRequested('escape')
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     fixture.detectChanges();
 
     expect(requested).toEqual(['escape']);

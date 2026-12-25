@@ -168,6 +168,13 @@ export class MainLayoutComponent {
 
   readonly isInventoryRoute = computed(() => this.currentUrl().startsWith('/inventario'));
 
+  readonly isMoreRouteActive = computed(() => {
+    const url = this.currentUrl();
+    return this.moreSheetItems().some(
+      (item) => url === item.route || url.startsWith(`${item.route}/`)
+    );
+  });
+
   readonly activePreset = computed(
     () => this.themeService.themes.find((t) => this.isActivePreset(t)) ?? this.themeService.themes[0]
   );

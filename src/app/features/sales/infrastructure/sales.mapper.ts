@@ -29,7 +29,7 @@ export function mapSaleDtoToDomain(
       subtotal: i.subtotal ?? 0,
       size: i.size || '',
       color: i.color,
-      variantId: i.variantId,
+      variantId: i.variantId ?? i.varianteId,
     })),
     customer: raw.customerId
       ? ((resolveClient(raw.customerId) || {

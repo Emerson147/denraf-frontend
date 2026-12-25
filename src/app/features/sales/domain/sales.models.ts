@@ -26,6 +26,7 @@ export interface SaleItemDto {
   size?: string;
   color?: string;
   variantId?: string;
+  varianteId?: string;
 }
 
 export interface SaleDto {

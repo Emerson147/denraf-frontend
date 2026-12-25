@@ -53,6 +53,7 @@ const TONE_ICON_CLASSES: Record<M3DialogTone, string> = {
       [attr.aria-describedby]="describedById()"
       [attr.closedby]="managedClose() ? 'none' : (closeOnBackdrop() ? 'any' : 'closerequest')"
       (cancel)="onNativeCancel($event)"
+      (keydown.escape)="onEscapeKey($event)"
       (close)="onNativeClose()"
       (pointerdown)="onPointerDown($event)"
       (pointerup)="onPointerUp($event)">
@@ -201,6 +202,7 @@ export class M3DialogComponent {
 
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialogEl');
   private pressedOutside = false;
+  private previouslyFocused: HTMLElement | null = null;
 
   readonly hasCloseButton = computed(() =>
     this.showCloseButton() ?? this.variant() === 'expressive'
@@ -244,6 +246,9 @@ export class M3DialogComponent {
 
       if (shouldOpen) {
         if (!el.hasAttribute('open')) {
+          if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+            this.previouslyFocused = document.activeElement;
+          }
           if (typeof el.showModal === 'function') {
             try {
               el.showModal();
@@ -264,6 +269,7 @@ export class M3DialogComponent {
         } else {
           el.removeAttribute('open');
         }
+        this.restoreFocus();
       }
     });
   }
@@ -298,6 +304,13 @@ export class M3DialogComponent {
     this.dismiss('escape');
   }
 
+  onEscapeKey(event: Event): void {
+    if (!this.open()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.dismiss('escape');
+  }
+
   onNativeClose(): void {
     const el = this.dialogRef()?.nativeElement;
     const returnVal = el?.returnValue || 'close';
@@ -308,6 +321,15 @@ export class M3DialogComponent {
       this.open.set(false);
     }
     this.closed.emit(returnVal);
+    this.restoreFocus();
+  }
+
+  private restoreFocus(): void {
+    const target = this.previouslyFocused;
+    this.previouslyFocused = null;
+    if (target && typeof target.focus === 'function' && target.isConnected) {
+      queueMicrotask(() => target.focus());
+    }
   }
 
   dismiss(reason = 'dismiss'): void {

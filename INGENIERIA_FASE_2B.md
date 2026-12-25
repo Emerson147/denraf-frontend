@@ -216,6 +216,19 @@ sequenceDiagram
 
 ---
 
+## 10. Fase 2B.5 — Inventario → Análisis M3 Expressive
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Corrección de Precisión en `InventoryService`** | Excluye ventas anuladas (`cancelled`/`anulada`) y productos archivados del cálculo de rotación/demanda, usa `product.minStock` real por prenda, corrige el umbral de sobrestock de 3 días a `60` días de cobertura, elimina mensajes literales con `"Infinity días"` y mejora la sugerencia de reposición cuando hay quiebre sin ventas recientes | `src/app/core/services/inventory.service.ts`, `src/app/core/services/inventory.service.spec.ts` |
+| **Reglas Puras de Salud Financiera, ABC y Liquidación** | `computeCapitalHealth()` con porcentajes normalizados (`Activo / Lento / Congelado`) y fallback local si `/liquidacion` demora o falla; `buildLiquidationPlanItems()` con 3 escalones (`-20% / -30% / -40%`), `classifyFairRotation()`, `buildInventoryAbcItems()` (clasificación Pareto **A / B / C** cruzando ventas válidas 30d vs. capital en stock) y exportación contable en 5 hojas (`Resumen Ejecutivo`, `Análisis ABC`, `Plan Liquidación`, `Rotación por Feria`, `Sugerido Comprar`) | `src/app/features/inventory/domain/inventory-analytics.rules.ts`, `src/app/features/inventory/domain/inventory-analytics.rules.spec.ts` |
+| **Upgrade ApexCharts (RadialBar + Comparativo)** | `ApexChartConfigService` añade `getRadialBarChartConfig()` (anillos concéntricos con paleta semántica fija Verde/Ámbar/Rojo/Azul cielo que nunca choca con temas verdes), corrige `getBarChartConfig()` para barras horizontales y soporta columnas agrupadas con leyenda (`Ventas 30d` vs. `Capital Stock`) | `src/app/core/services/apex-chart-config.service.ts` |
+| **Análisis de Inventario Full-Width M3** | `ChangeDetectionStrategy.OnPush`, Hero Financiero Maestro con esferas/orbes OKLCH compactas y más ágiles (`4.6s–6.8s`, adaptativas claro/oscuro) integrando Capital Inventariado + 3 pilares (`Activo / Lento / Congelado`), panel táctico paginado para 200+ SKUs con búsqueda rápida y sub-filtros compactos (`Rotación Feria`, `Liquidación` con diálogo M3 Container Transform `analysis-discount-transform` y `Reposición`), Matriz **Rentabilidad ABC** paginada con búsqueda y filtros `A / B / C`, columna derecha con **Multi-RadialBar de Salud** + **Comparativo Ventas 30d vs. Capital en Stock** y sync en vivo vía `BroadcastChannel` | `src/app/features/inventory/analisis-page/analisis-page.component.*`, `src/styles.css` |
+
+- **Verificación Fase 2B.5:** `npm run build` (**0 errores**) y `npx ng test --watch=false` (**39/39 archivos, 200/200 tests PASS**).
+
+---
+
 ## 6. Ruta de Estudio (Ingeniería Inversa — Dashboard)
 
 1. Revisar [period-selector.component.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.ts) y su test [period-selector.component.spec.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.spec.ts) para estudiar el control de zona horaria local y el invariante `fin >= inicio`.

@@ -1,369 +1,886 @@
-<div class="min-h-screen bg-[#f8fafc] dark:bg-[#09090b] p-4 sm:p-8 transition-colors duration-300 ease-out font-sans tracking-tight">
-  <div class="w-full space-y-6">
+<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
+  <!-- Compact M3 Expressive Header -->
+  <app-ui-page-header title="Análisis de Inventario" [subtitle]="headerSubtitle()" materialIcon="query_stats"
+    [compact]="true">
+    <app-ui-export-menu type="inventory" [data]="exportData()" />
 
-    <!-- ═══════════════════════════════════════════ -->
-    <!-- HEADER (shared component)                  -->
-    <!-- ═══════════════════════════════════════════ -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-      <app-ui-page-header 
-        title="Inteligencia Financiera" 
-        subtitle="DenRaf · Análisis táctico del Modelo de Ferias" 
-        materialIcon="query_stats" />
-      <div class="flex items-center gap-3 w-full sm:w-auto">
-        <!-- Stats Pill -->
-        <div class="bg-white/80 dark:bg-stone-900/40 backdrop-blur-xl border border-stone-200/60 dark:border-stone-800 rounded-full px-6 py-2.5 flex items-center gap-6 shadow-sm">
-          <div>
-            <p class="text-[9px] uppercase tracking-[0.2em] text-stone-400 font-bold mb-0.5">Catálogo</p>
-            <p class="text-base font-black leading-none text-stone-900 dark:text-stone-100 tracking-tight">{{ metrics().totalProducts }} <span class="text-[10px] font-bold text-stone-400 uppercase">SKUs</span></p>
-          </div>
-          <div class="w-px h-6 bg-stone-200 dark:bg-stone-800"></div>
-          <div>
-            <p class="text-[9px] uppercase tracking-[0.2em] text-stone-400 font-bold mb-0.5">Rotación</p>
-            <p class="text-base font-black leading-none text-stone-900 dark:text-stone-100 tracking-tight">{{ metrics().averageRotation | number:'1.2-2' }} <span class="text-[10px] font-bold text-stone-400 uppercase">/día</span></p>
-          </div>
-        </div>
-      </div>
+    <m3-button variant="tonal" size="sm" [iconOnly]="true" icon="refresh" [loading]="isSyncing()"
+      ariaLabel="Sincronizar análisis financiero" (action)="syncAll()" />
+
+    <a routerLink="/inventario/compras" class="inline-flex">
+      <m3-button variant="filled" size="sm" icon="add_shopping_cart">
+        Ir a Compras
+      </m3-button>
+    </a>
+  </app-ui-page-header>
+
+  @if (liquidacionError(); as err) {
+  <div role="status"
+    class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-m3-lg bg-warning-box/75 text-on-warning-box text-xs font-semibold">
+    <span class="inline-flex items-center gap-2 min-w-0">
+      <span class="material-symbols-rounded text-[18px] shrink-0" aria-hidden="true">info</span>
+      <span class="truncate">{{ err }}</span>
+    </span>
+    <m3-button variant="text" size="sm" icon="refresh" (action)="syncAll()">Reintentar</m3-button>
+  </div>
+  }
+
+  <!-- HERO FINANCIERO MAESTRO (Focused Spherical OKLCH Orbs, Adaptive Light/Dark) -->
+  <section aria-label="Panel financiero maestro de capital"
+    class="relative rounded-m3-xl overflow-hidden m3-aurora-glow analysis-capital-hero p-5 sm:p-6 lg:p-7">
+    <div class="m3-aurora-layer" aria-hidden="true">
+      <div class="m3-aurora-orb m3-aurora-orb-1"></div>
+      <div class="m3-aurora-orb m3-aurora-orb-2"></div>
+      <div class="m3-aurora-orb m3-aurora-orb-3"></div>
     </div>
 
-    <!-- ═══════════════════════════════════════════════════════ -->
-    <!-- BENTO 1: PANEL FINANCIERO MAESTRO (12 COLS)           -->
-    <!-- ═══════════════════════════════════════════════════════ -->
-    <div class="grid grid-cols-12 gap-6">
+    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-center">
+      <!-- Left: Master Invested Capital & Segmented Liquidity Health -->
+      <div class="lg:col-span-5 lg:pr-6 lg:border-r border-outline-sub/35 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
+            <span class="material-symbols-rounded text-[17px] text-primary" aria-hidden="true">
+              account_balance_wallet
+            </span>
+            Capital Inventariado
+          </span>
+          <span class="px-2.5 py-0.5 rounded-m3-full text-[11px] font-bold tabular-nums" [class]="
+              capitalHealth().frozenPercent > 30
+                ? 'bg-error-box/85 text-on-error-box'
+                : 'bg-success-box/85 text-on-success-box'
+            ">
+            {{ capitalHealth().activePercent | number: '1.0-0' }}% líquido
+          </span>
+        </div>
 
-      <div class="col-span-12 bg-stone-900 dark:bg-black rounded-[2.5rem] shadow-2xl shadow-stone-900/20 dark:shadow-none border border-stone-800 overflow-hidden">
-        
-        <div class="p-8 lg:p-10 flex flex-col lg:flex-row gap-8 lg:gap-12 items-center">
-          
-          <!-- Sector 1: El Gran Total y Liquidez -->
-          <div class="w-full lg:w-1/3 border-b lg:border-b-0 lg:border-r border-stone-800 pb-8 lg:pb-0 lg:pr-10">
-            <div class="flex items-center gap-2 text-stone-400 mb-3">
-              <span class="material-symbols-outlined text-[16px]">account_balance_wallet</span>
-              <span class="text-[10px] uppercase tracking-[0.2em] font-bold">Capital Inventariado</span>
+        <div>
+          <p class="text-4xl sm:text-[42px] font-display font-bold text-main tabular-nums tracking-tight leading-none">
+            S/ {{ capitalHealth().totalInvested | number: '1.0-0' }}
+          </p>
+          <p class="mt-1.5 text-xs text-muted tabular-nums">
+            Ventas válidas 30d:
+            <strong class="text-main">S/ {{ totalSalesRevenue30d() | number: '1.2-2' }}</strong>
+            · {{ metrics().totalProducts }} SKUs activos
+          </p>
+        </div>
+
+        <!-- Segmented Active / Slow / Frozen Capital Bar -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-muted tabular-nums">
+            <span>Liquidez del stock</span>
+            <span>{{ capitalHealth().frozenPercent | number: '1.1-1' }}% congelado</span>
+          </div>
+          <div class="h-2 w-full rounded-full bg-surface-lowest/75 overflow-hidden flex" aria-hidden="true">
+            <div class="h-full bg-success m3-transition-emphasized" [style.width.%]="capitalHealth().activePercent">
             </div>
-            <h2 class="text-5xl lg:text-6xl font-black tracking-tighter text-white mb-8">S/ {{ capitalHealth().totalInvested | number:'1.0-0' }}</h2>
-            
-            <div class="space-y-4">
-              <div class="flex items-center justify-between text-sm">
-                <span class="text-[11px] font-bold text-stone-400 uppercase tracking-widest">Ratio Congelado</span>
-                <span class="text-white font-black text-sm">{{ capitalHealth().liquidityRatio | number:'1.1-1' }}%</span>
+            <div class="h-full bg-warning m3-transition-emphasized" [style.width.%]="capitalHealth().slowPercent"></div>
+            <div class="h-full bg-error m3-transition-emphasized" [style.width.%]="capitalHealth().frozenPercent"></div>
+          </div>
+
+          @if (capitalHealth().frozenPercent > 30) {
+          <div
+            class="inline-flex items-center gap-1.5 mt-1 px-3 py-1 rounded-m3-full bg-error-box/85 text-on-error-box text-[11px] font-bold tabular-nums">
+            <span class="material-symbols-rounded text-[15px]" aria-hidden="true">warning</span>
+            Meta liberación 60d: S/ {{ capitalHealth().targetLiberation | number: '1.0-0' }}
+          </div>
+          }
+        </div>
+      </div>
+
+      <!-- Right: 3 Capital Velocity Pillars -->
+      <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <!-- Activo -->
+        <div class="rounded-m3-xl bg-surface-lowest/78 backdrop-blur-md p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-success">
+              <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+              Activo
+            </span>
+            <span class="w-8 h-8 rounded-m3-md bg-success-box/80 text-on-success-box grid place-items-center">
+              <span class="material-symbols-rounded text-[17px]" aria-hidden="true">bolt</span>
+            </span>
+          </div>
+          <p class="text-2xl font-display font-bold text-main tabular-nums leading-tight">
+            S/ {{ capitalHealth().activeCapital | number: '1.0-0' }}
+          </p>
+          <p class="text-[11px] text-muted tabular-nums">
+            &lt;4 ferias · {{ capitalHealth().activeCount }} SKUs
+          </p>
+        </div>
+
+        <!-- Lento -->
+        <div class="rounded-m3-xl bg-surface-lowest/78 backdrop-blur-md p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-warning">
+              <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+              Lento
+            </span>
+            <span class="w-8 h-8 rounded-m3-md bg-warning-box/85 text-on-warning-box grid place-items-center">
+              <span class="material-symbols-rounded text-[17px]" aria-hidden="true">schedule</span>
+            </span>
+          </div>
+          <p class="text-2xl font-display font-bold text-main tabular-nums leading-tight">
+            S/ {{ capitalHealth().slowCapital | number: '1.0-0' }}
+          </p>
+          <p class="text-[11px] text-muted tabular-nums">
+            4–8 ferias · {{ capitalHealth().slowCount }} SKUs
+          </p>
+        </div>
+
+        <!-- Congelado -->
+        <button type="button" (click)="jumpToLiquidation()" [disabled]="liquidationItems().length === 0"
+          class="text-left rounded-m3-xl bg-surface-lowest/78 backdrop-blur-md p-4 space-y-2 m3-transition-fast focus-ring-m3"
+          [class]="
+            liquidationItems().length > 0
+              ? 'cursor-pointer hover:bg-surface-lowest ring-1 ring-error/35'
+              : 'cursor-default'
+          ">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-error">
+              <span class="w-2 h-2 rounded-full bg-error" aria-hidden="true"></span>
+              Congelado
+            </span>
+            <span class="w-8 h-8 rounded-m3-md grid place-items-center" [class]="
+                capitalHealth().frozenCapital > 0
+                  ? 'bg-error-box/85 text-on-error-box'
+                  : 'bg-surface-high text-muted'
+              ">
+              <span class="material-symbols-rounded text-[17px]" aria-hidden="true">ac_unit</span>
+            </span>
+          </div>
+          <p class="text-2xl font-display font-bold tabular-nums leading-tight"
+            [class]="capitalHealth().frozenCapital > 0 ? 'text-error' : 'text-main'">
+            S/ {{ capitalHealth().frozenCapital | number: '1.0-0' }}
+          </p>
+          <p class="text-[11px] text-muted tabular-nums">
+            &gt;8 ferias · {{ capitalHealth().frozenCount }} SKUs
+          </p>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BALANCED ANALYTICAL BENTO (Left 8 cols: Tactical Tabs + ABC Matrix · Right 4 cols: RadialBar + Sales vs Capital) -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start">
+    <!-- LEFT COLUMN (8 cols) -->
+    <div class="xl:col-span-8 space-y-4 sm:space-y-5">
+      <!-- 1. Actionable 3-Tab Tactical Panel -->
+      <m3-card variant="filled" surface="low" padding="none" customClass="overflow-hidden">
+        <div class="border-b border-outline-sub/35">
+          <m3-tabs variant="secondary" ariaLabel="Vistas de análisis táctico de inventario"
+            idPrefix="inventory-analysis" [tabs]="mainTabs()" [value]="activeTab()" (tabChange)="onTabChange($event)" />
+        </div>
+
+        <div class="min-h-[295px] flex flex-col">
+          @if (isLoadingLiquidacion() && activeTab() !== 'REPOSICION') {
+          <div class="py-14 grid place-items-center gap-3" role="status" aria-live="polite">
+            <m3-loading-indicator size="md" ariaLabel="Cargando análisis de ferias" />
+            <p class="text-xs font-semibold text-muted">Calculando rotación y capital por feria...</p>
+          </div>
+          } @else {
+          <!-- TAB 1: ROTACIÓN POR FERIA (Paginated for 200+ SKUs) -->
+          @if (activeTab() === 'ROTACION') {
+          <div [class]="'p-4 sm:p-5 space-y-3.5 ' + tabMotionClass()">
+            <!-- Compact Sub-filter Bar + Quick Search (clearly subordinate to M3 Tabs) -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-1.5" role="group"
+                aria-label="Filtrar por segmento de rotación">
+                @for (opt of segmentOptions; track opt.id) {
+                @let active = selectedSegment() === opt.id;
+                <button type="button" (click)="setSegmentFilter(opt.id)" [attr.aria-pressed]="active"
+                  class="subfilter-pill focus-ring-m3" [class]="
+                        active
+                          ? 'bg-primary-box/85 text-on-primary-box'
+                          : 'bg-surface-lowest text-muted hover:text-main hover:bg-surface-high/70'
+                      ">
+                  <span class="material-symbols-rounded text-[13px]" aria-hidden="true">{{ opt.icon }}</span>
+                  <span>{{ opt.label }}</span>
+                  <span class="px-1.5 py-0.5 rounded-full text-[10px] tabular-nums"
+                    [class]="active ? 'bg-primary/15 text-on-primary-box' : 'bg-surface-high text-muted'">
+                    {{ segmentCount(opt.id) }}
+                  </span>
+                </button>
+                }
               </div>
-              <!-- ProgressBar -->
-              <div class="h-1.5 w-full bg-stone-800 rounded-full overflow-hidden">
-                <div class="h-full bg-red-500 rounded-full transition-all duration-1000 ease-out"
-                     [style.width.%]="capitalHealth().liquidityRatio"></div>
+
+              @if (fairRotationItems().length > 6 || rotationSearch()) {
+              <div class="relative w-full sm:w-48">
+                <span
+                  class="material-symbols-rounded text-[15px] text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true">
+                  search
+                </span>
+                <input type="search" [value]="rotationSearch()" (input)="onRotationSearch($any($event.target).value)"
+                  placeholder="Filtrar prenda..." aria-label="Filtrar prendas en rotación por feria"
+                  class="w-full h-7 pl-8 pr-2.5 rounded-m3-full bg-surface-lowest text-xs text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40" />
               </div>
-              
-              @if (capitalHealth().liquidityRatio > 30) {
-                <div class="inline-flex items-center gap-2 mt-2 px-3 py-2 rounded-xl bg-red-900/20 border border-red-900/30">
-                  <span class="material-symbols-outlined text-red-500 text-[16px]">warning</span>
-                  <p class="text-[11px] text-red-400 font-medium">Meta liberación 60d: <span class="font-bold text-red-300">S/ {{ capitalHealth().targetLiberation | number:'1.0-0' }}</span></p>
+              }
+            </div>
+
+            @if (rotationPageData().items.length === 0) {
+            <app-ui-empty-state icon="sync" title="Sin prendas en este segmento"
+              description="Cambia el filtro de rotación o busca otra prenda para analizar su salida por feria." />
+            } @else {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              @for (item of rotationPageData().items; track item.productId) {
+              <div class="rounded-m3-lg bg-surface-lowest p-3.5 flex items-center gap-3">
+                <div class="w-11 h-14 rounded-m3-md bg-surface-high overflow-hidden shrink-0">
+                  <img [src]="productImage(item.productId)" appImageFallback [alt]="item.name"
+                    class="w-full h-full object-cover object-top" />
                 </div>
+
+                <div class="min-w-0 flex-1 space-y-1.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="text-sm font-display font-bold text-main truncate">
+                      {{ item.name }}
+                    </p>
+                    @if (item.shouldReorder) {
+                    <a routerLink="/inventario/compras"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-m3-full bg-success-box/85 text-on-success-box text-[10px] font-bold shrink-0 hover:brightness-95 m3-transition-fast">
+                      <span class="material-symbols-rounded text-[13px]" aria-hidden="true">add_shopping_cart</span>
+                      Reponer
+                    </a>
+                    } @else {
+                    <span class="px-2 py-0.5 rounded-m3-full text-[10px] font-bold shrink-0" [class]="
+                                item.segment === 'high'
+                                  ? 'bg-success-box/80 text-on-success-box'
+                                  : item.segment === 'frozen'
+                                    ? 'bg-error-box/80 text-on-error-box'
+                                    : 'bg-sec-box/80 text-on-sec-box'
+                              ">
+                      {{
+                      item.segment === 'high'
+                      ? 'Alta Rotación'
+                      : item.segment === 'frozen'
+                      ? 'Estancado'
+                      : 'Variedad'
+                      }}
+                    </span>
+                    }
+                  </div>
+
+                  <m3-linear-progress [value]="rotationBarPercent(item.rotationPerFair)" size="sm"
+                    [ariaLabel]="'Rotación de ' + item.name" />
+
+                  <div class="flex flex-wrap items-center gap-x-2.5 text-[11px] text-muted tabular-nums">
+                    <span class="font-semibold text-main">{{ item.rotationPerFair | number: '1.1-1' }} u./feria</span>
+                    <span>· {{ item.stock }} uds.</span>
+                    <span>· {{ item.fairsWithoutSale }}f sin venta</span>
+                  </div>
+                </div>
+              </div>
+              }
+            </div>
+
+            @if (rotationPageData().totalPages > 1) {
+            <div class="pt-2 border-t border-outline-sub/30 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-muted tabular-nums">
+                Mostrando <strong class="text-main">{{ rotationPageData().rangeLabel }}</strong> prendas
+              </span>
+              <div class="flex items-center gap-1.5">
+                <m3-button variant="tonal" size="sm" [iconOnly]="true" icon="chevron_left"
+                  [disabled]="rotationPageData().page <= 1" ariaLabel="Página anterior de rotación"
+                  (action)="rotationPage.set(rotationPageData().page - 1)" />
+                <span class="text-[11px] font-bold text-main tabular-nums px-1">
+                  {{ rotationPageData().page }} / {{ rotationPageData().totalPages }}
+                </span>
+                <m3-button variant="tonal" size="sm" [iconOnly]="true" icon="chevron_right"
+                  [disabled]="rotationPageData().page >= rotationPageData().totalPages"
+                  ariaLabel="Página siguiente de rotación" (action)="rotationPage.set(rotationPageData().page + 1)" />
+              </div>
+            </div>
+            }
+            }
+          </div>
+          }
+
+          <!-- TAB 2: PLAN DE LIQUIDACIÓN (Paginated) -->
+          @if (activeTab() === 'LIQUIDACION') {
+          <div [class]="tabMotionClass()">
+            @if (liquidationItems().length === 0) {
+            <app-ui-empty-state icon="verified" title="Cero capital congelado"
+              description="No tienes prendas con más de 8 ferias sin venta. Tu liquidez de inventario está saludable." />
+            } @else {
+            <!-- Desktop Table -->
+            <div class="hidden sm:block overflow-x-auto m3-scrollbar">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-outline-sub/40 text-[11px] font-bold uppercase tracking-wider text-muted">
+                    <th class="pl-5 pr-3 py-3.5">Prenda / Stock</th>
+                    <th class="px-3 py-3.5">Estancado</th>
+                    <th class="px-3 py-3.5 text-right">Sem. 1 (-20%)</th>
+                    <th class="px-3 py-3.5 text-right hidden md:table-cell">Sem. 2 (-30%)</th>
+                    <th class="px-3 py-3.5 text-right hidden lg:table-cell">Sem. 3 (-40%)</th>
+                    <th class="px-3 py-3.5 text-right">Riesgo</th>
+                    <th class="pl-3 pr-5 py-3.5 text-right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-sub/25">
+                  @for (item of liquidationPageData().items; track item.productId) {
+                  <tr class="hover:bg-surface-high/40 m3-transition-fast">
+                    <td class="pl-5 pr-3 py-3">
+                      <div class="flex items-center gap-3">
+                        <div class="w-10 h-12 rounded-m3-md bg-surface-high overflow-hidden shrink-0">
+                          <img [src]="productImage(item.productId)" appImageFallback [alt]="item.name"
+                            class="w-full h-full object-cover object-top" />
+                        </div>
+                        <div class="min-w-0">
+                          <p class="text-sm font-display font-bold text-main truncate max-w-[190px]">
+                            {{ item.name }}
+                          </p>
+                          <p class="text-[11px] text-muted tabular-nums">
+                            {{ item.stock }} uds. · S/ {{ item.currentPrice | number: '1.0-0' }} (Costo S/ {{
+                            item.costPrice | number: '1.0-0' }})
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td class="px-3 py-3">
+                      <span
+                        class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-error-box/80 text-on-error-box text-xs font-bold tabular-nums">
+                        {{ item.fairsWithoutSale }} ferias
+                      </span>
+                    </td>
+
+                    <td class="px-3 py-3 text-right tabular-nums">
+                      <p class="text-sm font-display font-bold text-main">
+                        S/ {{ item.week1.price | number: '1.2-2' }}
+                      </p>
+                      <p class="text-[10px] font-semibold"
+                        [class]="item.week1.unitProfit >= 0 ? 'text-success' : 'text-error'">
+                        {{ item.week1.unitProfit >= 0 ? '+' : '' }}S/ {{ item.week1.unitProfit | number: '1.0-0' }}/u
+                      </p>
+                    </td>
+
+                    <td class="px-3 py-3 text-right hidden md:table-cell tabular-nums">
+                      <p class="text-sm font-semibold text-main">
+                        S/ {{ item.week2.price | number: '1.2-2' }}
+                      </p>
+                      <p class="text-[10px] font-semibold"
+                        [class]="item.week2.unitProfit >= 0 ? 'text-muted' : 'text-error'">
+                        {{ item.week2.unitProfit >= 0 ? '+' : '' }}S/ {{ item.week2.unitProfit | number: '1.0-0' }}/u
+                      </p>
+                    </td>
+
+                    <td class="px-3 py-3 text-right hidden lg:table-cell tabular-nums">
+                      <p class="text-sm font-semibold text-muted">
+                        S/ {{ item.week3.price | number: '1.2-2' }}
+                      </p>
+                      <p class="text-[10px] font-semibold"
+                        [class]="item.week3.unitProfit >= 0 ? 'text-muted' : 'text-error'">
+                        {{ item.week3.unitProfit >= 0 ? '+' : '' }}S/ {{ item.week3.unitProfit | number: '1.0-0' }}/u
+                      </p>
+                    </td>
+
+                    <td class="px-3 py-3 text-right">
+                      <span class="text-sm font-display font-bold text-error tabular-nums">
+                        S/ {{ item.frozenCapital | number: '1.0-0' }}
+                      </span>
+                    </td>
+
+                    <td class="pl-3 pr-5 py-3 text-right">
+                      <m3-button variant="tonal" size="sm" icon="local_offer" [invisible]="
+                                discountDialogOpen() && discountTriggerId() === 'tbl:' + item.productId
+                              " [viewTransitionName]="
+                                activeVt() === 'analysis-discount-transform' &&
+                                !discountDialogOpen() &&
+                                discountTriggerId() === 'tbl:' + item.productId
+                                  ? 'analysis-discount-transform'
+                                  : null
+                              " (action)="openDiscountDialog(item, 20, 'tbl:' + item.productId)">
+                        Liquidar
+                      </m3-button>
+                    </td>
+                  </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile Liquidation Cards -->
+            <div class="sm:hidden divide-y divide-outline-sub/30">
+              @for (item of liquidationPageData().items; track item.productId) {
+              <div class="p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-sm font-display font-bold text-main truncate">{{ item.name }}</p>
+                    <p class="text-[11px] text-muted tabular-nums">
+                      {{ item.stock }} uds. · Actual S/ {{ item.currentPrice | number: '1.0-0' }}
+                    </p>
+                  </div>
+                  <span
+                    class="px-2.5 py-0.5 rounded-m3-full bg-error-box/85 text-on-error-box text-[11px] font-bold shrink-0 tabular-nums">
+                    {{ item.fairsWithoutSale }} ferias
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 rounded-m3-lg bg-surface-lowest p-2.5 text-center tabular-nums">
+                  <div>
+                    <p class="text-[10px] text-muted font-bold">-20%</p>
+                    <p class="text-xs font-display font-bold text-main">S/ {{ item.week1.price | number: '1.0-0' }}</p>
+                  </div>
+                  <div>
+                    <p class="text-[10px] text-muted font-bold">-30%</p>
+                    <p class="text-xs font-display font-bold text-main">S/ {{ item.week2.price | number: '1.0-0' }}</p>
+                  </div>
+                  <div>
+                    <p class="text-[10px] text-error font-bold">Riesgo</p>
+                    <p class="text-xs font-display font-bold text-error">S/ {{ item.frozenCapital | number: '1.0-0' }}
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex justify-end">
+                  <m3-button variant="tonal" size="sm" icon="local_offer" [invisible]="
+                            discountDialogOpen() && discountTriggerId() === 'mob:' + item.productId
+                          " [viewTransitionName]="
+                            activeVt() === 'analysis-discount-transform' &&
+                            !discountDialogOpen() &&
+                            discountTriggerId() === 'mob:' + item.productId
+                              ? 'analysis-discount-transform'
+                              : null
+                          " (action)="openDiscountDialog(item, 20, 'mob:' + item.productId)">
+                    Aplicar descuento
+                  </m3-button>
+                </div>
+              </div>
+              }
+            </div>
+
+            @if (liquidationPageData().totalPages > 1) {
+            <div class="px-4 sm:px-5 py-3 border-t border-outline-sub/30 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-muted tabular-nums">
+                Mostrando <strong class="text-main">{{ liquidationPageData().rangeLabel }}</strong> congelados
+              </span>
+              <div class="flex items-center gap-1.5">
+                <m3-button variant="tonal" size="sm" [iconOnly]="true" icon="chevron_left"
+                  [disabled]="liquidationPageData().page <= 1" ariaLabel="Página anterior de liquidación"
+                  (action)="liquidationPage.set(liquidationPageData().page - 1)" />
+                <span class="text-[11px] font-bold text-main tabular-nums px-1">
+                  {{ liquidationPageData().page }} / {{ liquidationPageData().totalPages }}
+                </span>
+                <m3-button variant="tonal" size="sm" [iconOnly]="true" icon="chevron_right"
+                  [disabled]="liquidationPageData().page >= liquidationPageData().totalPages"
+                  ariaLabel="Página siguiente de liquidación"
+                  (action)="liquidationPage.set(liquidationPageData().page + 1)" />
+              </div>
+            </div>
+            }
+            }
+          </div>
+          }
+
+          <!-- TAB 3: REPOSICIÓN & ALERTAS -->
+          @if (activeTab() === 'REPOSICION') {
+          <div [class]="'p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4 ' + tabMotionClass()">
+            <!-- Foco Rojo -->
+            <div class="rounded-m3-xl bg-surface-lowest p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-error flex items-center gap-1.5">
+                  <span class="material-symbols-rounded text-[17px]" aria-hidden="true">warning</span>
+                  Foco Rojo (Agotados y Críticos)
+                </h3>
+                <span
+                  class="px-2 py-0.5 rounded-m3-full bg-error-box/85 text-on-error-box text-[11px] font-bold tabular-nums">
+                  {{ redAlerts().length }}
+                </span>
+              </div>
+
+              @if (redAlerts().length === 0) {
+              <div class="py-6 text-center text-xs text-muted space-y-1.5">
+                <span class="material-symbols-rounded text-[26px] text-success" aria-hidden="true">check_circle</span>
+                <p class="font-semibold text-main">Sin quiebres críticos de stock</p>
+              </div>
+              } @else {
+              <div class="divide-y divide-outline-sub/25 max-h-[280px] overflow-y-auto m3-scrollbar pr-1">
+                @for (alert of redAlerts(); track alert.id) {
+                <div class="py-2.5 flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-sm font-display font-bold text-main truncate">
+                      {{ alert.product.name }}
+                    </p>
+                    <p class="text-[11px] text-error font-medium truncate">
+                      {{ alert.message }}
+                    </p>
+                  </div>
+                  <span
+                    class="w-9 h-9 rounded-m3-md bg-error-box/85 text-on-error-box grid place-items-center text-sm font-display font-bold tabular-nums shrink-0">
+                    {{ alert.product.stock }}
+                  </span>
+                </div>
+                }
+              </div>
+              }
+            </div>
+
+            <!-- Sugerido Comprar -->
+            <div class="rounded-m3-xl bg-surface-lowest p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-main flex items-center gap-1.5">
+                  <span class="material-symbols-rounded text-[17px] text-primary" aria-hidden="true">inventory</span>
+                  Sugerido Comprar (30 días)
+                </h3>
+                <span
+                  class="px-2 py-0.5 rounded-m3-full bg-primary-box/80 text-on-primary-box text-[11px] font-bold tabular-nums">
+                  {{ reorderSuggestions().length }}
+                </span>
+              </div>
+
+              @if (reorderSuggestions().length === 0) {
+              <div class="py-6 text-center text-xs text-muted space-y-1.5">
+                <span class="material-symbols-rounded text-[26px] text-success" aria-hidden="true">verified</span>
+                <p class="font-semibold text-main">Stock suficiente para cubrir demanda</p>
+              </div>
+              } @else {
+              <div class="divide-y divide-outline-sub/25 max-h-[280px] overflow-y-auto m3-scrollbar pr-1">
+                @for (sug of reorderSuggestions().slice(0, 12); track sug.product.id) {
+                <div class="py-2.5 flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-sm font-display font-bold text-main truncate">
+                      {{ sug.product.name }}
+                    </p>
+                    <p class="text-[11px] text-muted tabular-nums">
+                      Stock {{ sug.product.stock }} ·
+                      @if (isFinite(sug.daysUntilStockout)) {
+                      Cobertura ~{{ sug.daysUntilStockout }} días
+                      } @else {
+                      Por debajo de mínimo ({{ sug.product.minStock || 5 }})
+                      }
+                    </p>
+                  </div>
+                  <span
+                    class="px-2.5 py-1 rounded-m3-full bg-success-box/80 text-on-success-box text-xs font-display font-bold tabular-nums shrink-0">
+                    +{{ sug.reorderQuantity }} uds.
+                  </span>
+                </div>
+                }
+              </div>
               }
             </div>
           </div>
+          }
+          }
+        </div>
+      </m3-card>
 
-          <!-- Sector 2: Los 3 cuadrantes de capital -->
-          <div class="w-full lg:w-2/3 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <!-- Activo -->
-            <div class="bg-stone-800/30 dark:bg-stone-900/40 border border-stone-700/50 rounded-[2rem] p-6 hover:bg-stone-800/50 transition-colors group">
-              <div class="flex items-center gap-2 mb-4">
-                <div class="w-2 h-2 rounded-full bg-emerald-500 group-hover:scale-150 transition-transform shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
-                <p class="text-[9px] uppercase tracking-[0.2em] text-emerald-500 font-bold">Cap. Activo</p>
-              </div>
-              <p class="text-3xl font-black text-white tracking-tight mb-1">S/ {{ capitalHealth().activeCapital | number:'1.0-0' }}</p>
-              <p class="text-[10px] text-stone-500 font-bold uppercase tracking-widest">&lt;4 ferias de edad</p>
+      <!-- 2. MATRIZ ABC — VENTAS 30D VS. CAPITAL EN STOCK (Searchable + Paginated for 200+ SKUs) -->
+      <m3-card variant="filled" surface="low" padding="none" customClass="overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-outline-sub/35 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div>
+              <h2 class="text-base font-display font-bold text-main">
+                Rentabilidad ABC · Ventas 30d vs. Stock
+              </h2>
+              <p class="text-xs text-muted mt-0.5">
+                Aporte real del historial de ventas frente al capital invertido por prenda
+              </p>
             </div>
-            <!-- Lento -->
-            <div class="bg-stone-800/30 dark:bg-stone-900/40 border border-stone-700/50 rounded-[2rem] p-6 hover:bg-stone-800/50 transition-colors group">
-              <div class="flex items-center gap-2 mb-4">
-                <div class="w-2 h-2 rounded-full bg-amber-500 group-hover:scale-150 transition-transform shadow-[0_0_8px_rgba(245,158,11,0.5)]"></div>
-                <p class="text-[9px] uppercase tracking-[0.2em] text-amber-500 font-bold">Cap. Lento</p>
-              </div>
-              <p class="text-3xl font-black text-white tracking-tight mb-1">S/ {{ capitalHealth().slowCapital | number:'1.0-0' }}</p>
-              <p class="text-[10px] text-stone-500 font-bold uppercase tracking-widest">4 a 8 ferias sin venta</p>
+
+            @if (abcItems().length > 6 || abcSearch()) {
+            <div class="relative w-full sm:w-52">
+              <span
+                class="material-symbols-rounded text-[15px] text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true">
+                search
+              </span>
+              <input type="search" [value]="abcSearch()" (input)="onAbcSearch($any($event.target).value)"
+                placeholder="Buscar prenda o categoría..." aria-label="Buscar en matriz de rentabilidad ABC"
+                class="w-full h-7 pl-8 pr-2.5 rounded-m3-full bg-surface-lowest text-xs text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40" />
             </div>
-            <!-- Congelado -->
-            <div class="bg-stone-800/30 dark:bg-stone-900/40 border border-stone-700/50 rounded-[2rem] p-6 hover:bg-stone-800/50 transition-colors group">
-              <div class="flex items-center gap-2 mb-4">
-                <div class="w-2 h-2 rounded-full bg-red-500 group-hover:scale-150 transition-transform shadow-[0_0_8px_rgba(239,68,68,0.5)]"></div>
-                <p class="text-[9px] uppercase tracking-[0.2em] text-red-500 font-bold">Cap. Congelado</p>
-              </div>
-              <p class="text-3xl font-black text-white tracking-tight mb-1">S/ {{ capitalHealth().frozenCapital | number:'1.0-0' }}</p>
-              <p class="text-[10px] text-stone-500 font-bold uppercase tracking-widest">&gt;8 ferias estancado</p>
-            </div>
+            }
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por clasificación ABC">
+            @for (opt of abcFilterOptions; track opt.id) {
+            @let active = selectedAbcFilter() === opt.id;
+            <button type="button" (click)="setAbcFilter(opt.id)" [attr.aria-pressed]="active"
+              class="subfilter-pill focus-ring-m3" [class]="
+                  active
+                    ? 'bg-primary-box/85 text-on-primary-box'
+                    : 'bg-surface-lowest text-muted hover:text-main hover:bg-surface-high/70'
+                ">
+              <span>{{ opt.label }}</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] tabular-nums"
+                [class]="active ? 'bg-primary/15 text-on-primary-box' : 'bg-surface-high text-muted'">
+                {{ abcCount(opt.id) }}
+              </span>
+            </button>
+            }
           </div>
         </div>
-      </div>
 
-      <!-- ═══════════════════════════════════════════════════════ -->
-      <!-- BENTO 2: TABLA DE LIQUIDACIÓN (8 cols) + DONUT (4 cols)-->
-      <!-- ═══════════════════════════════════════════════════════ -->
-      
-      <!-- TABLA TÁCTICA DE LIQUIDACIÓN -->
-      <div class="col-span-12 xl:col-span-8 flex flex-col h-full bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[2.5rem] border border-stone-200/60 dark:border-stone-800 shadow-xl shadow-stone-200/20 dark:shadow-none overflow-hidden">
-        <div class="p-6 lg:p-8 flex items-center justify-between border-b border-stone-100 dark:border-stone-800/50">
-          <div>
-            <h2 class="text-lg font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-              <span class="material-symbols-outlined text-red-500">local_fire_department</span>
-              Plan de Liquidación
-            </h2>
-            <p class="text-[11px] font-medium text-stone-500 dark:text-stone-400 mt-0.5 tracking-tight">Estrategias de precio graduales para recuperar el capital</p>
-          </div>
-          <span class="px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 font-bold text-xs border border-red-100 dark:border-red-900/30">
-            {{ liquidationSuggestions().length }} SKUs
-          </span>
-        </div>
-        
-        @if (liquidationSuggestions().length === 0) {
-          <div class="flex-1 flex flex-col items-center justify-center p-12 text-center">
-            <div class="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center mb-4">
-              <span class="material-symbols-outlined text-3xl text-emerald-500">verified</span>
-            </div>
-            <h3 class="text-sm font-bold text-stone-900 dark:text-stone-100">Cero Capital Congelado</h3>
-            <p class="text-[11px] font-medium text-stone-500 dark:text-stone-400 mt-1 max-w-sm">No tienes productos con más de 8 ferias sin venta. Tu inventario está sano.</p>
-          </div>
-        } @else {
-          <!-- Responsive Table Container (Desktop) -->
-          <div class="hidden sm:block overflow-x-auto no-scrollbar">
+        <div class="min-h-[275px] flex flex-col">
+          @if (abcPageData().items.length === 0) {
+          <app-ui-empty-state icon="analytics" title="Sin prendas en esta clasificación"
+            description="Ajusta el filtro ABC o busca otra prenda para evaluar su aporte al negocio." />
+          } @else {
+          <!-- Desktop Table -->
+          <div class="hidden sm:block overflow-x-auto m3-scrollbar">
             <table class="w-full text-left border-collapse">
               <thead>
-                <tr class="bg-stone-50/50 dark:bg-black/20 text-[10px] uppercase tracking-[0.2em] text-stone-400 dark:text-stone-500 font-bold border-b border-stone-100 dark:border-stone-800/50">
-                  <th class="py-5 px-6 md:px-8">Producto / Stock</th>
-                  <th class="py-5 px-4 w-32">Estancado</th>
-                  <th class="py-5 px-4 hidden lg:table-cell">Valores</th>
-                  <th class="py-5 px-4">Sem. 1 (-20%)</th>
-                  <th class="py-5 px-4 hidden md:table-cell">Sem. 2 (-30%)</th>
-                  <th class="py-5 px-6 md:px-8 text-right">Riesgo (S/)</th>
+                <tr class="border-b border-outline-sub/35 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  <th class="pl-5 pr-3 py-3">Prenda</th>
+                  <th class="px-3 py-3 text-center">Clase</th>
+                  <th class="px-3 py-3 text-right">Ventas 30d</th>
+                  <th class="px-3 py-3 text-right">Capital Stock</th>
+                  <th class="px-3 py-3 text-right">Margen</th>
+                  <th class="pl-3 pr-5 py-3 text-right">Cobertura</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-stone-100 dark:divide-stone-800/50">
-                @for (suggestion of liquidationSuggestions().slice(0, 10); track suggestion.product.id) {
-                  <tr class="group hover:bg-stone-50/80 dark:hover:bg-white/[0.02] transition-colors">
-                    <td class="py-4 px-6 md:px-8">
-                      <p class="text-[13px] font-bold text-stone-900 dark:text-stone-100 truncate w-32 sm:w-auto tracking-tight">{{ suggestion.product.name }}</p>
-                      <p class="text-[11px] font-medium text-stone-500 dark:text-stone-400 mt-0.5">{{ suggestion.product.stock }} ud en almacén</p>
-                    </td>
-                    <td class="py-4 px-4">
-                      <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
-                        <span class="text-xs font-black">{{ suggestion.fairsWithoutSale }}</span>
-                        <span class="text-[9px] uppercase font-bold text-stone-400">Ferias</span>
+              <tbody class="divide-y divide-outline-sub/25">
+                @for (item of abcPageData().items; track item.productId) {
+                <tr class="hover:bg-surface-high/40 m3-transition-fast">
+                  <td class="pl-5 pr-3 py-3">
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-12 rounded-m3-md bg-surface-high overflow-hidden shrink-0">
+                        <img [src]="item.image" appImageFallback [alt]="item.name"
+                          class="w-full h-full object-cover object-top" />
                       </div>
-                    </td>
-                    <td class="py-4 px-4 hidden lg:table-cell">
-                      <p class="text-[11px] font-medium text-stone-400 dark:text-stone-500">Costo: S/ {{ suggestion.costPrice | number:'1.0-0' }}</p>
-                      <p class="text-[11px] font-bold text-stone-600 dark:text-stone-300 mt-0.5">Precio: S/ {{ suggestion.currentPrice | number:'1.0-0' }}</p>
-                    </td>
-                    <td class="py-4 px-4">
-                      <div class="flex flex-col">
-                        <span class="text-[13px] font-black text-amber-600 dark:text-amber-500 tracking-tight">S/ {{ suggestion.liquidationPlan.week1.price | number:'1.0-0' }}</span>
-                        <span class="text-[10px] font-medium text-stone-400 mt-0.5">Ganancia: +{{ suggestion.liquidationPlan.week1.profit | number:'1.0-0' }}</span>
+                      <div class="min-w-0">
+                        <p class="text-sm font-display font-bold text-main truncate max-w-[200px]">
+                          {{ item.name }}
+                        </p>
+                        <p class="text-[11px] text-muted tabular-nums">
+                          {{ item.category }} · {{ item.stock }} uds.
+                        </p>
                       </div>
-                    </td>
-                    <td class="py-4 px-4 hidden md:table-cell">
-                      <div class="flex flex-col opacity-50 group-hover:opacity-100 transition-opacity">
-                        <span class="text-[13px] font-black text-stone-700 dark:text-stone-300 tracking-tight">S/ {{ suggestion.liquidationPlan.week2.price | number:'1.0-0' }}</span>
-                        <span class="text-[10px] font-medium text-stone-400 mt-0.5">Ganancia: +{{ suggestion.liquidationPlan.week2.profit | number:'1.0-0' }}</span>
-                      </div>
-                    </td>
-                    <td class="py-4 px-6 md:px-8 text-right">
-                      <span class="text-[14px] font-black text-red-600 dark:text-red-500 tracking-tight">S/ {{ suggestion.frozenCapital | number:'1.0-0' }}</span>
-                    </td>
-                  </tr>
+                    </div>
+                  </td>
+
+                  <td class="px-3 py-3 text-center">
+                    <span
+                      class="inline-flex items-center justify-center w-7 h-7 rounded-m3-full text-xs font-display font-bold"
+                      [class]="
+                          item.abcClass === 'A'
+                            ? 'bg-success-box/85 text-on-success-box'
+                            : item.abcClass === 'B'
+                              ? 'bg-warning-box/85 text-on-warning-box'
+                              : 'bg-surface-high text-muted'
+                        ">
+                      {{ item.abcClass }}
+                    </span>
+                  </td>
+
+                  <td class="px-3 py-3 text-right tabular-nums">
+                    <p class="text-sm font-display font-bold text-main">
+                      S/ {{ item.revenue30d | number: '1.0-0' }}
+                    </p>
+                    <p class="text-[11px] text-muted">
+                      {{ item.sold30d }} uds. ({{ item.revenueSharePercent | number: '1.0-0' }}%)
+                    </p>
+                  </td>
+
+                  <td class="px-3 py-3 text-right tabular-nums">
+                    <p class="text-sm font-semibold text-main">
+                      S/ {{ item.costCapital | number: '1.0-0' }}
+                    </p>
+                    <p class="text-[11px] text-muted">
+                      Pot. S/ {{ item.retailPotential | number: '1.0-0' }}
+                    </p>
+                  </td>
+
+                  <td class="px-3 py-3 text-right">
+                    <span class="px-2 py-0.5 rounded-m3-full text-xs font-bold tabular-nums" [class]="
+                          item.marginPercent >= 35
+                            ? 'bg-success-box/75 text-on-success-box'
+                            : 'bg-sec-box/80 text-on-sec-box'
+                        ">
+                      {{ item.marginPercent | number: '1.0-0' }}%
+                    </span>
+                  </td>
+
+                  <td class="pl-3 pr-5 py-3 text-right tabular-nums">
+                    @if (isFinite(item.daysUntilStockout)) {
+                    <span class="text-xs font-semibold text-main">
+                      ~{{ item.daysUntilStockout }} días
+                    </span>
+                    } @else {
+                    <span class="text-xs text-muted">Sin salida 30d</span>
+                    }
+                  </td>
+                </tr>
                 }
               </tbody>
             </table>
           </div>
 
-          <!-- Mobile Cards (Solo visible en celular) -->
-          <div class="block sm:hidden divide-y divide-stone-100 dark:divide-stone-800/50">
-            @for (suggestion of liquidationSuggestions().slice(0, 10); track suggestion.product.id) {
-              <div class="p-6 hover:bg-stone-50/80 dark:hover:bg-white/[0.02] transition-colors">
-                <div class="flex items-start justify-between mb-4">
-                  <div class="pr-4">
-                    <p class="text-[13px] font-bold text-stone-900 dark:text-stone-100 leading-tight tracking-tight">{{ suggestion.product.name }}</p>
-                    <p class="text-[11px] font-medium text-stone-500 dark:text-stone-400 mt-1">{{ suggestion.product.stock }} ud en almacén</p>
-                  </div>
-                  <div class="inline-flex shrink-0 items-center gap-1.5 px-2 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
-                    <span class="text-xs font-black">{{ suggestion.fairsWithoutSale }}</span>
-                    <span class="text-[9px] uppercase font-bold text-stone-400">Ferias</span>
-                  </div>
+          <!-- Mobile ABC Cards -->
+          <div class="sm:hidden divide-y divide-outline-sub/25">
+            @for (item of abcPageData().items; track item.productId) {
+            <div class="p-4 flex items-center gap-3">
+              <div class="w-11 h-14 rounded-m3-md bg-surface-high overflow-hidden shrink-0">
+                <img [src]="item.image" appImageFallback [alt]="item.name"
+                  class="w-full h-full object-cover object-top" />
+              </div>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-sm font-display font-bold text-main truncate">{{ item.name }}</p>
+                  <span class="px-2 py-0.5 rounded-m3-full text-[10px] font-bold shrink-0" [class]="
+                        item.abcClass === 'A'
+                          ? 'bg-success-box/85 text-on-success-box'
+                          : item.abcClass === 'B'
+                            ? 'bg-warning-box/85 text-on-warning-box'
+                            : 'bg-surface-high text-muted'
+                      ">
+                    Clase {{ item.abcClass }}
+                  </span>
                 </div>
-                
-                <div class="grid grid-cols-2 gap-4 mt-2 p-4 bg-stone-50/50 dark:bg-black/20 rounded-2xl border border-stone-100 dark:border-stone-800/50">
-                  <div class="flex flex-col">
-                    <span class="text-[9px] uppercase tracking-[0.2em] font-bold text-stone-400 mb-1">Riesgo Total</span>
-                    <span class="text-[14px] font-black text-red-600 dark:text-red-500 tracking-tight">S/ {{ suggestion.frozenCapital | number:'1.0-0' }}</span>
-                  </div>
-                  <div class="flex flex-col items-end">
-                    <span class="text-[9px] uppercase tracking-[0.2em] font-bold text-stone-400 mb-1">Sem. 1 (-20%)</span>
-                    <span class="text-[14px] font-black text-amber-600 dark:text-amber-500 tracking-tight">S/ {{ suggestion.liquidationPlan.week1.price | number:'1.0-0' }}</span>
-                  </div>
+                <div class="flex items-center justify-between text-[11px] text-muted tabular-nums">
+                  <span>30d: <strong class="text-main">S/ {{ item.revenue30d | number: '1.0-0' }}</strong> ({{
+                    item.sold30d }}u)</span>
+                  <span>Stock: S/ {{ item.costCapital | number: '1.0-0' }}</span>
                 </div>
               </div>
+            </div>
             }
           </div>
-        }
-      </div>
 
-      <!-- COMPOSICIÓN DEL CATÁLOGO (DONUT CHART) -->
-      <div class="col-span-12 xl:col-span-4 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[2.5rem] border border-stone-200/60 dark:border-stone-800 shadow-xl shadow-stone-200/20 dark:shadow-none p-6 lg:p-8 flex flex-col justify-between">
-        <div>
-          <h2 class="text-lg font-bold text-stone-900 dark:text-stone-100 mb-1">Composición del Catálogo</h2>
-          <p class="text-[11px] font-medium tracking-tight text-stone-500 dark:text-stone-400">Proporciones según actividad de ventas</p>
-        </div>
-        
-        <div class="flex-1 flex flex-col items-center justify-center min-h-[250px] my-4">
-          <apx-chart
-            class="w-full max-w-[320px]"
-            [series]="inventoryStatusChartOptions().series!"
-            [chart]="inventoryStatusChartOptions().chart!"
-            [labels]="inventoryStatusChartOptions().labels!"
-            [colors]="inventoryStatusChartOptions().colors!"
-            [plotOptions]="inventoryStatusChartOptions().plotOptions!"
-            [legend]="inventoryStatusChartOptions().legend!"
-            [dataLabels]="inventoryStatusChartOptions().dataLabels!"
-            [stroke]="{width: 0}"
-          ></apx-chart>
-        </div>
-
-        <!-- Quick Summary Mini Cards -->
-        <div class="grid grid-cols-2 gap-3 mt-auto">
-          <div class="bg-white dark:bg-stone-800/40 rounded-2xl p-4 border border-stone-200/60 dark:border-stone-700/50 shadow-sm">
-            <div class="w-8 h-8 rounded-[0.8rem] bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center mb-3">
-              <span class="material-symbols-outlined text-[16px] text-emerald-600 dark:text-emerald-400">moving</span>
+          @if (abcPageData().totalPages > 1) {
+          <div class="px-4 sm:px-5 py-3 border-t border-outline-sub/30 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-muted tabular-nums">
+              Mostrando <strong class="text-main">{{ abcPageData().rangeLabel }}</strong> prendas
+            </span>
+            <div class="flex items-center gap-1.5">
+              <m3-button variant="tonal" size="sm" [iconOnly]="true" icon="chevron_left"
+                [disabled]="abcPageData().page <= 1" ariaLabel="Página anterior ABC"
+                (action)="abcPage.set(abcPageData().page - 1)" />
+              <span class="text-[11px] font-bold text-main tabular-nums px-1">
+                {{ abcPageData().page }} / {{ abcPageData().totalPages }}
+              </span>
+              <m3-button variant="tonal" size="sm" [iconOnly]="true" icon="chevron_right"
+                [disabled]="abcPageData().page >= abcPageData().totalPages" ariaLabel="Página siguiente ABC"
+                (action)="abcPage.set(abcPageData().page + 1)" />
             </div>
-            <p class="text-2xl font-black tracking-tight text-stone-900 dark:text-stone-100">{{ basicProducts().length }}</p>
-            <p class="text-[10px] font-bold uppercase tracking-widest text-stone-400 mt-1">Básicos Activos</p>
           </div>
-          <div class="bg-white dark:bg-stone-800/40 rounded-2xl p-4 border border-stone-200/60 dark:border-stone-700/50 shadow-sm">
-            <div class="w-8 h-8 rounded-[0.8rem] bg-red-50 dark:bg-red-900/20 flex items-center justify-center mb-3">
-              <span class="material-symbols-outlined text-[16px] text-red-600 dark:text-red-400">error_outline</span>
-            </div>
-            <p class="text-2xl font-black tracking-tight text-stone-900 dark:text-stone-100">{{ stockAlerts().length }}</p>
-            <p class="text-[10px] font-bold uppercase tracking-widest text-stone-400 mt-1">Focos Rojos</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- ═══════════════════════════════════════════════════════ -->
-      <!-- ROW 3: BÁSICOS + VARIEDAD + CRISIS ZONE              -->
-      <!-- ═══════════════════════════════════════════════════════ -->
-      
-      <!-- BÁSICOS (ALTA ROTACIÓN) -->
-      <div class="col-span-12 md:col-span-6 xl:col-span-4 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[2.5rem] border border-stone-200/60 dark:border-stone-800 shadow-xl shadow-stone-200/20 dark:shadow-none p-6 lg:p-8 flex flex-col h-[500px]">
-        <div class="flex items-center justify-between mb-6">
-          <h2 class="text-[13px] font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 uppercase tracking-wider">
-            <span class="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span> Alta Rotación
-          </h2>
-          <span class="text-[11px] font-black text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 px-3 py-1.5 rounded-xl">{{ basicProducts().length }}</span>
-        </div>
-        
-        <div class="flex-1 overflow-y-auto pr-2 space-y-3 no-scrollbar">
-          @for (item of basicProducts(); track item.product.id) {
-            <div class="p-5 rounded-[1.5rem] bg-white dark:bg-stone-800/40 hover:bg-stone-50 dark:hover:bg-stone-800/60 border border-stone-100 dark:border-stone-700/50 shadow-sm transition-all flex items-center justify-between group">
-              <div>
-                <p class="text-[13px] font-bold text-stone-900 dark:text-stone-100 mb-1 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors tracking-tight">{{ item.product.name }}</p>
-                <div class="flex items-center gap-3 text-[11px] font-bold text-stone-500">
-                  <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">inventory_2</span> {{ item.product.stock }} ud</span>
-                  <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">sync</span> {{ item.rotationPerFair | number:'1.1-1' }}/f</span>
-                </div>
-              </div>
-              @if (item.shouldReorder) {
-                <div class="w-10 h-10 rounded-[1rem] bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm" title="Requiere Compra">
-                   <span class="material-symbols-outlined text-[18px]">add_shopping_cart</span>
-                </div>
-              }
-            </div>
+          }
           }
         </div>
-      </div>
-
-      <!-- VARIEDAD (MEDIA ROTACIÓN) -->
-      <div class="col-span-12 md:col-span-6 xl:col-span-4 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[2.5rem] border border-stone-200/60 dark:border-stone-800 shadow-xl shadow-stone-200/20 dark:shadow-none p-6 lg:p-8 flex flex-col h-[500px]">
-        <div class="flex items-center justify-between mb-6">
-          <h2 class="text-[13px] font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2 uppercase tracking-wider">
-            <span class="w-3 h-3 rounded-full bg-sky-500 shadow-[0_0_8px_rgba(14,165,233,0.5)]"></span> Variedad (Relleno)
-          </h2>
-          <span class="text-[11px] font-black text-sky-600 bg-sky-50 dark:bg-sky-900/20 px-3 py-1.5 rounded-xl">{{ productClassifications().length }}</span>
-        </div>
-        
-        <div class="flex-1 overflow-y-auto pr-2 space-y-3 no-scrollbar">
-          @for (item of productClassifications(); track item.product.id) {
-            <div class="p-5 rounded-[1.5rem] bg-white dark:bg-stone-800/40 hover:bg-stone-50 dark:hover:bg-stone-800/60 border border-stone-100 dark:border-stone-700/50 shadow-sm transition-all flex items-center justify-between group">
-              <div>
-                <p class="text-[13px] font-bold text-stone-900 dark:text-stone-100 mb-1 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors tracking-tight">{{ item.product.name }}</p>
-                <div class="flex items-center gap-3 text-[11px] font-bold text-stone-500">
-                  <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">calendar_today</span> {{ item.fairsSinceLastSale }}f sin venta</span>
-                  <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">sync</span> {{ item.rotationPerFair | number:'1.1-1' }}/f</span>
-                </div>
-              </div>
-            </div>
-          }
-        </div>
-      </div>
-
-       <!-- CRISIS & ACTION ZONE -->
-       <div class="col-span-12 xl:col-span-4 flex flex-col gap-6 h-[500px]">
-        
-        <!-- Alertas de Stock Agotado/Crítico -->
-        <div class="bg-red-50/50 dark:bg-red-900/10 rounded-[2rem] border border-red-100/50 dark:border-red-900/20 shadow-sm p-6 flex flex-col flex-1 overflow-hidden">
-           <h2 class="text-[10px] uppercase tracking-[0.2em] font-bold text-red-600 dark:text-red-500 mb-4 flex items-center gap-2">
-            <span class="material-symbols-outlined text-[16px]">warning</span> Foco Rojo (Agotados)
-          </h2>
-          <div class="flex-1 overflow-y-auto pr-2 space-y-3 no-scrollbar">
-            @for (alert of stockAlerts(); track alert.id) {
-               @if (alert.alertType === 'stockout' || alert.alertType === 'critical') {
-                 <div class="flex items-center justify-between py-2 border-b border-red-100 dark:border-red-900/30 last:border-0 group">
-                    <div>
-                      <p class="text-[13px] font-bold text-stone-900 dark:text-stone-100 group-hover:text-red-600 transition-colors tracking-tight">{{ alert.product.name }}</p>
-                      <p class="text-[10px] text-red-500 font-bold uppercase tracking-wider mt-0.5">{{ alert.message }}</p>
-                    </div>
-                    <span class="text-xl font-black text-red-600 bg-red-100 dark:bg-red-900/40 w-10 h-10 rounded-xl flex items-center justify-center shadow-inner">{{ alert.product.stock }}</span>
-                 </div>
-               }
-            }
-            @if (stockAlerts().length === 0) {
-              <div class="flex flex-col items-center justify-center h-full text-center opacity-50">
-                <span class="material-symbols-outlined text-stone-400 mb-2">check_circle</span>
-                <p class="text-[11px] text-stone-500 font-bold uppercase tracking-widest">No hay alertas</p>
-              </div>
-            }
-          </div>
-        </div>
-
-        <!-- Sugerencias de Reordenamiento -->
-        <div class="bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[2rem] border border-stone-200/60 dark:border-stone-800 shadow-sm p-6 flex flex-col flex-1 overflow-hidden">
-          <h2 class="text-[10px] uppercase tracking-[0.2em] font-bold text-stone-800 dark:text-stone-200 mb-4 flex items-center gap-2">
-            <span class="material-symbols-outlined text-[16px]">inventory</span> Sugerido Comprar
-          </h2>
-          <div class="flex-1 overflow-y-auto pr-2 space-y-2 no-scrollbar">
-            @for (suggestion of reorderSuggestions().slice(0, 8); track suggestion.product.id) {
-              <div class="flex items-center justify-between py-2 border-b border-stone-100 dark:border-stone-800/80 last:border-0 group">
-                <div class="flex-1 pr-4">
-                  <p class="text-[13px] font-bold text-stone-900 dark:text-stone-100 truncate group-hover:text-emerald-600 transition-colors tracking-tight">{{ suggestion.product.name }}</p>
-                  <p class="text-[10px] text-stone-500 font-bold uppercase tracking-wider mt-0.5">
-                    @if (!isFinite(suggestion.daysUntilStockout)) { Moderado }
-                    @else { Riesgo en {{ suggestion.daysUntilStockout | number:'1.0-0' }}d }
-                  </p>
-                </div>
-                <div class="text-right">
-                  <span class="text-[10px] uppercase font-bold text-stone-400 block mb-0.5">Comprar</span>
-                  <span class="text-base font-bold text-emerald-600 leading-none">+{{ suggestion.reorderQuantity }}</span>
-                </div>
-              </div>
-            }
-            @if (reorderSuggestions().length === 0) {
-               <div class="flex flex-col items-center justify-center h-full text-center opacity-50">
-                <span class="material-symbols-outlined text-stone-400 mb-2">check_circle</span>
-                <p class="text-[11px] text-stone-500 font-bold uppercase tracking-widest">Stock saludable</p>
-              </div>
-            }
-          </div>
-        </div>
-
-       </div>
-
+      </m3-card>
     </div>
 
+    <!-- RIGHT COLUMN (4 cols): Multi-RadialBar Health + Sales 30d vs. Capital Stock -->
+    <div class="xl:col-span-4 space-y-4 sm:space-y-5">
+      <!-- Chart 1: Multi-RadialBar Stock Health -->
+      <m3-card variant="filled" surface="low" padding="md">
+        <div class="flex items-start justify-between gap-2 mb-1">
+          <div>
+            <h2 class="text-sm font-display font-bold text-main">Salud del Inventario</h2>
+            <p class="text-[11px] text-muted">Proporción radial por estado de existencias</p>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-m3-full bg-surface-high text-[11px] font-bold text-main tabular-nums">
+            {{ metrics().totalProducts }} SKUs
+          </span>
+        </div>
+
+        @if (metrics().totalProducts > 0) {
+        <div class="flex justify-center">
+          <apx-chart class="w-full max-w-[310px]" [series]="inventoryHealthRadialOptions().series!"
+            [chart]="inventoryHealthRadialOptions().chart!" [labels]="inventoryHealthRadialOptions().labels!"
+            [colors]="inventoryHealthRadialOptions().colors!"
+            [plotOptions]="inventoryHealthRadialOptions().plotOptions!"
+            [stroke]="inventoryHealthRadialOptions().stroke!" [legend]="inventoryHealthRadialOptions().legend!" />
+        </div>
+        } @else {
+        <div class="py-10 text-center text-xs text-muted">Sin productos registrados</div>
+        }
+
+        <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-outline-sub/35">
+          <div class="rounded-m3-lg bg-surface-lowest px-3 py-2.5">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-muted">Alta Rotación</p>
+            <p class="text-lg font-display font-bold text-main tabular-nums mt-0.5">
+              {{ segmentCounts().high }}
+            </p>
+          </div>
+          <div class="rounded-m3-lg bg-surface-lowest px-3 py-2.5">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-muted">Focos Rojos</p>
+            <p class="text-lg font-display font-bold tabular-nums mt-0.5"
+              [class]="redAlerts().length > 0 ? 'text-error' : 'text-main'">
+              {{ redAlerts().length }}
+            </p>
+          </div>
+        </div>
+      </m3-card>
+
+      <!-- Chart 2: Grouped Column — Sales 30d (S/) vs. Capital in Stock (S/) -->
+      <m3-card variant="filled" surface="low" padding="md">
+        <div class="mb-2">
+          <h2 class="text-sm font-display font-bold text-main">Ventas 30d vs. Capital en Stock</h2>
+          <p class="text-[11px] text-muted">Compara dónde recuperas rápido vs. dónde hay capital parado</p>
+        </div>
+
+        @if (topComparisonItems().length > 0) {
+        <apx-chart class="w-full" [series]="salesVsCapitalChartOptions().series!"
+          [chart]="salesVsCapitalChartOptions().chart!" [xaxis]="salesVsCapitalChartOptions().xaxis!"
+          [yaxis]="salesVsCapitalChartOptions().yaxis!" [plotOptions]="salesVsCapitalChartOptions().plotOptions!"
+          [colors]="salesVsCapitalChartOptions().colors!" [dataLabels]="salesVsCapitalChartOptions().dataLabels!"
+          [legend]="salesVsCapitalChartOptions().legend!" [grid]="salesVsCapitalChartOptions().grid!"
+          [tooltip]="salesVsCapitalChartOptions().tooltip!" />
+        } @else {
+        <div class="py-10 text-center text-xs text-muted space-y-1">
+          <span class="material-symbols-rounded text-[26px] text-muted/60" aria-hidden="true">bar_chart</span>
+          <p>Sin movimientos ni capital registrado</p>
+        </div>
+        }
+      </m3-card>
+    </div>
   </div>
 </div>
+
+<!-- M3 Liquidation Price Application Dialog (Container Transform) -->
+<m3-dialog variant="expressive" size="sm" tone="primary" icon="local_offer" headline="Aplicar precio de liquidación"
+  [subtitle]="discountTarget()?.name ?? ''" [open]="discountDialogOpen()" [managedClose]="true" [viewTransitionName]="
+    activeVt() === 'analysis-discount-transform' && discountDialogOpen()
+      ? 'analysis-discount-transform'
+      : null
+  " (closeRequested)="closeDiscountDialog()">
+  @if (discountTarget(); as target) {
+  <div class="space-y-4">
+    <p class="text-xs text-muted">
+      Elige el escalón de descuento para actualizar el precio en el catálogo y el Punto de Venta:
+    </p>
+
+    <div class="grid grid-cols-1 gap-2">
+      @for (tier of [target.week1, target.week2, target.week3]; track tier.discountPercent) {
+      @let isPicked = selectedDiscountTier() === tier.discountPercent;
+      <button type="button" (click)="selectedDiscountTier.set(tier.discountPercent)" [attr.aria-pressed]="isPicked"
+        class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-m3-lg border text-left m3-transition-fast cursor-pointer focus-ring-m3"
+        [class]="
+              isPicked
+                ? 'bg-primary-box/75 border-primary text-main'
+                : 'bg-surface-low border-outline-sub/45 text-main hover:bg-surface-high/60'
+            ">
+        <div>
+          <p class="text-xs font-bold">{{ tier.label }}</p>
+          <p class="text-[11px] font-semibold mt-0.5 tabular-nums"
+            [class]="tier.unitProfit >= 0 ? 'text-success' : 'text-error'">
+            {{ tier.unitProfit >= 0 ? 'Ganancia' : 'Pérdida' }}: S/ {{ tier.unitProfit | number: '1.2-2' }}/u
+          </p>
+        </div>
+        <span class="text-base font-display font-bold tabular-nums">
+          S/ {{ tier.price | number: '1.2-2' }}
+        </span>
+      </button>
+      }
+    </div>
+
+    @if (selectedTierOption(); as picked) {
+    <div class="rounded-m3-lg bg-surface-low px-3.5 py-2.5 flex items-center justify-between text-xs tabular-nums">
+      <span class="text-muted">Precio actual → nuevo:</span>
+      <span class="font-bold text-main">
+        S/ {{ target.currentPrice | number: '1.2-2' }} → S/ {{ picked.price | number: '1.2-2' }}
+      </span>
+    </div>
+    }
+  </div>
+  }
+
+  <div dialog-actions-start>
+    <m3-button variant="text" size="sm" (action)="closeDiscountDialog()">Cancelar</m3-button>
+  </div>
+  <div dialog-actions>
+    <m3-button variant="filled" size="sm" icon="check_circle" (action)="confirmApplyLiquidationPrice()">
+      Actualizar precio
+    </m3-button>
+  </div>
+</m3-dialog>

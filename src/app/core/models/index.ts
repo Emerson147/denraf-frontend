@@ -2,8 +2,16 @@
 // MODELOS PRINCIPALES DE DENRAF
 // ============================================
 
+export interface SpringPageMeta {
+  size?: number;
+  number?: number;
+  totalElements?: number;
+  totalPages?: number;
+}
+
 export interface SpringPage<T> {
   content: T[];
+  page?: SpringPageMeta;
   totalElements?: number;
   totalPages?: number;
   number?: number;
@@ -91,12 +99,16 @@ export interface InventoryMovement {
   productId: string;
   productName: string;
   variantId?: string;
+  varianteId?: string; // Nombre exacto en DTO Spring Boot
   size?: string;
   color?: string;
   quantity: number;
+  quantityBefore?: number;
+  quantityAfter?: number;
   reason: string; // Motivo del movimiento
   reference?: string; // Número de venta, orden de compra, etc.
   cost?: number; // Costo unitario (para entradas)
+  unitCost?: number; // Nombre exacto en DTO Spring Boot
   totalCost?: number; // Costo total
   createdBy: string; // Usuario que registró el movimiento
   notes?: string;

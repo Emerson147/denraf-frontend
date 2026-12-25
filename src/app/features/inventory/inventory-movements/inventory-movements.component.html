@@ -1,470 +1,902 @@
-<div class="p-4 sm:p-6 lg:p-8 transition-colors duration-300 ease-out space-y-6">
-    <!-- Header Estandarizado con ui-page-header -->
-    <app-ui-page-header
-      title="Entradas de Stock"
-      subtitle="DenRaf · Control de recepción de mercadería"
-      materialIcon="local_shipping"
-    >
-      <button
-        (click)="openNewMovementDialog()"
-        class="bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 rounded-xl px-5 py-2.5 font-medium shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 text-sm"
-      >
-        <span class="material-symbols-outlined text-sm">add</span>
-        Nueva Entrada
-      </button>
-    </app-ui-page-header>
+<div class="movements-page w-full p-3.5 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
+  <!-- Compact M3 Expressive Header -->
+  <app-ui-page-header
+    [compact]="true"
+    title="Compras y Movimientos"
+    [subtitle]="movementService.totalElements() + ' registros · Kardex de entradas y ajustes'"
+    materialIcon="local_shipping"
+  >
+    <app-ui-export-menu type="inventory" [data]="exportData()"></app-ui-export-menu>
 
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- Entradas -->
-      <div
-        class="bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[2.5rem] p-8 border border-stone-200/60 dark:border-stone-800 shadow-xl shadow-stone-200/20 dark:shadow-none transition-colors flex items-center justify-between group hover:border-stone-300 dark:hover:border-stone-700"
-      >
-        <div class="flex items-center gap-5">
-          <div class="w-14 h-14 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center group-hover:scale-105 transition-transform">
-            <span class="material-symbols-outlined text-stone-900 dark:text-white text-2xl">add_shopping_cart</span>
-          </div>
-          <div>
-            <p class="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-widest font-black">Entradas Hoy</p>
-            <p class="text-3xl font-black text-stone-900 dark:text-white mt-1 tracking-tight">
-              {{ todayEntradas() }}
-            </p>
-          </div>
+    <m3-button
+      variant="tonal"
+      size="sm"
+      icon="refresh"
+      [iconOnly]="true"
+      [loading]="isSyncing()"
+      ariaLabel="Sincronizar movimientos"
+      (action)="refreshData()"
+    ></m3-button>
+
+    <m3-button
+      variant="filled"
+      size="sm"
+      icon="add_shopping_cart"
+      [viewTransitionName]="activeVt() === 'movement-form-transform' && !showNewMovementDialog() ? 'movement-form-transform' : null"
+      [invisible]="showNewMovementDialog()"
+      (action)="openNewMovementDialog('entrada')"
+    >
+      Nueva Compra
+    </m3-button>
+  </app-ui-page-header>
+
+  <!-- 4 Borderless Filled KPI Cards -->
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="Resumen de movimientos">
+    <m3-card variant="filled" surface="low" padding="sm">
+      <div class="kpi-row">
+        <div class="kpi-icon kpi-icon--success">
+          <span class="material-symbols-rounded text-[20px]">add_shopping_cart</span>
+        </div>
+        <div class="min-w-0">
+          <p class="kpi-label">Entradas / Compras</p>
+          <p class="kpi-value">{{ summary().entradasCount }}</p>
+          <p class="kpi-meta">{{ summary().todayEntradas }} hoy</p>
         </div>
       </div>
+    </m3-card>
 
-      <!-- Ajustes -->
-      <div
-        class="bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[2.5rem] p-8 border border-stone-200/60 dark:border-stone-800 shadow-xl shadow-stone-200/20 dark:shadow-none transition-colors flex items-center justify-between group hover:border-stone-300 dark:hover:border-stone-700"
-      >
-        <div class="flex items-center gap-5">
-          <div class="w-14 h-14 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center group-hover:scale-105 transition-transform">
-            <span class="material-symbols-outlined text-stone-900 dark:text-white text-2xl">difference</span>
-          </div>
-          <div>
-            <p class="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-widest font-black">Ajustes Hoy</p>
-            <p class="text-3xl font-black text-stone-900 dark:text-white mt-1 tracking-tight">
-              {{ todayAjustes() }}
-            </p>
-          </div>
+    <m3-card variant="filled" surface="low" padding="sm">
+      <div class="kpi-row">
+        <div class="kpi-icon kpi-icon--primary">
+          <span class="material-symbols-rounded text-[20px]">payments</span>
         </div>
+        <div class="min-w-0">
+          <p class="kpi-label">Inversión Compras</p>
+          <p class="kpi-value">S/ {{ summary().totalInvestment | number:'1.2-2' }}</p>
+          <p class="kpi-meta">Página actual</p>
+        </div>
+      </div>
+    </m3-card>
+
+    <m3-card variant="filled" surface="low" padding="sm">
+      <div class="kpi-row">
+        <div class="kpi-icon kpi-icon--tertiary">
+          <span class="material-symbols-rounded text-[20px]">inventory_2</span>
+        </div>
+        <div class="min-w-0">
+          <p class="kpi-label">Unidades Ingresadas</p>
+          <p class="kpi-value">+{{ summary().unitsReceived }}</p>
+          <p class="kpi-meta">Stock recibido</p>
+        </div>
+      </div>
+    </m3-card>
+
+    <m3-card variant="filled" surface="low" padding="sm">
+      <div class="kpi-row">
+        <div class="kpi-icon kpi-icon--warning">
+          <span class="material-symbols-rounded text-[20px]">tune</span>
+        </div>
+        <div class="min-w-0">
+          <p class="kpi-label">Ajustes de Stock</p>
+          <p class="kpi-value">{{ summary().ajustesCount }}</p>
+          <p class="kpi-meta">
+            {{ summary().todayAjustes }} hoy · Neto {{ summary().netAdjustmentUnits >= 0 ? '+' : '' }}{{ summary().netAdjustmentUnits }}
+          </p>
+        </div>
+      </div>
+    </m3-card>
+  </section>
+
+  <!-- Main Kardex Surface -->
+  <m3-card variant="filled" surface="low" padding="none" class="overflow-hidden">
+    <!-- Toolbar: Search + Type Filter Chips -->
+    <div class="kardex-toolbar">
+      <div class="search-shell">
+        <span class="material-symbols-rounded text-[18px] text-[var(--md-sys-color-on-surface-variant)]">search</span>
+        <input
+          #searchInput
+          type="text"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          (keydown)="onSearchKeydown($event)"
+          placeholder="Buscar prenda, #MOV, proveedor, factura o motivo..."
+          aria-label="Buscar movimientos"
+          class="search-input"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            class="search-clear"
+            aria-label="Limpiar búsqueda"
+            (click)="searchQuery.set('')"
+          >
+            <span class="material-symbols-rounded text-[16px]">close</span>
+          </button>
+        } @else {
+          <kbd class="search-kbd hidden sm:inline-flex">F2</kbd>
+        }
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <m3-chip
+          type="filter"
+          icon="apps"
+          [selected]="activeTab() === 'all'"
+          (action)="setTab('all')"
+        >
+          Todos
+        </m3-chip>
+        <m3-chip
+          type="filter"
+          icon="add_shopping_cart"
+          [selected]="activeTab() === 'entrada'"
+          (action)="setTab('entrada')"
+        >
+          Entradas
+        </m3-chip>
+        <m3-chip
+          type="filter"
+          icon="tune"
+          [selected]="activeTab() === 'ajuste'"
+          (action)="setTab('ajuste')"
+        >
+          Ajustes
+        </m3-chip>
       </div>
     </div>
 
-    <!-- Filtros y búsqueda -->
-    <div
-      class="bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl rounded-[2.5rem] border border-stone-200/60 dark:border-stone-800 shadow-xl shadow-stone-200/20 dark:shadow-none overflow-hidden transition-colors duration-300"
-    >
-      <div
-        class="p-4 md:p-6 border-b border-stone-100 dark:border-stone-800 flex flex-col md:flex-row items-center justify-between gap-4"
-      >
-        <!-- Search -->
-        <div class="flex items-center gap-4 flex-1 w-full md:w-auto">
-          <div class="relative flex-1 max-w-md group">
-            <span
-              class="absolute left-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-stone-400 dark:text-stone-500 transition-colors group-focus-within:text-stone-900 dark:group-focus-within:text-white"
-              >search</span
-            >
-            <input
-              type="text"
-              [(ngModel)]="searchQuery"
-              placeholder="Buscar producto o número..."
-              class="w-full pl-11 pr-4 py-3 bg-stone-200/50 dark:bg-stone-800/50 border-none rounded-full focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:focus:ring-white/10 text-stone-900 dark:text-white placeholder:text-stone-500 transition-all text-sm font-medium"
-            />
-          </div>
-
-          <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-stone-100 dark:bg-stone-800 rounded-full text-xs font-bold text-stone-500 dark:text-stone-400">
-            <span>{{ filteredMovements().length }} registros</span>
-          </div>
-        </div>
-
-        <!-- Tabs Chips -->
-        <div class="flex gap-1 bg-stone-100/50 dark:bg-stone-800/50 p-1 rounded-full w-full md:w-auto overflow-x-auto no-scrollbar">
-          <button
-            (click)="setTab('all')"
-            [ngClass]="!movementService.currentTypeFilter() ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'"
-            class="px-5 py-2 rounded-full text-xs font-bold tracking-wide transition-all duration-200 whitespace-nowrap"
-          >
-            Todos
-          </button>
-          <button
-            (click)="setTab('entrada')"
-            [ngClass]="movementService.currentTypeFilter() === 'entrada' ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'"
-            class="px-5 py-2 rounded-full text-xs font-bold tracking-wide transition-all duration-200 whitespace-nowrap"
-          >
-            Entradas
-          </button>
-          <button
-            (click)="setTab('ajuste')"
-            [ngClass]="movementService.currentTypeFilter() === 'ajuste' ? 'bg-stone-900 dark:bg-white text-white dark:text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'"
-            class="px-5 py-2 rounded-full text-xs font-bold tracking-wide transition-all duration-200 whitespace-nowrap"
-          >
-            Ajustes
-          </button>
-        </div>
+    <!-- Loading / Empty / Data -->
+    @if (loading() && filteredMovements().length === 0) {
+      <div class="py-16 flex flex-col items-center justify-center gap-3">
+        <m3-loading-indicator size="md"></m3-loading-indicator>
+        <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">Cargando kardex de movimientos...</p>
       </div>
-
-      <!-- Movements List -->
-      @if (loading()) {
-      <div class="p-12 text-center">
-        <div
-          class="w-12 h-12 border-4 border-stone-200 dark:border-stone-700 border-t-stone-900 dark:border-t-stone-100 rounded-full animate-spin mx-auto"
-        ></div>
-        <p class="text-stone-500 dark:text-stone-400 mt-4">Cargando entradas...</p>
+    } @else if (filteredMovements().length === 0) {
+      <div class="py-10 px-4">
+        <app-ui-empty-state
+          icon="local_shipping"
+          [title]="searchQuery() ? 'Sin coincidencias' : 'Sin movimientos registrados'"
+          [description]="
+            searchQuery()
+              ? 'No encontramos compras ni ajustes con ese criterio de búsqueda.'
+              : 'Registra tu primera compra o ajuste físico para iniciar la trazabilidad del stock.'
+          "
+          [actionLabel]="searchQuery() ? 'Limpiar filtro' : 'Registrar primera compra'"
+          [actionIcon]="searchQuery() ? 'filter_alt_off' : 'add_shopping_cart'"
+          (actionClick)="searchQuery() ? searchQuery.set('') : openNewMovementDialog('entrada')"
+        ></app-ui-empty-state>
       </div>
-      } @else if (filteredMovements().length === 0) {
-      <div class="p-12 text-center">
-        <span class="material-symbols-outlined text-6xl text-stone-300 dark:text-stone-600"
-          >shopping_cart</span
-        >
-        <p class="text-stone-500 dark:text-stone-400 mt-4">No hay entradas registradas</p>
-        <button
-          (click)="openNewMovementDialog()"
-          class="mt-4 text-sm text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100 underline"
-        >
-          Registrar primera entrada
-        </button>
-      </div>
-      } @else {
-      <div class="hidden sm:block overflow-x-auto no-scrollbar">
-        <table class="w-full">
-          <thead class="border-b border-stone-200/60 dark:border-stone-800/50 bg-stone-50/50 dark:bg-black/20">
+    } @else {
+      <!-- Desktop Kardex Table -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="kardex-table">
+          <thead>
             <tr>
-              <th class="text-left px-6 md:px-8 py-5 text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-[0.2em]">
-                Número
-              </th>
-              <th class="text-left px-6 py-5 text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-[0.2em]">
-                Tipo
-              </th>
-              <th class="text-left px-6 py-5 text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-[0.2em]">
-                Producto
-              </th>
-              <th class="text-left px-6 py-5 text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-[0.2em]">
-                Cantidad
-              </th>
-              <th class="text-left px-6 py-5 text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-[0.2em]">
-                Motivo
-              </th>
-              <th class="text-left px-6 py-5 text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-[0.2em]">
-                Fecha
-              </th>
-              <th class="text-left px-6 py-5 text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-[0.2em]">
-                Usuario
-              </th>
+              <th>Movimiento</th>
+              <th>Tipo</th>
+              <th>Prenda / Variante</th>
+              <th class="text-right">Cantidad</th>
+              <th class="text-right">Inversión</th>
+              <th>Motivo / Proveedor</th>
+              <th>Fecha y Usuario</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-stone-100 dark:divide-stone-800/50">
-            @for (movement of filteredMovements(); track movement.id; let idx = $index) {
-            <tr class="hover:bg-stone-50/80 dark:hover:bg-white/[0.02] transition-colors duration-200 group animate-in fade-in slide-in-from-bottom-2 fill-mode-both" [style.animation-delay]="(idx * 40) + 'ms'">
-              <td class="px-6 md:px-8 py-4">
-                <span class="text-[11px] font-black text-stone-900 dark:text-white bg-stone-100 dark:bg-stone-800 px-2 py-1 rounded-lg">{{
-                  movement.movementNumber
-                }}</span>
-              </td>
-              <td class="px-6 py-4">
-                <div class="flex items-center gap-2">
-                  <div class="w-1.5 h-1.5 rounded-full bg-stone-900 dark:bg-stone-100"></div>
-                  <span class="text-[11px] font-black uppercase tracking-wider text-stone-700 dark:text-stone-300">{{ movement.type }}</span>
-                </div>
-              </td>
-              <td class="px-6 py-4">
-                <div>
-                  <p class="text-[13px] font-bold text-stone-900 dark:text-white group-hover:text-stone-600 transition-colors tracking-tight">
-                    {{ movement.productName }}
-                  </p>
-                  @if (movement.size || movement.color) {
-                  <div class="flex items-center gap-1.5 mt-1.5">
-                    <span class="text-[9px] uppercase tracking-widest font-bold bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 px-2 py-0.5 rounded-md">{{ movement.size }}</span>
-                    @if (movement.color) {
-                      <span class="text-[10px] font-bold text-stone-500">{{ movement.color }}</span>
+          <tbody>
+            @for (movement of filteredMovements(); track movement.id) {
+              <tr class="kardex-row">
+                <td>
+                  <span class="mov-code">{{ movement.movementNumber || '—' }}</span>
+                </td>
+
+                <td>
+                  <span class="mov-badge" [ngClass]="movementBadgeClass(movement.type)">
+                    <span class="material-symbols-rounded text-[14px]">{{ movementTypeIcon(movement.type) }}</span>
+                    {{ movementTypeLabel(movement.type) }}
+                  </span>
+                </td>
+
+                <td>
+                  <div class="flex items-center gap-3 min-w-[210px]">
+                    <img
+                      [src]="productImage(movement.productId)"
+                      [alt]="movement.productName"
+                      appImageFallback
+                      class="kardex-thumb"
+                    />
+                    <div class="min-w-0">
+                      <p class="font-semibold text-[13px] text-[var(--md-sys-color-on-surface)] truncate max-w-[240px]">
+                        {{ movement.productName }}
+                      </p>
+                      @if (movement.size || movement.color) {
+                        <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                          @if (movement.size) {
+                            <span class="size-pill">{{ movement.size }}</span>
+                          }
+                          @if (movement.color) {
+                            <span class="color-pill">
+                              <span
+                                class="swatch-dot"
+                                [style.background]="colorSwatch(movement.color)"
+                              ></span>
+                              {{ movement.color }}
+                            </span>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </td>
+
+                <td class="text-right">
+                  @let delta = movementDelta(movement);
+                  <div class="flex flex-col items-end">
+                    <span
+                      class="qty-delta"
+                      [class.qty-delta--positive]="delta > 0"
+                      [class.qty-delta--negative]="delta < 0"
+                    >
+                      {{ delta > 0 ? '+' : '' }}{{ delta }}
+                    </span>
+                    @if (movement.quantityBefore !== undefined && movement.quantityAfter !== undefined) {
+                      <span class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                        {{ movement.quantityBefore }} → {{ movement.quantityAfter }}
+                      </span>
                     }
                   </div>
+                </td>
+
+                <td class="text-right">
+                  @let totalCost = movementTotalCost(movement);
+                  @let unitCost = movementUnitCost(movement);
+                  @if (totalCost > 0) {
+                    <div class="flex flex-col items-end">
+                      <span class="text-[13px] font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
+                        S/ {{ totalCost | number:'1.2-2' }}
+                      </span>
+                      @if (unitCost > 0) {
+                        <span class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                          S/ {{ unitCost | number:'1.2-2' }} c/u
+                        </span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">—</span>
                   }
-                </div>
-              </td>
-              <td class="px-6 py-4">
-                <span
-                  [class]="
-                    'text-[14px] font-black tracking-tight ' +
-                    (movement.quantity > 0 
-                      ? 'text-emerald-600 dark:text-emerald-500' 
-                      : 'text-rose-600 dark:text-rose-500')
-                  "
-                >
-                  {{ movement.quantity > 0 ? '+' : '' }}{{ movement.quantity }}
-                </span>
-              </td>
-              <td class="px-6 py-4">
-                <p class="text-[11px] font-bold text-stone-700 dark:text-stone-300">{{ movement.reason }}</p>
-                @if (movement.supplier) {
-                <p class="text-[9px] text-stone-400 font-bold uppercase tracking-[0.2em] mt-1">
-                  Prov: {{ movement.supplier }}
-                </p>
-                }
-              </td>
-              <td class="px-6 py-4">
-                <span class="text-[11px] font-bold text-stone-500">{{
-                  formatDate(movement.createdAt || movement.date)
-                }}</span>
-              </td>
-              <td class="px-6 py-4">
-                <div class="flex items-center gap-2">
-                  <div class="w-6 h-6 rounded-lg bg-stone-200 dark:bg-stone-800 flex items-center justify-center text-[10px] font-black text-stone-600 dark:text-stone-300 shadow-inner">
-                    {{ movement.createdBy.charAt(0).toUpperCase() }}
+                </td>
+
+                <td>
+                  <div class="min-w-[160px] max-w-[240px]">
+                    <p class="text-[13px] font-medium text-[var(--md-sys-color-on-surface)] truncate">
+                      {{ movement.reason || 'Sin motivo' }}
+                    </p>
+                    @if (movement.supplier || movement.invoice) {
+                      <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
+                        @if (movement.supplier) {
+                          <span>{{ movement.supplier }}</span>
+                        }
+                        @if (movement.supplier && movement.invoice) {
+                          <span> · </span>
+                        }
+                        @if (movement.invoice) {
+                          <span>Doc. {{ movement.invoice }}</span>
+                        }
+                      </p>
+                    }
                   </div>
-                  <span class="text-[11px] uppercase tracking-wider font-bold text-stone-600 dark:text-stone-300">{{
-                    movement.createdBy
-                  }}</span>
-                </div>
-              </td>
-            </tr>
+                </td>
+
+                <td>
+                  <div class="flex flex-col gap-0.5">
+                    <span class="text-[12px] text-[var(--md-sys-color-on-surface)] tabular-nums whitespace-nowrap">
+                      {{ formatDate(movement.createdAt || movement.date) }}
+                    </span>
+                    <div class="flex items-center gap-1.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                      <span class="user-initial">{{ (movement.createdBy || 'U').charAt(0).toUpperCase() }}</span>
+                      <span class="truncate max-w-[120px]">{{ movement.createdBy || 'Sistema' }}</span>
+                    </div>
+                  </div>
+                </td>
+              </tr>
             }
           </tbody>
         </table>
       </div>
 
-      <!-- Mobile Cards (Solo visible en celular) -->
-      <div class="block sm:hidden divide-y divide-stone-100 dark:divide-stone-800/50">
-        @for (movement of filteredMovements(); track movement.id; let idx = $index) {
-          <div class="p-6 hover:bg-stone-50/80 dark:hover:bg-white/[0.02] transition-colors animate-in fade-in slide-in-from-bottom-2 fill-mode-both" [style.animation-delay]="(idx * 40) + 'ms'">
-            <div class="flex items-start justify-between mb-4">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center shadow-sm bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-white">
-                  <span class="material-symbols-outlined text-[20px]">{{ movement.type === 'entrada' ? 'add_shopping_cart' : 'difference' }}</span>
-                </div>
-                <div>
-                  <p class="text-[13px] font-bold text-stone-900 dark:text-white tracking-tight leading-tight">{{ movement.productName }}</p>
-                  <p class="text-[10px] text-stone-500 font-bold uppercase tracking-wider mt-1">{{ movement.movementNumber }} · {{ formatDate(movement.createdAt || movement.date) }}</p>
+      <!-- Mobile Kardex Cards -->
+      <div class="md:hidden divide-y divide-[var(--md-sys-color-outline-variant)]/40">
+        @for (movement of filteredMovements(); track movement.id) {
+          @let totalCost = movementTotalCost(movement);
+          <div class="p-4 flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <img
+                  [src]="productImage(movement.productId)"
+                  [alt]="movement.productName"
+                  appImageFallback
+                  class="kardex-thumb"
+                />
+                <div class="min-w-0">
+                  <p class="font-semibold text-sm text-[var(--md-sys-color-on-surface)] truncate">
+                    {{ movement.productName }}
+                  </p>
+                  <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                    <span class="mov-code">{{ movement.movementNumber || '—' }}</span>
+                    <span class="mov-badge" [ngClass]="movementBadgeClass(movement.type)">
+                      {{ movementTypeLabel(movement.type) }}
+                    </span>
+                  </div>
                 </div>
               </div>
+
               <div class="text-right shrink-0">
-                <span [class]="'text-lg font-black tracking-tight ' + (movement.quantity > 0 ? 'text-emerald-600 dark:text-emerald-500' : 'text-rose-600 dark:text-rose-500')">
-                  {{ movement.quantity > 0 ? '+' : '' }}{{ movement.quantity }}
+                @let delta = movementDelta(movement);
+                <span
+                  class="qty-delta text-base"
+                  [class.qty-delta--positive]="delta > 0"
+                  [class.qty-delta--negative]="delta < 0"
+                >
+                  {{ delta > 0 ? '+' : '' }}{{ delta }}
                 </span>
+                @if (movement.quantityBefore !== undefined && movement.quantityAfter !== undefined) {
+                  <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                    {{ movement.quantityBefore }} → {{ movement.quantityAfter }}
+                  </p>
+                }
+                @if (totalCost > 0) {
+                  <p class="text-xs font-semibold text-[var(--md-sys-color-on-surface)] tabular-nums mt-0.5">
+                    S/ {{ totalCost | number:'1.2-2' }}
+                  </p>
+                }
               </div>
             </div>
-            
-            <div class="bg-stone-50/50 dark:bg-black/20 rounded-2xl p-3.5 flex justify-between items-center border border-stone-100 dark:border-stone-800/50">
-              <div>
-                 <p class="text-[11px] font-bold text-stone-700 dark:text-stone-300">{{ movement.reason }}</p>
-                 @if (movement.supplier) {
-                   <p class="text-[9px] font-bold uppercase text-stone-400 mt-0.5 tracking-[0.1em]">Prov: {{ movement.supplier }}</p>
-                 }
+
+            @if (movement.size || movement.color) {
+              <div class="flex items-center gap-2 flex-wrap">
+                @if (movement.size) {
+                  <span class="size-pill">Talla {{ movement.size }}</span>
+                }
+                @if (movement.color) {
+                  <span class="color-pill">
+                    <span
+                      class="swatch-dot"
+                      [style.background]="colorSwatch(movement.color)"
+                    ></span>
+                    {{ movement.color }}
+                  </span>
+                }
               </div>
-              <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-stone-800 shadow-sm border border-stone-100 dark:border-stone-700">
-                <div class="w-4 h-4 rounded-full bg-stone-200 dark:bg-stone-700 flex items-center justify-center text-[8px] font-black text-stone-600 dark:text-stone-300">
-                  {{ movement.createdBy.charAt(0).toUpperCase() }}
-                </div>
-                <span class="text-[9px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-300">{{ movement.createdBy }}</span>
+            }
+
+            <div class="mobile-meta-box">
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-[var(--md-sys-color-on-surface)] truncate">
+                  {{ movement.reason || 'Sin motivo' }}
+                </p>
+                <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
+                  {{ formatDate(movement.createdAt || movement.date) }}
+                  @if (movement.supplier) {
+                    · {{ movement.supplier }}
+                  }
+                </p>
               </div>
+              <span class="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] shrink-0">
+                {{ movement.createdBy || 'Sistema' }}
+              </span>
             </div>
           </div>
         }
       </div>
-      
-      <!-- Paginación Footer Zen -->
-      <div class="px-6 py-4 flex flex-col sm:flex-row gap-4 items-center justify-between border-t border-stone-100/50 dark:border-stone-800/50">
-        <div class="flex items-center gap-4">
-          <span class="text-[10px] font-bold text-stone-400 uppercase tracking-widest">
-            Total: <span class="text-stone-900 dark:text-white">{{ movementService.totalElements() }}</span> registros
+
+      <!-- M3 Pagination Footer -->
+      <div class="kardex-footer">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+            Mostrando <strong class="text-[var(--md-sys-color-on-surface)]">{{ pageRangeLabel() }}</strong>
           </span>
-          <div class="h-4 w-px bg-stone-200 dark:bg-stone-800 hidden sm:block"></div>
-          <div class="flex items-center gap-2">
-            <label class="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Mostrar:</label>
-            <select (change)="onPageSizeChange($event)" class="text-xs p-1.5 bg-stone-100 dark:bg-stone-800 border-none rounded-lg outline-none focus:ring-2 focus:ring-stone-900/10 text-stone-900 dark:text-white font-bold cursor-pointer">
-              <option value="10" [selected]="movementService.pageSize() === 10">10</option>
-              <option value="20" [selected]="movementService.pageSize() === 20">20</option>
-              <option value="50" [selected]="movementService.pageSize() === 50">50</option>
-              <option value="100" [selected]="movementService.pageSize() === 100">100</option>
-            </select>
-          </div>
+
+          <m3-button-group
+            [options]="pageSizeOptions"
+            [value]="pageSizeSelection()"
+            size="sm"
+            variant="standard"
+            (selectionChange)="onPageSizeSelection($event)"
+          ></m3-button-group>
         </div>
 
         <div class="flex items-center gap-2">
-          <button [disabled]="movementService.currentPage() === 0" (click)="prevPage()" class="p-2 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors disabled:opacity-50 text-stone-900 dark:text-white">
-            <span class="material-symbols-outlined text-sm block">chevron_left</span>
-          </button>
-          
-          <div class="text-xs font-bold text-stone-500 px-3 min-w-[80px] text-center  tracking-widest">
-            Página {{ movementService.currentPage() + 1 }} de {{ movementService.totalPages() || 1 }}
-          </div>
-          
-          <button [disabled]="movementService.currentPage() >= (movementService.totalPages() - 1)" (click)="nextPage()" class="p-2 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors disabled:opacity-50 text-stone-900 dark:text-white">
-            <span class="material-symbols-outlined text-sm block">chevron_right</span>
-          </button>
+          <m3-button
+            variant="tonal"
+            size="sm"
+            icon="chevron_left"
+            [iconOnly]="true"
+            ariaLabel="Página anterior"
+            [disabled]="movementService.currentPage() === 0 || loading()"
+            (action)="prevPage()"
+          ></m3-button>
+
+          <span class="text-xs font-semibold text-[var(--md-sys-color-on-surface)] px-2 tabular-nums">
+            {{ movementService.currentPage() + 1 }} / {{ movementService.totalPages() || 1 }}
+          </span>
+
+          <m3-button
+            variant="tonal"
+            size="sm"
+            icon="chevron_right"
+            [iconOnly]="true"
+            ariaLabel="Página siguiente"
+            [disabled]="movementService.currentPage() >= (movementService.totalPages() - 1) || loading()"
+            (action)="nextPage()"
+          ></m3-button>
         </div>
       </div>
-      }
-    </div>
+    }
+  </m3-card>
 </div>
 
-<!-- Modal Zen: Nueva Entrada de Stock -->
-<app-ui-animated-dialog
-  [isOpen]="showNewMovementDialog()"
-  (isOpenChange)="showNewMovementDialog.set($event)"
+<!-- M3 Expressive Wizard Dialog: Nueva Compra / Ajuste Físico (Aligned with ProductFormModal) -->
+<m3-dialog
+  [open]="showNewMovementDialog()"
+  variant="expressive"
+  size="xl"
+  tone="primary"
+  customClass="movement-form-dialog"
+  [managedClose]="true"
+  [viewTransitionName]="activeVt() === 'movement-form-transform' && showNewMovementDialog() ? 'movement-form-transform' : null"
+  [headline]="movementType() === 'entrada' ? 'Registrar Compra de Stock' : 'Ajuste Físico de Inventario'"
+  [subtitle]="modalSubtitle()"
+  [icon]="movementType() === 'entrada' ? 'add_shopping_cart' : 'tune'"
+  (closeRequested)="closeDialog()"
 >
-  <!-- Header Premium Zen Minimalist -->
-  <div class="flex items-start justify-between mb-8">
-    <div class="flex items-center gap-5">
-      <div class="w-16 h-16 rounded-[1.5rem] flex items-center justify-center shadow-sm bg-stone-900 dark:bg-stone-100">
-        <span class="material-symbols-outlined text-3xl text-white dark:text-stone-900">
-          {{ movementType() === 'entrada' ? 'add_shopping_cart' : 'difference' }}
-        </span>
-      </div>
-      <div>
-        <h2 class="text-2xl font-black text-stone-900 dark:text-white tracking-tight">
-          {{ movementType() === 'entrada' ? 'Registrar Compra' : 'Ajuste de Inventario' }}
-        </h2>
-        <p class="text-[13px] text-stone-500 font-medium tracking-wide mt-1">
-          {{ movementType() === 'entrada' ? 'Ingreso de nueva mercadería' : 'Conciliación de stock físico' }}
-        </p>
-      </div>
-    </div>
-    
-    <!-- Togglers de Tipo Minimalistas -->
-    <div class="bg-stone-100 dark:bg-stone-800 p-1.5 rounded-2xl flex gap-1">
-      <button (click)="changeMovementType('entrada')" 
-              [class]="'px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 ' + (movementType() === 'entrada' ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-sm' : 'text-stone-500 hover:text-stone-700 dark:hover:text-stone-300')">
-        Entrada
-      </button>
-      <button (click)="changeMovementType('ajuste')" 
-              [class]="'px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 ' + (movementType() === 'ajuste' ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-sm' : 'text-stone-500 hover:text-stone-700 dark:hover:text-stone-300')">
-        Ajuste
-      </button>
-    </div>
+  <!-- Mode Switcher integrated cleanly in Expressive Header (Desktop) -->
+  <div dialog-header-extra class="hidden sm:inline-flex">
+    <m3-button-group
+      [options]="movementModeOptions"
+      [value]="[movementType()]"
+      size="sm"
+      variant="connected"
+      ariaLabel="Tipo de movimiento"
+      (selectionChange)="onMovementModeChange($event)"
+    />
   </div>
 
-  <div class="space-y-6">
-    <!-- Bloque 1: Producto & Detalles (Bento) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- Izquierda: Selector de Producto y Variantes -->
-      <div class="bg-stone-50 dark:bg-stone-800/40 rounded-3xl p-6 border border-stone-100 dark:border-stone-800 flex flex-col space-y-5">
-        <div class="space-y-2">
-          <label class="text-[10px] font-black tracking-[0.2em] uppercase text-stone-400">Producto Destino</label>
-          <select [(ngModel)]="selectedProductId" (ngModelChange)="onProductChange()" class="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl px-4 py-3.5 text-sm font-bold text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all">
-            <option value="">Seleccione producto...</option>
-            @for (product of products(); track product.id) {
-              <option [value]="product.id">{{ product.name }} (Stock: {{ product.stock }})</option>
-            }
-          </select>
-        </div>
+  <div class="space-y-4">
+    <!-- Mobile Mode Switcher -->
+    <div class="sm:hidden flex justify-center">
+      <m3-button-group
+        [options]="movementModeOptions"
+        [value]="[movementType()]"
+        size="sm"
+        variant="connected"
+        ariaLabel="Tipo de movimiento"
+        (selectionChange)="onMovementModeChange($event)"
+      />
+    </div>
 
-        @if (productVariants().length > 0) {
-        <div class="space-y-3 animate-in fade-in slide-in-from-top-2 flex-1">
-          <label class="text-[10px] font-black tracking-[0.2em] uppercase text-stone-400 flex items-center gap-1.5">
-            <span class="material-symbols-outlined text-[14px]">style</span> Asignar a Variantes
-          </label>
-          <div class="space-y-2 max-h-[160px] overflow-y-auto pr-1">
-            @for (v of productVariants(); track v.id) {
-            <div class="flex items-center justify-between bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl p-3">
-              <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-lg bg-stone-100 dark:bg-stone-800 flex items-center justify-center">
-                  <span class="text-[10px] font-bold text-stone-600 dark:text-stone-300">{{ v.size || '-' }}</span>
-                </div>
-                <div>
-                  <p class="text-xs font-bold text-stone-800 dark:text-stone-100">{{ v.color || 'Un color' }}</p>
-                  <p class="text-[9px] font-bold tracking-wider uppercase text-stone-400">Stock: {{ v.stock }}</p>
+    <!-- M3 GPU-Gliding Wizard Stepper Tabs (Same language as Product Wizard) -->
+    <div class="rounded-m3-lg bg-surface-low/80 overflow-hidden">
+      <m3-tabs
+        variant="secondary"
+        ariaLabel="Pasos del movimiento de inventario"
+        idPrefix="movement-wizard"
+        [tabs]="modalTabs()"
+        [value]="activeModalStep()"
+        (tabChange)="onStepChange($event)"
+      />
+    </div>
+
+    <!-- FIXED-HEIGHT STAGE (Zero vertical layout jumps across Steps & Compra/Ajuste modes) -->
+    <div class="md:h-[445px] flex flex-col">
+      <!-- STEP 1: PRENDA Y CANTIDADES -->
+      @if (activeModalStep() === 'ITEMS') {
+        <div [class]="'flex flex-col gap-3 flex-1 min-h-0 ' + stepMotionClass()">
+          @if (!selectedProduct()) {
+            <div class="picker-panel flex-1 min-h-0 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-2.5 shrink-0">
+                <span class="section-eyebrow">Catálogo Activo</span>
+                <span class="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ filteredPickerProducts().length }} de {{ activeProducts().length }} prendas
+                </span>
+              </div>
+
+              <div class="picker-search shrink-0">
+                <span class="material-symbols-rounded text-[18px] text-[var(--md-sys-color-on-surface-variant)]">search</span>
+                <input
+                  type="text"
+                  [value]="productSearchQuery()"
+                  (input)="onProductSearchInput($event)"
+                  placeholder="Buscar por nombre, categoría o código..."
+                  aria-label="Buscar prenda del catálogo"
+                  class="search-input"
+                />
+                @if (productSearchQuery()) {
+                  <button
+                    type="button"
+                    class="search-clear"
+                    aria-label="Limpiar búsqueda de prendas"
+                    (click)="productSearchQuery.set('')"
+                  >
+                    <span class="material-symbols-rounded text-[16px]">close</span>
+                  </button>
+                }
+              </div>
+
+              <div class="picker-grid m3-scrollbar">
+                @for (product of filteredPickerProducts(); track product.id) {
+                  <button
+                    type="button"
+                    class="picker-item"
+                    (click)="selectProduct(product)"
+                  >
+                    <img
+                      [src]="product.image || '/images/placeholder-product.svg'"
+                      [alt]="product.name"
+                      appImageFallback
+                      class="picker-thumb"
+                    />
+                    <div class="min-w-0 flex-1 text-left">
+                      <p class="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                        {{ product.name }}
+                      </p>
+                      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
+                        {{ product.category || 'General' }}
+                        @if (product.variants?.length) {
+                          · {{ product.variants?.length }} variantes
+                        }
+                      </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span class="stock-pill">{{ product.stock }} uds.</span>
+                      <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1 tabular-nums">
+                        S/ {{ product.cost || 0 | number:'1.2-2' }}
+                      </p>
+                    </div>
+                  </button>
+                } @empty {
+                  <div class="col-span-full py-12 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    No se encontraron prendas activas con ese filtro.
+                  </div>
+                }
+              </div>
+            </div>
+          } @else {
+            @let prod = selectedProduct()!;
+            <!-- Selected Garment Banner with Live Delta & Investment -->
+            <div class="selected-product-card shrink-0">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <img
+                  [src]="prod.image || '/images/placeholder-product.svg'"
+                  [alt]="prod.name"
+                  appImageFallback
+                  class="picker-thumb"
+                />
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-[var(--md-sys-color-on-secondary-container)] truncate">
+                    {{ prod.name }}
+                  </p>
+                  <p class="text-xs text-[var(--md-sys-color-on-secondary-container)]/80 truncate">
+                    {{ prod.category || 'General' }} · Stock actual: <strong>{{ prod.stock }}</strong> → Final:
+                    <strong>{{ operationPlan().updatedTotalStock }} uds.</strong>
+                  </p>
                 </div>
               </div>
-              <input type="number" 
-                     [ngModel]="variantQuantities()[v.id]" 
-                     (ngModelChange)="setVariantQuantity(v.id, $event)"
-                     placeholder="0" 
-                     min="0" 
-                     class="w-20 bg-stone-50 dark:bg-stone-800 border-none rounded-xl px-3 py-2 text-center text-sm font-black text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all" />
+
+              <div class="flex items-center gap-3 shrink-0">
+                <div class="hidden sm:flex items-center gap-3 px-3 py-1.5 rounded-m3-md bg-[var(--md-sys-color-surface)]/85">
+                  <div class="text-right">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                      Variación
+                    </p>
+                    <p
+                      class="text-sm font-extrabold tabular-nums"
+                      [class.text-delta-pos]="operationPlan().netDelta > 0"
+                      [class.text-delta-neg]="operationPlan().netDelta < 0"
+                      [class.text-delta-neutral]="operationPlan().netDelta === 0"
+                    >
+                      {{ operationPlan().netDelta > 0 ? '+' : '' }}{{ operationPlan().netDelta }} uds.
+                    </p>
+                  </div>
+                  @if (movementType() === 'entrada') {
+                    <div class="h-6 w-px bg-[var(--md-sys-color-outline-variant)]/60"></div>
+                    <div class="text-right">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                        Inversión
+                      </p>
+                      <p class="text-sm font-extrabold text-[var(--md-sys-color-primary)] tabular-nums">
+                        S/ {{ estimatedInvestment() | number:'1.2-2' }}
+                      </p>
+                    </div>
+                  }
+                </div>
+
+                <m3-button variant="text" size="sm" icon="swap_horiz" (action)="clearSelectedProduct()">
+                  Cambiar
+                </m3-button>
+              </div>
             </div>
+
+            <!-- Variant Allocation Matrix (Full-Width, 3 Columns on Desktop) -->
+            @if (groupedVariants().length > 0) {
+              <div class="variant-allocation-panel flex-1 min-h-0 flex flex-col">
+                <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
+                  <span class="section-eyebrow">
+                    {{
+                      movementType() === 'entrada'
+                        ? 'Unidades recibidas por talla y color'
+                        : 'Stock físico contado por talla y color'
+                    }}
+                  </span>
+                  <span class="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ operationPlan().lines.length }} variante(s) con cambio
+                  </span>
+                </div>
+
+                <div class="variant-groups-scroll m3-scrollbar">
+                  @for (group of groupedVariants(); track group.size) {
+                    <div class="size-group">
+                      <div class="size-group-header">
+                        <span class="size-pill">Talla {{ group.size }}</span>
+                        <span class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                          Stock actual: {{ group.totalStock }} uds.
+                        </span>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        @for (v of group.variants; track v.id) {
+                          @let preview = getVariantPreview(v.id, v.stock);
+                          <div class="variant-input-row" [class.variant-input-row--active]="preview.hasChange">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                              <span
+                                class="swatch-dot"
+                                [style.background]="colorSwatch(v.color)"
+                              ></span>
+                              <div class="min-w-0">
+                                <p class="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                                  {{ v.color || 'Estándar' }}
+                                </p>
+                                <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                                  @if (preview.hasChange) {
+                                    <span>{{ v.stock }} → </span>
+                                    <strong
+                                      [class.text-delta-pos]="preview.delta > 0"
+                                      [class.text-delta-neg]="preview.delta < 0"
+                                    >
+                                      {{ preview.nextStock }}
+                                    </strong>
+                                  } @else {
+                                    <span>Actual: {{ v.stock }}</span>
+                                  }
+                                </p>
+                              </div>
+                            </div>
+
+                            <input
+                              type="text"
+                              inputmode="numeric"
+                              [value]="getVariantInputValue(v.id)"
+                              (input)="onVariantInput(v.id, $event)"
+                              [placeholder]="movementType() === 'ajuste' ? '' + v.stock : '0'"
+                              [attr.aria-label]="'Cantidad para talla ' + v.size + ' color ' + v.color"
+                              class="variant-qty-input"
+                            />
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            } @else {
+              <div class="variant-allocation-panel flex-1 flex flex-col items-center justify-center text-center gap-4">
+                <span class="section-eyebrow">
+                  {{ movementType() === 'ajuste' ? 'Stock Físico Contado' : 'Unidades Recibidas' }}
+                </span>
+
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  [value]="singleQuantityInput()"
+                  (input)="onSingleQuantityInput($event)"
+                  placeholder="0"
+                  aria-label="Cantidad de unidades"
+                  class="single-qty-input"
+                />
+
+                <div class="flex items-center gap-4 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <span>Actual: <strong class="text-[var(--md-sys-color-on-surface)]">{{ prod.stock }} uds.</strong></span>
+                  <span>→</span>
+                  <span>Nuevo: <strong class="text-[var(--md-sys-color-on-surface)]">{{ operationPlan().updatedTotalStock }} uds.</strong></span>
+                </div>
+              </div>
             }
+          }
+        </div>
+      }
+
+      <!-- STEP 2: COMPROBANTE, COSTO Y MOTIVO (Full-Width — Zero Scroll, Zero Truncated Labels) -->
+      @if (activeModalStep() === 'DETAILS') {
+        <div [class]="'flex flex-col gap-2.5 flex-1 min-h-0 ' + stepMotionClass()">
+          <!-- Compact Executive Summary Strip -->
+          <div class="summary-strip shrink-0">
+            @if (selectedProduct(); as prod) {
+              <div class="flex items-center gap-3 min-w-0">
+                <img
+                  [src]="prod.image || '/images/placeholder-product.svg'"
+                  [alt]="prod.name"
+                  appImageFallback
+                  class="summary-thumb"
+                />
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                    {{ prod.name }}
+                  </p>
+                  <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    {{ operationPlan().lines.length }} línea(s) · Stock {{ prod.stock }} →
+                    <strong class="text-[var(--md-sys-color-on-surface)]">{{ operationPlan().updatedTotalStock }} uds.</strong>
+                  </p>
+                </div>
+              </div>
+            } @else {
+              <div class="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                <span class="material-symbols-rounded text-[18px]">info</span>
+                <span>Aún no seleccionaste una prenda en el Paso 1.</span>
+              </div>
+            }
+
+            <div class="flex items-center gap-4 shrink-0">
+              <div class="text-right">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                  {{ movementType() === 'entrada' ? 'Ingreso neto' : 'Ajuste neto' }}
+                </p>
+                <p
+                  class="text-xl font-extrabold tabular-nums leading-tight"
+                  [class.text-delta-pos]="operationPlan().netDelta > 0"
+                  [class.text-delta-neg]="operationPlan().netDelta < 0"
+                  [class.text-delta-neutral]="operationPlan().netDelta === 0"
+                >
+                  {{ operationPlan().netDelta > 0 ? '+' : '' }}{{ operationPlan().netDelta }} uds.
+                </p>
+              </div>
+
+              @if (movementType() === 'entrada') {
+                <div class="h-8 w-px bg-[var(--md-sys-color-outline-variant)]/60"></div>
+                <div class="text-right">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                    Inversión Total
+                  </p>
+                  <p class="text-xl font-extrabold text-[var(--md-sys-color-primary)] tabular-nums leading-tight">
+                    S/ {{ estimatedInvestment() | number:'1.2-2' }}
+                  </p>
+                </div>
+              }
+            </div>
           </div>
-        </div>
-        }
-      </div> <!-- Cierra Izquierda -->
 
-      <!-- Derecha: Cantidad Total y Motivo -->
-      <div class="bg-stone-50 dark:bg-stone-800/40 rounded-3xl p-6 border border-stone-100 dark:border-stone-800 flex flex-col justify-start space-y-5">
-        
-        @if (productVariants().length > 0) {
-        <div class="space-y-2 flex-1 flex flex-col justify-center items-center text-center bg-white dark:bg-stone-900/50 rounded-2xl p-4 border border-stone-200/50 dark:border-stone-700/50">
-          <label class="text-[10px] font-black tracking-[0.2em] uppercase text-stone-400">Total a Operar</label>
-          <p class="text-4xl font-black text-stone-900 dark:text-white">{{ totalQuantity() || 0 }}</p>
-          <p class="text-[10px] font-bold text-stone-500 uppercase tracking-widest mt-1">Unidades</p>
-        </div>
-        } @else {
-        <div class="space-y-2 flex-1 flex flex-col justify-center">
-          <label class="text-[10px] font-black tracking-[0.2em] uppercase text-stone-400">
-            {{ movementType() === 'ajuste' ? 'Stock Físico (Conteo)' : 'Unidades Recibidas' }}
-          </label>
-          <input type="number" [(ngModel)]="quantity" min="0" class="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl px-4 py-4 text-3xl font-black text-center text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all" />
-        </div>
-        }
+          <!-- Reason + Single-Row Quick Chips -->
+          <div class="reason-panel">
+            <span class="section-eyebrow block mb-2">Motivo de Operación</span>
+            <div class="flex flex-wrap gap-1.5 mb-2.5">
+              @for (preset of quickReasons(); track preset) {
+                <m3-chip
+                  type="filter"
+                  [selected]="reason() === preset"
+                  (action)="applyQuickReason(preset)"
+                >
+                  {{ preset }}
+                </m3-chip>
+              }
+            </div>
 
-        <div class="space-y-2 mt-auto pt-4 border-t border-stone-200/60 dark:border-stone-700/60">
-          <label class="text-[10px] font-black tracking-[0.2em] uppercase text-stone-400">Motivo de Operación</label>
-          <input type="text" [(ngModel)]="reason" placeholder="Ej: Compra mensual, pérdida..." class="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-2xl px-4 py-3.5 text-sm font-medium text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all" />
-        </div>
-      </div>
-    </div>
-
-    <!-- Bloque 2: Finanzas (Solo Entrada) -->
-    @if (movementType() === 'entrada') {
-    <div class="bg-emerald-50/50 dark:bg-emerald-950/20 rounded-3xl p-6 border border-emerald-100 dark:border-emerald-900/30 animate-in fade-in slide-in-from-bottom-4">
-      <div class="flex items-center justify-between mb-5">
-        <h3 class="text-sm font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-2">
-          <span class="material-symbols-outlined text-[18px]">payments</span> Detalles Financieros
-        </h3>
-      </div>
-      
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div class="space-y-2">
-          <label class="text-[10px] font-bold tracking-[0.2em] uppercase text-emerald-600/70 dark:text-emerald-500/70">Costo Unitario</label>
-          <div class="relative">
-            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 font-bold">S/</span>
-            <input type="number" [(ngModel)]="cost" step="0.01" class="w-full bg-white dark:bg-stone-900 border border-emerald-200/50 dark:border-emerald-800/50 rounded-2xl pl-10 pr-4 py-3 text-lg font-black text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all" />
+            <m3-text-field
+              variant="outlined"
+              label="Detalle del motivo"
+              icon="edit_note"
+              placeholder="Ej. Reposición campaña otoño o inventario mensual"
+              [value]="reason()"
+              (valueChange)="reason.set($event)"
+              [required]="true"
+            ></m3-text-field>
           </div>
-        </div>
-        
-        <div class="space-y-2">
-          <label class="text-[10px] font-bold tracking-[0.2em] uppercase text-emerald-600/70 dark:text-emerald-500/70">Proveedor</label>
-          <input type="text" [(ngModel)]="supplier" placeholder="Nombre" class="w-full bg-white dark:bg-stone-900 border border-emerald-200/50 dark:border-emerald-800/50 rounded-2xl px-4 py-3.5 text-sm font-medium text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all" />
-        </div>
-        
-        <div class="space-y-2">
-          <label class="text-[10px] font-bold tracking-[0.2em] uppercase text-emerald-600/70 dark:text-emerald-500/70">Factura</label>
-          <input type="text" [(ngModel)]="invoice" placeholder="# Documento" class="w-full bg-white dark:bg-stone-900 border border-emerald-200/50 dark:border-emerald-800/50 rounded-2xl px-4 py-3.5 text-sm font-medium text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all" />
-        </div>
-      </div>
 
-      <div class="mt-5 pt-5 border-t border-emerald-200/50 dark:border-emerald-800/50 flex justify-between items-end">
-        <div>
-          <p class="text-[10px] font-black tracking-[0.2em] uppercase text-emerald-600/70 dark:text-emerald-500/70 mb-1">Inversión Total</p>
-          <p class="text-4xl font-black text-emerald-700 dark:text-emerald-400 tracking-tighter">
-            S/ {{ (cost() || 0) * (totalQuantity() || 0) | number:'1.2-2' }}
-          </p>
+          <!-- Financial Details (Entrada only — Spacious 3-Column Row) -->
+          @if (movementType() === 'entrada') {
+            <div class="finance-panel">
+              <span class="section-eyebrow block mb-2">Datos del Comprobante y Costo (Opcional)</span>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <m3-text-field
+                  variant="outlined"
+                  label="Costo unitario"
+                  icon="payments"
+                  prefix="S/"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  [value]="costInput()"
+                  (valueChange)="costInput.set($event)"
+                ></m3-text-field>
+
+                <m3-text-field
+                  variant="outlined"
+                  label="Factura / Boleta"
+                  icon="receipt_long"
+                  placeholder="F001-000123"
+                  [value]="invoice()"
+                  (valueChange)="invoice.set($event)"
+                ></m3-text-field>
+
+                <m3-text-field
+                  variant="outlined"
+                  label="Proveedor"
+                  icon="storefront"
+                  placeholder="Taller o proveedor"
+                  [value]="supplier()"
+                  (valueChange)="supplier.set($event)"
+                ></m3-text-field>
+              </div>
+            </div>
+          }
+
+          <!-- Notes (Single-line on Entrada for zero scroll, 2-row on Ajuste) -->
+          <m3-text-field
+            variant="outlined"
+            label="Observaciones internas (opcional)"
+            icon="notes"
+            [multiline]="movementType() === 'ajuste'"
+            [rows]="2"
+            placeholder="Notas de recepción, lote, incidencias o responsables..."
+            [value]="notes()"
+            (valueChange)="notes.set($event)"
+          ></m3-text-field>
         </div>
-        <div class="text-right">
-          <p class="text-xs font-bold text-emerald-600 dark:text-emerald-500">{{ totalQuantity() || 0 }} unidades</p>
-          <p class="text-[10px] text-emerald-500/70 uppercase tracking-wider">a S/ {{ cost() || 0 | number:'1.2-2' }} c/u</p>
-        </div>
-      </div>
+      }
     </div>
+  </div>
+
+  <!-- Dialog Footer Actions -->
+  <div dialog-actions-start class="hidden sm:flex items-center">
+    <span class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+      {{ footerStatusHint() }}
+    </span>
+  </div>
+
+  <div dialog-actions class="flex items-center gap-2">
+    @if (activeModalStep() === 'ITEMS') {
+      <m3-button
+        variant="text"
+        [disabled]="isSubmitting()"
+        (action)="closeDialog()"
+      >
+        Cancelar
+      </m3-button>
+
+      <m3-button
+        variant="filled"
+        icon="arrow_forward"
+        [iconTrailing]="true"
+        [disabled]="!canProceedToDetails()"
+        (action)="goToDetailsStep()"
+      >
+        Siguiente
+      </m3-button>
+    } @else {
+      <m3-button
+        variant="text"
+        icon="arrow_back"
+        [disabled]="isSubmitting()"
+        (action)="goToItemsStep()"
+      >
+        Volver
+      </m3-button>
+
+      <m3-button
+        variant="filled"
+        [icon]="movementType() === 'entrada' ? 'inventory_2' : 'check_circle'"
+        [loading]="isSubmitting()"
+        [disabled]="!canSubmit()"
+        (action)="submitMovement()"
+      >
+        {{ movementType() === 'entrada' ? 'Confirmar Compra' : 'Aplicar Ajuste' }}
+      </m3-button>
     }
-
-    <!-- Notas -->
-    <div class="space-y-2">
-      <label class="text-[10px] font-black tracking-[0.2em] uppercase text-stone-400">Observaciones</label>
-      <textarea [(ngModel)]="notes" rows="2" placeholder="Información extra..." class="w-full bg-stone-50 dark:bg-stone-800/40 border border-stone-100 dark:border-stone-800 rounded-2xl px-5 py-4 text-sm font-medium text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-stone-900/10 outline-none resize-none transition-all"></textarea>
-    </div>
   </div>
-
-  <!-- Footer Zen -->
-  <div class="flex gap-3 mt-8 pt-6 border-t border-stone-100 dark:border-stone-800">
-    <button (click)="closeDialog()" class="px-6 py-4 rounded-2xl text-sm font-bold text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors">
-      Cancelar
-    </button>
-    <button (click)="submitMovement()" class="flex-1 px-6 py-4 rounded-2xl text-sm font-black text-white shadow-lg hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-2 bg-stone-900 dark:bg-stone-100 dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-white">
-      <span class="material-symbols-outlined text-[20px]">
-        {{ movementType() === 'entrada' ? 'inventory_2' : 'save' }}
-      </span>
-      {{ movementType() === 'entrada' ? 'Confirmar Compra' : 'Aplicar Ajustes' }}
-    </button>
-  </div>
-</app-ui-animated-dialog>
+</m3-dialog>

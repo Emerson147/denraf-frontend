@@ -229,6 +229,18 @@ sequenceDiagram
 
 ---
 
+## 11. Fase 2B.6 — Inventario → Compras M3 Expressive
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Reglas Puras de Compras y Kardex** | `parseMovementDate()` (soporta `LocalDateTime` en array de Spring Boot e ISO), `resolveMovementUnitCost()` / `resolveMovementTotalCost()`, `computeMovementsSummary()` (entradas, inversión `S/`, unidades ingresadas y ajustes netos), `filterMovements()` (búsqueda por prenda, `#MOV`, proveedor, factura, motivo, talla, color y usuario), `computeMovementOperationPlan()` (corrige el cálculo de variación neta en ajustes negativos y valida stock físico `>= 0`) y `buildMovementsExportSections()` (2 hojas: `Resumen Ejecutivo` y `Kardex Compras`) | `src/app/features/inventory/domain/inventory-movements.rules.ts`, `src/app/features/inventory/domain/inventory-movements.rules.spec.ts` |
+| **Sincronización Multi-Pestaña en `InventoryMovementService`** | Integración de `BroadcastChannel('denraf-sales-sync')` con limpieza en `DestroyRef` y método `notifyInventoryChanged()` para actualizar Dashboard, POS, Productos y Análisis tras compras o ajustes | `src/app/core/services/inventory-movement.service.ts` |
+| **Kardex de Compras Full-Width y Diálogo Wizard M3 Expressive** | Reemplazo total de `UiAnimatedDialogComponent`, `stone-*` y `<select>` nativos por `<app-ui-page-header [compact]="true">`, `<app-ui-export-menu type="inventory">`, 4 KPIs reales sin bordes, búsqueda `[F2]`/`Esc`, filtros `<m3-chip type="filter">`, paginación con `<m3-button-group>` (`10 \| 20 \| 50`), tabla + cards móviles con foto `4:5`, swatches reales (`resolveColorSwatch`) y columna **Inversión (`S/`)**; diálogo Wizard `<m3-dialog variant="expressive" size="xl" tone="primary" [managedClose]="true">` alineado con `ProductFormModalComponent`: selector `Compra \| Ajuste` en `[dialog-header-extra]`, `<m3-tabs variant="secondary">` en 2 pasos (`1. Prenda y Cantidades` · `2. Comprobante y Motivo`) con altura fija `md:h-[430px]` y transición Shared-Axis X (cero saltos y cero labels truncados), Container Transform (`movement-form-transform`), catálogo buscable en grilla de 2 columnas, variantes agrupadas canónicamente por talla en 3 columnas con vista previa `Actual → Nuevo`, fila amplia de 3 columnas (`Costo unitario S/`, `Factura / Boleta`, `Proveedor`), bloqueo `isSubmitting` anti doble envío y verificación estricta del resultado del backend antes de actualizar el stock local | `src/app/features/inventory/inventory-movements/inventory-movements.component.*`, `src/app/features/inventory/inventory-movements/inventory-movements.component.spec.ts`, `src/styles.css` |
+
+- **Verificación Fase 2B.6:** `npm run build` (**0 errores**) y `npx ng test --watch=false` (**42/42 archivos, 217/217 tests PASS**). Contrato alineado al 100% con `RegistrarMovimientoUseCase` (`varianteId`, `quantity = nextStock >= 0` en ajustes, lectura de `quantityBefore → quantityAfter`, paginación Spring Boot 3.3+ `VIA_DTO` `response.page.*` y sincronización directa vía `ProductService.forceSync()` sin sobreescribir stock manualmente).
+
+---
+
 ## 6. Ruta de Estudio (Ingeniería Inversa — Dashboard)
 
 1. Revisar [period-selector.component.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.ts) y su test [period-selector.component.spec.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.spec.ts) para estudiar el control de zona horaria local y el invariante `fin >= inicio`.

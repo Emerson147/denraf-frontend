@@ -1,4 +1,18 @@
-import { Component, ElementRef, computed, input, model, output, viewChildren } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 
 export type M3TabVariant = 'primary' | 'secondary';
 
@@ -13,8 +27,8 @@ export interface M3TabItem {
 
 /**
  * Material 3 Tabs component implementing Primary (3dp rounded active bar, 48/64dp)
- * and Secondary (2dp full-tab active bar, 48dp) tabs with WAI-ARIA Roving Tabindex
- * and RTL-aware Arrow/Home/End keyboard navigation.
+ * and Secondary (2dp full-tab active bar, 48dp) tabs with a GPU-gliding active indicator,
+ * WAI-ARIA Roving Tabindex, and RTL-aware Arrow/Home/End keyboard navigation.
  */
 @Component({
   selector: 'm3-tabs',
@@ -24,6 +38,7 @@ export interface M3TabItem {
   },
   template: `
     <div
+      #tablist
       role="tablist"
       [attr.aria-label]="ariaLabel()"
       [class]="tablistClasses()">
@@ -55,10 +70,20 @@ export interface M3TabItem {
           <span class="m3-tab-indicator" aria-hidden="true"></span>
         </button>
       }
+      @if (gliderReady()) {
+        <span
+          class="m3-tab-glider"
+          [class.is-animated]="gliderAnimated()"
+          [style.transform]="'translate3d(' + gliderX() + 'px, 0, 0)'"
+          [style.width.px]="gliderWidth()"
+          aria-hidden="true"></span>
+      }
     </div>
   `
 })
 export class M3TabsComponent {
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly tabs = input.required<M3TabItem[]>();
   readonly value = model<string>('');
   readonly variant = input<M3TabVariant>('primary');
@@ -67,7 +92,13 @@ export class M3TabsComponent {
 
   readonly tabChange = output<string>();
 
+  private readonly tablistRef = viewChild<ElementRef<HTMLDivElement>>('tablist');
   private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
+
+  readonly gliderX = signal(0);
+  readonly gliderWidth = signal(0);
+  readonly gliderReady = signal(false);
+  readonly gliderAnimated = signal(false);
 
   readonly activeTabId = computed(() => {
     const items = this.tabs();
@@ -78,9 +109,30 @@ export class M3TabsComponent {
     return items.find((t) => !t.disabled)?.id ?? items[0]?.id ?? '';
   });
 
-  readonly tablistClasses = computed(() =>
-    this.variant() === 'secondary' ? 'm3-tablist m3-tablist-secondary' : 'm3-tablist m3-tablist-primary'
-  );
+  readonly tablistClasses = computed(() => {
+    const base =
+      this.variant() === 'secondary'
+        ? 'm3-tablist m3-tablist-secondary'
+        : 'm3-tablist m3-tablist-primary';
+    return this.gliderReady() ? `${base} has-glider` : base;
+  });
+
+  constructor() {
+    afterRenderEffect(() => {
+      this.activeTabId();
+      this.tabs();
+      this.variant();
+      this.syncGlider(true);
+    });
+
+    afterNextRender(() => {
+      const host = this.tablistRef()?.nativeElement;
+      if (!host || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.syncGlider(false));
+      observer.observe(host);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
 
   tabElementId(id: string): string {
     return `${this.idPrefix()}-${id}`;
@@ -92,6 +144,29 @@ export class M3TabsComponent {
       this.value.set(tab.id);
       this.tabChange.emit(tab.id);
     }
+  }
+
+  private syncGlider(allowAnimation: boolean): void {
+    const items = this.tabs();
+    const activeIndex = items.findIndex((t) => t.id === this.activeTabId());
+    if (activeIndex < 0) return;
+
+    const btn = this.tabButtons()[activeIndex]?.nativeElement;
+    if (!btn || btn.offsetWidth === 0) return;
+
+    const width =
+      this.variant() === 'primary'
+        ? Math.min(72, Math.max(24, Math.round(btn.offsetWidth * 0.56)))
+        : btn.offsetWidth;
+    const x =
+      this.variant() === 'primary'
+        ? btn.offsetLeft + (btn.offsetWidth - width) / 2
+        : btn.offsetLeft;
+
+    this.gliderAnimated.set(allowAnimation && this.gliderReady());
+    this.gliderX.set(x);
+    this.gliderWidth.set(width);
+    this.gliderReady.set(true);
   }
 
   onKeydown(event: KeyboardEvent, index: number): void {

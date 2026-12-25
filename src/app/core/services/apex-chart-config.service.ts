@@ -1,106 +1,168 @@
-  import { Injectable, inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Injectable, inject } from '@angular/core';
 import { ApexOptions } from 'ng-apexcharts';
 import { ThemeService } from '../theme/theme.service';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ApexChartConfigService {
-  private themeService = inject(ThemeService);
-  
+  private readonly themeService = inject(ThemeService);
+  private readonly document = inject(DOCUMENT);
+  private colorProbeCtx: CanvasRenderingContext2D | null | undefined;
+
   /**
-   * Configuración base para todos los gráficos
-   * Tema responsivo dark/light con colores stone
+   * Resolves a CSS custom property (including OKLCH tokens) into a #rrggbb hex string
+   * that ApexCharts' internal color/gradient helpers can always parse cleanly.
+   */
+  private resolveCssColor(varName: string, fallbackHex: string): string {
+    const view = this.document.defaultView;
+    if (!view || typeof view.getComputedStyle !== 'function') return fallbackHex;
+
+    const raw = view.getComputedStyle(this.document.documentElement).getPropertyValue(varName).trim();
+    if (!raw) return fallbackHex;
+
+    try {
+      if (this.colorProbeCtx === undefined) {
+        const canvas = this.document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        this.colorProbeCtx = canvas.getContext?.('2d') ?? null;
+      }
+      const ctx = this.colorProbeCtx;
+      if (!ctx) return fallbackHex;
+
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#000000';
+      ctx.fillStyle = raw;
+      if (/^#[0-9a-f]{6}$/i.test(ctx.fillStyle)) {
+        return ctx.fillStyle;
+      }
+      ctx.fillRect(0, 0, 1, 1);
+      const data = ctx.getImageData(0, 0, 1, 1).data;
+      if (data[3] === 0) return fallbackHex;
+      const toHex = (n: number) => n.toString(16).padStart(2, '0');
+      return `#${toHex(data[0])}${toHex(data[1])}${toHex(data[2])}`;
+    } catch {
+      return fallbackHex;
+    }
+  }
+
+  /**
+   * Configuración base para todos los gráficos, sincronizada con OKLCH M3 Expressive
    */
   getBaseConfig(): Partial<ApexOptions> {
     const isDark = this.themeService.settledDarkMode();
+    // Subscribe reactively to OKLCH seed changes so charts recolor with the active palette
+    this.themeService.currentHue();
+    this.themeService.seedChroma();
+
+    const mutedText = this.resolveCssColor(
+      '--md-sys-color-on-surface-variant',
+      isDark ? '#c4c6d0' : '#57534e'
+    );
+    const mainText = this.resolveCssColor(
+      '--md-sys-color-on-surface',
+      isDark ? '#e4e2e6' : '#1c1917'
+    );
+    const gridBorder = this.resolveCssColor(
+      '--md-sys-color-outline-variant',
+      isDark ? '#2f323a' : '#e4e4e7'
+    );
+
     return {
       chart: {
         type: 'line',
-        fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-        foreColor: isDark ? '#e7e5e4' : '#57534e', // stone-200 dark / stone-600 light
+        fontFamily: "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
+        foreColor: mutedText,
         background: 'transparent',
         toolbar: {
-          show: false
+          show: false,
         },
         animations: {
           enabled: true,
           speed: 450,
           animateGradually: {
-            enabled: false
+            enabled: false,
           },
           dynamicAnimation: {
-            enabled: false
-          }
-        }
+            enabled: false,
+          },
+        },
       },
       theme: {
         mode: isDark ? 'dark' : 'light',
-        palette: 'palette1'
+        palette: 'palette1',
       },
       grid: {
-        borderColor: isDark ? '#292524' : '#e7e5e4', // stone-800 dark / stone-200 light
+        borderColor: gridBorder,
         strokeDashArray: 4,
         padding: {
-          top: 0,
-          right: 0,
+          top: 4,
+          right: 8,
           bottom: 0,
-          left: 0
-        }
+          left: 4,
+        },
       },
       tooltip: {
         theme: isDark ? 'dark' : 'light',
         style: {
           fontSize: '12px',
-          fontFamily: 'ui-sans-serif, system-ui, sans-serif'
+          fontFamily: "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
         },
         x: {
-          show: true
+          show: true,
         },
         y: {
-          formatter: (value: number) => {
-            return `S/ ${value.toFixed(2)}`;
-          }
-        }
+          formatter: (value: number) =>
+            `S/ ${new Intl.NumberFormat('es-PE', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }).format(value)}`,
+        },
       },
       stroke: {
         curve: 'smooth',
-        width: 3
+        width: 2.5,
       },
       dataLabels: {
-        enabled: false
+        enabled: false,
       },
       legend: {
         show: false,
         position: 'top',
         horizontalAlign: 'left',
-        fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-        fontSize: '14px',
+        fontFamily: "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
+        fontSize: '13px',
         labels: {
-          colors: isDark ? '#e7e5e4' : '#1c1917' // stone-200 dark / stone-900 light
+          colors: mainText,
         },
         markers: {
           offsetX: 0,
-          offsetY: 0
-        }
-      }
+          offsetY: 0,
+        },
+      },
     };
   }
 
   /**
-   * Paleta de colores del sistema (stone + acentos)
+   * Paleta dinámica derivada de los tokens OKLCH activos en el DOM
    */
   getColors() {
+    const isDark = this.themeService.settledDarkMode();
+    this.themeService.currentHue();
+    this.themeService.seedChroma();
+
     return {
-      primary: '#a8a29e', // stone-400
-      secondary: '#78716c', // stone-500
-      accent: '#d6d3d1', // stone-300
-      success: '#86efac', // green-300
-      warning: '#fde047', // yellow-300
-      danger: '#fca5a5', // red-300
-      info: '#93c5fd', // blue-300
-      purple: '#c084fc', // purple-400
-      amber: '#fbbf24' // amber-400
+      primary: this.resolveCssColor('--md-sys-color-primary', isDark ? '#b4c5ff' : '#4f46e5'),
+      secondary: this.resolveCssColor('--md-sys-color-secondary', isDark ? '#c0c6dc' : '#575e71'),
+      accent: this.resolveCssColor('--md-sys-color-tertiary', isDark ? '#e1bbdd' : '#735572'),
+      success: this.resolveCssColor('--md-sys-color-success', isDark ? '#6ee7b7' : '#059669'),
+      warning: this.resolveCssColor('--md-sys-color-warning', isDark ? '#fcd34d' : '#d97706'),
+      danger: this.resolveCssColor('--md-sys-color-error', isDark ? '#fca5a5' : '#dc2626'),
+      info: '#60a5fa',
+      purple: '#a78bfa',
+      amber: '#f59e0b',
     };
   }
 
@@ -113,54 +175,57 @@ export class ApexChartConfigService {
     height?: number;
   }): ApexOptions {
     const colors = this.getColors();
-    
+    const isDark = this.themeService.settledDarkMode();
+    const axisLabelColor = this.resolveCssColor(
+      '--md-sys-color-on-surface-variant',
+      isDark ? '#a8a29e' : '#78716c'
+    );
+
     return {
       ...this.getBaseConfig(),
       series: options.series,
       chart: {
         ...this.getBaseConfig().chart,
         type: 'area',
-        height: options.height || 350,
+        height: options.height || 260,
         zoom: {
-          enabled: false
-        }
+          enabled: false,
+        },
       },
       colors: [colors.primary, colors.accent],
       fill: {
         type: 'gradient',
         gradient: {
           shadeIntensity: 1,
-          opacityFrom: 0.4,
-          opacityTo: 0.1,
-          stops: [0, 90, 100]
-        }
+          opacityFrom: isDark ? 0.34 : 0.24,
+          opacityTo: 0.02,
+          stops: [0, 95, 100],
+        },
       },
       xaxis: {
         categories: options.categories,
         labels: {
           style: {
-            colors: '#a8a29e', // stone-400
-            fontSize: '12px'
-          }
+            colors: axisLabelColor,
+            fontSize: '12px',
+          },
         },
         axisBorder: {
-          show: false
+          show: false,
         },
         axisTicks: {
-          show: false
-        }
+          show: false,
+        },
       },
       yaxis: {
         labels: {
           style: {
-            colors: '#a8a29e', // stone-400
-            fontSize: '12px'
+            colors: axisLabelColor,
+            fontSize: '12px',
           },
-          formatter: (value: number) => {
-            return `S/ ${value.toFixed(0)}`;
-          }
-        }
-      }
+          formatter: (value: number) => `S/ ${Math.round(value)}`,
+        },
+      },
     };
   }
 

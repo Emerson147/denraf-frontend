@@ -5,16 +5,25 @@ import { firstValueFrom } from 'rxjs';
 import { ToastService } from './toast.service';
 import { ApiService, QueryParams } from './api.service';
 
+interface DashboardQueryState {
+  readonly periodo: string;
+  readonly startDate?: string;
+  readonly endDate?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class DashboardService {
-  private api = inject(ApiService);
-  private toastService = inject(ToastService);
+  private readonly api = inject(ApiService);
+  private readonly toastService = inject(ToastService);
 
-  // Estado reactivo (Signal)
-  public dashboardData = signal<DashboardResponse | null>(null);
-  public isLoading = signal<boolean>(false);
+  // Estado reactivo (Signals)
+  readonly dashboardData = signal<DashboardResponse | null>(null);
+  readonly isLoading = signal<boolean>(false);
+  readonly error = signal<string | null>(null);
+
+  private lastQuery: DashboardQueryState = { periodo: 'semana' };
 
   /**
    * Obtiene los datos del dashboard calculados por el backend.
@@ -25,7 +34,9 @@ export class DashboardService {
     startDate?: string,
     endDate?: string
   ): Promise<void> {
+    this.lastQuery = { periodo, startDate, endDate };
     this.isLoading.set(true);
+    this.error.set(null);
 
     try {
       const endpoint = periodo === 'hoy' ? 'dashboard/hoy' : 'dashboard';
@@ -44,10 +55,20 @@ export class DashboardService {
       );
 
       await firstValueFrom(request);
-    } catch (error) {
-      this.toastService.error('Ocurrió un error al cargar los datos del dashboard financiero.');
+    } catch (err) {
+      const message = 'No se pudieron cargar las métricas del dashboard.';
+      this.error.set(message);
+      this.toastService.error(message);
       this.isLoading.set(false);
-      console.error('Dashboard Error:', error);
+      console.error('Dashboard Error:', err);
     }
+  }
+
+  refresh(): Promise<void> {
+    return this.fetchDashboardData(
+      this.lastQuery.periodo,
+      this.lastQuery.startDate,
+      this.lastQuery.endDate
+    );
   }
 }

@@ -204,6 +204,18 @@ sequenceDiagram
 
 ---
 
+## 9. Fase 2B.4 — Inventario → Productos M3 Expressive
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Dominio de Inventario y Exportación Contable** | Nuevas reglas puras `computeInventorySummary()`, `computeStockStatusCounts()`, `resolveProductStockStatus()`, `getProductMarginPercent()`, `resolveColorSwatch()`, `sortProducts()` (`name \| stock \| price \| margin \| value`), `filterProducts()` ampliado a marca/código/estado de stock y `buildInventoryExportSections()` con 3 hojas contables (`Resumen Ejecutivo`, `Catálogo Productos`, `Matriz Variantes`) y celdas numéricas reales | `src/app/features/inventory/domain/product.rules.ts`, `src/app/features/inventory/domain/product.rules.spec.ts` |
+| **Wizard de Prenda M3 Expressive** | Migración completa de `ProductFormModalComponent` a `<m3-dialog variant="expressive" size="xl" [managedClose]="true">` con Container Transform (`product-form-transform`), `<m3-tabs>` en 3 pasos con transición Shared-Axis X, dropzone vertical `4:5` + `<m3-linear-progress>` Cloudinary, `minStock` configurable, corrección de marca por defecto (`DENRAF`), swatches reales de color, steppers `- / +` por variante y tarjeta de ganancia con aureola monocromática OKLCH | `src/app/features/inventory/ui/product-form-modal/product-form-modal.component.*`, `src/styles.css` |
+| **Catálogo de Productos Full-Width M3** | Eliminación de `ScrollingModule`, paleta legacy `stone-*`, botones muertos en lote, categorías hardcodeadas y `window.confirm()`; 4 KPIs reales en vivo (`Catálogo Activo`, `Existencias & Alertas` clicable, `Capital Invertido` y `Margen Promedio`), chips dinámicos por categoría (incluyendo `General`) y estado de stock con conteo vivo, búsqueda `[F2]`/`Esc`, tabla ordenable con `aria-sort` + matriz expandible `Talla × Color` con ajuste directo `- / +` persistido vía `ProductService.updateStockAsync()`, grilla vertical `4:5` alineada al POS, barra flotante de lote 100% funcional (`Exportar` selección `.xlsx` + `Archivar` masivo) y diálogo M3 `tone="error"` con Container Transform (`product-archive-transform`) | `src/app/features/inventory/productos-page/productos-page.component.*`, `src/app/shared/ui/ui-export-menu/ui-export-menu.component.ts` |
+
+- **Verificación Fase 2B.4:** `npm run build` (**0 errores**) y `npx ng test --watch=false` (**35/35 archivos, 189/189 tests PASS**).
+
+---
+
 ## 6. Ruta de Estudio (Ingeniería Inversa — Dashboard)
 
 1. Revisar [period-selector.component.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.ts) y su test [period-selector.component.spec.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.spec.ts) para estudiar el control de zona horaria local y el invariante `fin >= inicio`.

@@ -1,137 +1,59 @@
-<app-ui-animated-dialog [isOpen]="isOpen()" (isOpenChange)="closed.emit()">
-  <div class="flex items-center justify-between mb-8">
-    <div class="flex flex-col gap-1">
-      <h2 class="text-2xl font-black tracking-tight text-stone-900 dark:text-white">
-        {{
-          activeModalTab() === 'INFO'
-            ? '¿Qué vas a vender?'
-            : activeModalTab() === 'VARIANTS'
-              ? 'Tallas y Colores'
-              : 'Precio de Venta'
-        }}
-      </h2>
-      <p class="text-[11px] text-stone-400 dark:text-stone-500 font-black tracking-widest uppercase">
-        {{ modalTitle() }}
-      </p>
+<m3-dialog
+  variant="expressive"
+  size="xl"
+  tone="primary"
+  [icon]="editingProduct() ? 'edit' : 'checkroom'"
+  [headline]="modalTitle()"
+  [subtitle]="modalSubtitle()"
+  [open]="isOpen()"
+  [managedClose]="true"
+  [viewTransitionName]="viewTransitionName()"
+  customClass="product-wizard-dialog"
+  (closeRequested)="closed.emit()"
+>
+  <div class="space-y-4">
+    <!-- M3 GPU-Gliding Wizard Stepper Tabs -->
+    <div class="rounded-m3-lg bg-surface-low/80 overflow-hidden">
+      <m3-tabs
+        variant="secondary"
+        ariaLabel="Pasos de registro de prenda"
+        idPrefix="product-wizard"
+        [tabs]="stepTabs()"
+        [value]="activeModalTab()"
+        (tabChange)="onStepChange($event)"
+      />
     </div>
-    <div
-      class="h-12 w-12 rounded-[1.25rem] bg-stone-100 dark:bg-stone-800/80 border border-stone-200/60 dark:border-stone-700/60 flex items-center justify-center text-stone-700 dark:text-stone-300 shadow-xs"
-    >
-      <span class="material-symbols-outlined text-xl">{{
-        editingProduct() ? 'edit' : 'inventory_2'
-      }}</span>
-    </div>
-  </div>
 
-  <!-- Stepper -->
-  <div class="mb-10 px-4 max-w-lg mx-auto">
-    <div class="flex items-center justify-between relative">
-      <div class="absolute left-0 top-5 w-full h-1 bg-stone-100 dark:bg-stone-800 rounded-full z-0"></div>
-      <div
-        class="absolute left-0 top-5 h-1 bg-stone-900 dark:bg-stone-100 rounded-full z-0 transition-all duration-500 ease-out"
-        [ngStyle]="{
-          width:
-            activeModalTab() === 'INFO' ? '0%' : activeModalTab() === 'VARIANTS' ? '50%' : '100%',
-        }"
-      ></div>
-
-      <button
-        type="button"
-        (click)="activeModalTab.set('INFO')"
-        class="relative z-10 flex flex-col items-center gap-3 group outline-hidden w-24 cursor-pointer"
-      >
-        <div
-          class="w-10 h-10 rounded-[1rem] flex items-center justify-center font-black text-sm transition-all duration-500 ease-out"
-          [ngClass]="
-            activeModalTab() === 'INFO' ||
-            activeModalTab() === 'VARIANTS' ||
-            activeModalTab() === 'FINANCE'
-              ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 shadow-md scale-110'
-              : 'bg-white text-stone-400 dark:bg-stone-900 border-2 border-stone-200 dark:border-stone-700'
-          "
-        >
-          @if (activeModalTab() === 'VARIANTS' || activeModalTab() === 'FINANCE') {
-            <span class="material-symbols-outlined text-[18px] animate-in zoom-in duration-300">check</span>
-          } @else {
-            1
-          }
+    @if (isUploadingImage()) {
+      <div class="space-y-1">
+        <div class="flex justify-between text-[11px] font-semibold text-primary">
+          <span>Subiendo fotografía a Cloudinary...</span>
+          <span class="tabular-nums">{{ uploadProgress() }}%</span>
         </div>
-        <span
-          class="text-[9px] font-black uppercase tracking-widest transition-colors duration-300"
-          [ngClass]="activeModalTab() === 'INFO' ? 'text-stone-900 dark:text-white' : 'text-stone-400'"
-          >Detalles</span
-        >
-      </button>
+        <m3-linear-progress [value]="uploadProgress()" [wavy]="true" size="sm" ariaLabel="Subiendo imagen" />
+      </div>
+    }
 
-      <button
-        type="button"
-        (click)="activeModalTab.set('VARIANTS')"
-        class="relative z-10 flex flex-col items-center gap-3 group outline-hidden w-24 cursor-pointer"
-      >
-        <div
-          class="w-10 h-10 rounded-[1rem] flex items-center justify-center font-black text-sm transition-all duration-500 ease-out"
-          [ngClass]="
-            activeModalTab() === 'VARIANTS' || activeModalTab() === 'FINANCE'
-              ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 shadow-md scale-110'
-              : 'bg-white dark:bg-stone-900 text-stone-300 dark:text-stone-600 border-2 border-stone-100 dark:border-stone-800'
-          "
-        >
-          @if (activeModalTab() === 'FINANCE') {
-            <span class="material-symbols-outlined text-[18px] animate-in zoom-in duration-300">check</span>
-          } @else {
-            2
-          }
-        </div>
-        <span
-          class="text-[9px] font-black uppercase tracking-widest transition-colors duration-300"
-          [ngClass]="activeModalTab() === 'VARIANTS' ? 'text-stone-900 dark:text-white' : 'text-stone-400'"
-          >Inventario</span
-        >
-      </button>
-
-      <button
-        type="button"
-        (click)="activeModalTab.set('FINANCE')"
-        class="relative z-10 flex flex-col items-center gap-3 group outline-hidden w-24 cursor-pointer"
-      >
-        <div
-          class="w-10 h-10 rounded-[1rem] flex items-center justify-center font-black text-sm transition-all duration-500 ease-out"
-          [ngClass]="
-            activeModalTab() === 'FINANCE'
-              ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 shadow-md scale-110'
-              : 'bg-white dark:bg-stone-900 text-stone-300 dark:text-stone-600 border-2 border-stone-100 dark:border-stone-800'
-          "
-        >
-          3
-        </div>
-        <span
-          class="text-[9px] font-black uppercase tracking-widest transition-colors duration-300"
-          [ngClass]="activeModalTab() === 'FINANCE' ? 'text-stone-900 dark:text-white' : 'text-stone-400'"
-          >Precios</span
-        >
-      </button>
-    </div>
-  </div>
-
-  <!-- Contenido -->
-  <div class="min-h-[420px]">
+    <!-- STEP 1: IDENTIDAD -->
     @if (activeModalTab() === 'INFO') {
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 animate-in fade-in zoom-in-95 duration-200 pt-2">
-        <!-- Columna de Imagen -->
+      <div [class]="'grid grid-cols-1 md:grid-cols-12 gap-5 ' + stepMotionClass()">
+        <!-- Portrait 4:5 Photo Dropzone -->
         <div class="md:col-span-5">
-          <app-ui-label class="mb-3 block text-[10px] uppercase font-black tracking-widest text-stone-400">
-            Fotografía del producto
-          </app-ui-label>
           <div
+            role="button"
+            tabindex="0"
             (click)="fileInput.click()"
+            (keydown.enter)="fileInput.click()"
+            (keydown.space)="$event.preventDefault(); fileInput.click()"
             (dragover)="onDragOver($event)"
             (dragleave)="onDragLeave($event)"
             (drop)="onDrop($event)"
-            class="relative group aspect-[4/5] w-full rounded-[2.5rem] border border-dashed transition-all duration-500 flex flex-col items-center justify-center cursor-pointer overflow-hidden shadow-inner"
-            [ngClass]="
+            aria-label="Subir o cambiar fotografía del producto"
+            class="relative group aspect-[4/5] w-full rounded-m3-xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer overflow-hidden m3-transition-emphasized focus-ring-m3"
+            [class]="
               isDragging()
-                ? 'border-teal-500 bg-teal-50/50 dark:bg-teal-900/10 scale-[1.02]'
-                : 'border-stone-300 dark:border-stone-700 bg-stone-100/50 dark:bg-stone-900/30 hover:bg-stone-100 hover:border-stone-400 dark:hover:bg-stone-800/80'
+                ? 'border-primary bg-primary-box/40 scale-[1.01]'
+                : 'border-outline-sub/70 bg-surface-low hover:border-primary/60 hover:bg-surface-high/60'
             "
           >
             <input #fileInput type="file" class="hidden" accept="image/*" (change)="onFileSelected($event)" />
@@ -139,172 +61,151 @@
             @if (selectedImage()) {
               <img
                 [src]="selectedImage()"
-                class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                alt=""
+                class="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-105 m3-transition-emphasized"
+                [alt]="productName() || 'Vista previa de prenda'"
               />
-              <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-              <div class="absolute bottom-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-y-4 group-hover:translate-y-0">
-                <span class="bg-white/90 dark:bg-stone-900/90 text-stone-900 dark:text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 px-5 py-2.5 rounded-full backdrop-blur-md shadow-xl border border-white/20">
-                  <span class="material-symbols-outlined text-[14px]">cameraswitch</span>
-                  Actualizar Foto
+              <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent opacity-0 group-hover:opacity-100 m3-transition-fast"></div>
+              <div class="absolute bottom-3.5 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 m3-transition-fast">
+                <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-m3-full bg-surface/95 text-main text-xs font-bold shadow-m3-2">
+                  <span class="material-symbols-rounded text-[16px] text-primary" aria-hidden="true">cameraswitch</span>
+                  Cambiar foto
                 </span>
               </div>
             } @else {
-              <div class="text-center group-hover:-translate-y-2 transition-transform duration-500 pointer-events-none p-6">
-                <div
-                  class="mx-auto h-16 w-16 rounded-[1.5rem] shadow-sm flex items-center justify-center mb-4 transition-all duration-500"
-                  [ngClass]="
-                    isDragging()
-                      ? 'bg-teal-100 dark:bg-teal-900/50 text-teal-600 dark:text-teal-400 scale-110 rotate-12'
-                      : 'bg-white dark:bg-stone-800 text-stone-400 dark:text-stone-500 group-hover:shadow-md'
-                  "
-                >
-                  <span class="material-symbols-outlined text-2xl">add_a_photo</span>
+              <div class="text-center p-5 space-y-2.5 pointer-events-none">
+                <div class="mx-auto h-14 w-14 rounded-m3-xl bg-primary-box/75 text-on-primary-box grid place-items-center">
+                  <span class="material-symbols-rounded text-[28px]" aria-hidden="true">add_a_photo</span>
                 </div>
-                <p
-                  class="text-xs font-black uppercase tracking-widest transition-colors"
-                  [ngClass]="isDragging() ? 'text-teal-700 dark:text-teal-400' : 'text-stone-900 dark:text-stone-300'"
-                >
-                  {{ isDragging() ? 'Soltar para subir' : 'Subir fotografía' }}
-                </p>
-                <p class="text-[10px] font-medium text-stone-400 dark:text-stone-500 mt-2 tracking-wide leading-relaxed">
-                  Formatos recomendados:<br />JPG, PNG, WebP (Max 2MB)
-                </p>
+                <div>
+                  <p class="text-xs font-display font-bold text-main">
+                    {{ isDragging() ? 'Suelta para cargar' : 'Subir foto vertical 4:5' }}
+                  </p>
+                  <p class="text-[11px] text-muted mt-0.5">
+                    JPG, PNG o WebP · Arrastra o haz clic
+                  </p>
+                </div>
               </div>
             }
           </div>
         </div>
 
-        <!-- Formulario Bento -->
-        <div class="md:col-span-7 flex flex-col gap-6">
-          <div class="p-6 md:p-8 bg-stone-100/50 dark:bg-stone-900/20 border border-stone-100 dark:border-stone-800/60 rounded-[2.5rem] space-y-6 flex-1">
-            <div class="space-y-2">
-              <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-stone-400">
-                ¿Cómo se llama el producto?
-              </app-ui-label>
-              <app-ui-input
-                [value]="productName()"
-                (valueChange)="productName.set($event)"
-                placeholder="Ej: Casaca Bomber Minimalista"
-                class="bg-white dark:bg-stone-900 shadow-xs border-stone-200/60 dark:border-stone-800/60 rounded-2xl"
-              ></app-ui-input>
+        <!-- Identity Fields -->
+        <div class="md:col-span-7 space-y-4">
+          <div class="rounded-m3-xl bg-surface-low p-4 sm:p-5 space-y-4">
+            <m3-text-field
+              variant="outlined"
+              label="Nombre de la prenda *"
+              placeholder="Ej: Casaca Bomber Minimalista"
+              leadingIcon="checkroom"
+              [value]="productName()"
+              (valueChange)="productName.set($event)"
+            />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <m3-text-field
+                variant="outlined"
+                label="Marca comercial"
+                placeholder="Ej: DENRAF / VOLCAT"
+                leadingIcon="sell"
+                [value]="productBrand()"
+                (valueChange)="productBrand.set($event)"
+              />
+
+              <m3-text-field
+                variant="outlined"
+                type="number"
+                label="Stock mínimo de alerta"
+                placeholder="5"
+                leadingIcon="notification_important"
+                [value]="minStock().toString()"
+                (valueChange)="updateMinStock($event)"
+              />
             </div>
 
-            <div class="grid grid-cols-2 gap-6">
-              <div class="space-y-2">
-                <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-stone-400">
-                  Marca Comercial
-                </app-ui-label>
-                <app-ui-input
-                  [value]="productBrand()"
-                  (valueChange)="productBrand.set($event)"
-                  placeholder="Ej: VOLCAT"
-                  class="bg-white dark:bg-stone-900 shadow-xs border-stone-200/60 dark:border-stone-800/60 rounded-2xl"
-                ></app-ui-input>
+            <div class="flex items-end gap-2">
+              <div class="flex-1">
+                <m3-text-field
+                  variant="outlined"
+                  label="Código de barras / SKU"
+                  placeholder="Escanea o genera automáticamente"
+                  leadingIcon="qr_code_2"
+                  [value]="productBarcode()"
+                  (valueChange)="productBarcode.set($event)"
+                />
               </div>
-              <div class="space-y-2">
-                <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-stone-400 flex items-center justify-between gap-3">
-                  <span>Código de Barras</span>
-                  <button
-                    type="button"
-                    (click)="generateBarcode()"
-                    class="text-stone-900 dark:text-white underline underline-offset-4 decoration-stone-300 hover:decoration-stone-900 transition-colors"
-                  >
-                    Generar
-                  </button>
-                </app-ui-label>
-                <div class="flex gap-2">
-                  <app-ui-input
-                    [value]="productBarcode()"
-                    (valueChange)="productBarcode.set($event)"
-                    placeholder="Scan o texto..."
-                    class="bg-white dark:bg-stone-900 shadow-xs border-stone-200/60 dark:border-stone-800/60 rounded-2xl flex-1 font-mono text-sm font-bold"
-                  ></app-ui-input>
-                  <div class="h-10 w-10 shrink-0 bg-stone-900 dark:bg-white text-white dark:text-stone-900 rounded-xl flex items-center justify-center shadow-md">
-                    <span class="material-symbols-outlined text-lg">qr_code_scanner</span>
-                  </div>
-                </div>
-              </div>
+              <m3-button
+                variant="tonal"
+                size="md"
+                icon="auto_awesome"
+                customClass="shrink-0 mb-0.5"
+                (action)="generateBarcode()"
+              >
+                Generar
+              </m3-button>
             </div>
+          </div>
 
-            <div class="space-y-3 pt-2">
-              <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-stone-400">
-                Categoría
-              </app-ui-label>
-              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                @for (cat of categories; track cat) {
-                  <button
-                    type="button"
-                    (click)="productCategory.set(cat)"
-                    class="flex flex-col items-center justify-center gap-2 py-4 px-2 rounded-[1.25rem] border transition-all duration-300 cursor-pointer"
-                    [ngClass]="
-                      productCategory() === cat
-                        ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 border-stone-900 dark:border-stone-100 shadow-md scale-[1.02]'
-                        : 'bg-white dark:bg-stone-900/40 text-stone-500 dark:text-stone-400 border-stone-200/80 dark:border-stone-800/80 hover:border-stone-400 dark:hover:border-stone-600 hover:bg-stone-50 dark:hover:bg-stone-800/80'
-                    "
-                  >
-                    <span class="material-symbols-outlined text-[22px]">{{ getCategoryIcon(cat) }}</span>
-                    <span class="text-[9px] font-black uppercase tracking-widest leading-none">{{ cat }}</span>
-                  </button>
-                }
-              </div>
+          <div class="rounded-m3-xl bg-surface-low p-4 space-y-2.5">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-muted">Categoría</p>
+            <div class="flex flex-wrap gap-1.5">
+              @for (cat of categories; track cat) {
+                <m3-chip
+                  type="filter"
+                  [icon]="getCategoryIcon(cat)"
+                  [selected]="productCategory() === cat"
+                  (action)="productCategory.set(cat)"
+                >
+                  {{ cat }}
+                </m3-chip>
+              }
             </div>
           </div>
         </div>
       </div>
     }
 
+    <!-- STEP 2: TALLAS Y COLORES -->
     @if (activeModalTab() === 'VARIANTS') {
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in zoom-in-95 duration-200 pt-2">
-        <div class="lg:col-span-5 flex flex-col gap-6">
-          <div class="p-6 md:p-8 bg-stone-100/50 dark:bg-stone-900/20 border border-stone-100 dark:border-stone-800/60 rounded-[2.5rem] space-y-5">
+      <div [class]="'grid grid-cols-1 lg:grid-cols-12 gap-4 ' + stepMotionClass()">
+        <!-- Left: Size & Color Pickers -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="rounded-m3-xl bg-surface-low p-4 space-y-3">
             <div class="flex items-center justify-between">
-              <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-stone-400">
-                Tallas disponibles
-              </app-ui-label>
-              <span class="text-[9px] font-bold text-stone-500 bg-white dark:bg-stone-800/80 border border-stone-200/60 dark:border-stone-700/60 shadow-xs px-2.5 py-1 rounded-lg">
-                {{ activeSizes().length }} Activas
+              <p class="text-[11px] font-bold uppercase tracking-wider text-muted">1. Tallas activas</p>
+              <span class="text-[11px] font-semibold text-primary tabular-nums">
+                {{ activeSizes().length }} {{ activeSizes().length === 1 ? 'talla' : 'tallas' }}
               </span>
             </div>
-            <div class="flex flex-wrap gap-2.5">
+            <div class="flex flex-wrap gap-1.5">
               @for (size of availableSizes; track size) {
-                <button
-                  type="button"
-                  (click)="activeSizes().includes(size) ? removeSize(size) : addSize(size)"
-                  class="h-12 w-12 rounded-[1rem] border text-xs font-black transition-all duration-300 relative cursor-pointer flex items-center justify-center outline-hidden"
-                  [ngClass]="
-                    activeSizes().includes(size)
-                      ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 border-stone-900 dark:border-stone-100 shadow-md scale-[1.05] z-10'
-                      : 'bg-white dark:bg-stone-900/40 text-stone-400 border-stone-200/80 dark:border-stone-800/80 hover:border-stone-400 hover:text-stone-900 dark:hover:text-white dark:hover:border-stone-500 hover:bg-stone-50 dark:hover:bg-stone-800/80'
-                  "
+                <m3-chip
+                  type="filter"
+                  [selected]="activeSizes().includes(size)"
+                  [count]="activeSizes().includes(size) ? countVariantsBySize(size) : null"
+                  (action)="activeSizes().includes(size) ? removeSize(size) : addSize(size)"
                 >
                   {{ size }}
-                  @if (activeSizes().includes(size)) {
-                    <span class="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] bg-teal-500 rounded-full text-[9px] text-white flex items-center justify-center shadow-sm border-2 border-white dark:border-stone-900">
-                      {{ countVariantsBySize(size) }}
-                    </span>
-                  }
-                </button>
+                </m3-chip>
               }
             </div>
           </div>
 
           @if (activeSizes().length > 0) {
-            <div class="p-6 md:p-8 bg-stone-100/50 dark:bg-stone-900/20 border border-stone-100 dark:border-stone-800/60 rounded-[2.5rem] space-y-5 flex-1 flex flex-col animate-in fade-in zoom-in-95 duration-300">
-              <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-stone-400">
-                Colores para esta talla
-              </app-ui-label>
+            <div class="rounded-m3-xl bg-surface-low p-4 space-y-3">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
+                2. Colores para talla {{ activeSizeTab() }}
+              </p>
 
-              <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              <div class="flex flex-wrap gap-1.5">
                 @for (size of activeSizes(); track size) {
                   <button
                     type="button"
                     (click)="activeSizeTab.set(size)"
-                    class="px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all shrink-0 cursor-pointer border outline-hidden"
-                    [ngClass]="
+                    class="px-3 py-1 rounded-m3-full text-xs font-bold m3-transition-fast focus-ring-m3 cursor-pointer"
+                    [class]="
                       activeSizeTab() === size
-                        ? 'bg-white dark:bg-stone-800/80 text-stone-900 dark:text-white border-stone-200/80 dark:border-stone-700/80 shadow-sm'
-                        : 'bg-transparent text-stone-400 border-transparent hover:bg-stone-200/50 dark:hover:bg-stone-800/50'
+                        ? 'bg-primary text-on-primary shadow-xs'
+                        : 'bg-surface-lowest text-muted hover:text-main'
                     "
                   >
                     {{ size }}
@@ -312,257 +213,244 @@
                 }
               </div>
 
-              <div class="bg-white dark:bg-stone-900/40 p-5 rounded-[1.5rem] shadow-xs border border-stone-200/60 dark:border-stone-800/60 space-y-5 mt-auto">
-                <div class="flex flex-wrap gap-2">
-                  @for (color of availableColors; track color) {
-                    <button
-                      type="button"
-                      (click)="toggleColorForActiveSize(color)"
-                      class="px-4 py-2 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-all duration-300 cursor-pointer outline-hidden"
-                      [ngClass]="
-                        activeColors().includes(color)
-                          ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 border-stone-900 dark:border-stone-100 shadow-sm scale-[1.02]'
-                          : 'bg-stone-50 dark:bg-stone-800/40 text-stone-500 dark:text-stone-400 border-stone-200/60 dark:border-stone-700/60 hover:border-stone-400 dark:hover:border-stone-500'
-                      "
-                    >
-                      {{ color }}
-                    </button>
-                  }
-                </div>
-
-                <div class="pt-4 border-t border-stone-100 dark:border-stone-800/60 flex gap-2">
-                  <input
-                    #customColorInput
-                    type="text"
-                    placeholder="Nuevo color..."
-                    class="flex-1 h-10 px-4 text-[11px] font-bold uppercase bg-stone-50 dark:bg-stone-800/50 border border-stone-200/60 dark:border-stone-700/60 rounded-[14px] focus:ring-0 focus:border-stone-900 dark:focus:border-stone-100 outline-hidden placeholder:text-stone-400 transition-colors"
-                  />
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                @for (color of availableColors; track color) {
+                  @let isPicked = activeColors().includes(color);
                   <button
                     type="button"
-                    (click)="addColorToActiveSize(customColorInput.value); customColorInput.value = ''"
-                    class="h-10 w-10 shrink-0 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 rounded-[14px] transition-all flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 shadow-md outline-hidden"
+                    (click)="toggleColorForActiveSize(color)"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-m3-full text-xs font-semibold m3-transition-fast focus-ring-m3 cursor-pointer border"
+                    [class]="
+                      isPicked
+                        ? 'bg-primary-box/85 text-on-primary-box border-primary/50'
+                        : 'bg-surface-lowest text-muted border-outline-sub/45 hover:text-main'
+                    "
                   >
-                    <span class="material-symbols-outlined text-[18px]">add</span>
+                    <span
+                      class="h-3 w-3 rounded-full border border-black/15 shrink-0"
+                      [style.background-color]="colorSwatch(color)"
+                      aria-hidden="true"
+                    ></span>
+                    <span>{{ color }}</span>
                   </button>
-                </div>
+                }
+              </div>
+
+              <div class="flex items-center gap-2 pt-2 border-t border-outline-sub/35">
+                <input
+                  #customColorInput
+                  type="text"
+                  placeholder="Otro color (ej: Oliva)..."
+                  (keydown.enter)="$event.preventDefault(); addColorToActiveSize(customColorInput.value); customColorInput.value = ''"
+                  class="flex-1 h-9 px-3.5 rounded-m3-full bg-surface-lowest text-xs text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+                <m3-button
+                  variant="tonal"
+                  size="sm"
+                  [iconOnly]="true"
+                  icon="add"
+                  ariaLabel="Agregar color personalizado"
+                  (action)="addColorToActiveSize(customColorInput.value); customColorInput.value = ''"
+                />
               </div>
             </div>
           }
         </div>
 
-        <div class="lg:col-span-7 flex flex-col gap-6">
-          <div class="flex items-center justify-between px-2 pt-1">
-            <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-stone-400">
-              ¿Cuántos tienes en stock?
-            </app-ui-label>
-            <span class="text-[10px] font-black text-stone-900 dark:text-white uppercase tracking-widest bg-stone-100 dark:bg-stone-800/80 px-3 py-1.5 rounded-lg border border-stone-200/60 dark:border-stone-700/60 shadow-xs">
-              Total: {{ totalStock() }} und.
+        <!-- Right: Stock Quantities per Variant -->
+        <div class="lg:col-span-7 rounded-m3-xl bg-surface-low p-4 flex flex-col gap-3 max-h-[380px]">
+          <div class="flex items-center justify-between shrink-0">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
+              3. Stock por variante
+            </p>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-primary-box/80 text-on-primary-box text-xs font-bold tabular-nums">
+              Total: {{ totalStock() }} uds.
             </span>
           </div>
 
-          @if (variants().length > 0) {
-            <div class="bg-stone-100/50 dark:bg-stone-900/20 border border-stone-100 dark:border-stone-800/60 rounded-[2.5rem] overflow-hidden flex flex-col flex-1 max-h-[500px]">
-              <div class="flex-1 overflow-y-auto no-scrollbar p-6 md:p-8 space-y-8">
-                @for (size of activeSizes(); track size) {
-                  <div class="space-y-4 animate-in fade-in duration-300">
-                    <div class="flex items-center gap-4">
-                      <span class="text-[10px] font-black uppercase tracking-widest text-stone-900 dark:text-white bg-white dark:bg-stone-800 px-4 py-1.5 rounded-full border border-stone-200/60 dark:border-stone-700/60 shadow-xs">
-                        Talla {{ size }}
-                      </span>
-                      <div class="h-px flex-1 bg-gradient-to-r from-stone-200/60 dark:from-stone-700/60 to-transparent"></div>
-                    </div>
+          <div class="flex-1 overflow-y-auto m3-scrollbar space-y-4 pr-0.5">
+            @for (size of activeSizes(); track size) {
+              <div class="space-y-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-m3-full bg-surface-high text-xs font-bold text-main">
+                    Talla {{ size }}
+                  </span>
+                  <div class="h-px flex-1 bg-outline-sub/35"></div>
+                </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      @for (variant of getVariantsBySize(size); track variant.id) {
-                        <div class="flex items-center justify-between bg-white dark:bg-stone-900/40 p-3.5 rounded-[1.5rem] border border-stone-200/60 dark:border-stone-700/50 hover:border-stone-400 dark:hover:border-stone-500 transition-colors group shadow-xs hover:shadow-sm">
-                          <div class="flex flex-col px-1">
-                            <span class="text-[9px] uppercase tracking-widest font-black text-stone-400 mb-0.5">Color</span>
-                            <span class="text-xs font-black text-stone-900 dark:text-white">{{ variant.color }}</span>
-                          </div>
-                          <div class="flex items-center gap-3">
-                            <span class="text-[9px] uppercase tracking-widest font-black text-stone-400">Stock</span>
-                            <input
-                              type="number"
-                              min="0"
-                              [value]="variant.stock"
-                              (input)="updateVariantStock(variant.id, +$any($event.target).value)"
-                              class="w-16 h-10 text-center text-sm font-black bg-stone-50 dark:bg-stone-800/80 border border-stone-200/60 dark:border-stone-700/60 rounded-xl focus:ring-0 focus:border-stone-900 dark:focus:border-stone-100 text-stone-900 dark:text-white shadow-inner transition-colors outline-hidden hover:bg-stone-100 dark:hover:bg-stone-700"
-                            />
-                          </div>
-                        </div>
-                      }
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  @for (variant of getVariantsBySize(size); track variant.id) {
+                    <div class="flex items-center justify-between gap-2 bg-surface-lowest rounded-m3-lg px-3 py-2">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span
+                          class="h-3.5 w-3.5 rounded-full border border-black/15 shrink-0"
+                          [style.background-color]="colorSwatch(variant.color)"
+                          aria-hidden="true"
+                        ></span>
+                        <span class="text-xs font-semibold text-main truncate">{{ variant.color }}</span>
+                      </div>
+
+                      <div class="flex items-center gap-1 shrink-0">
+                        <m3-button
+                          variant="text"
+                          size="sm"
+                          [iconOnly]="true"
+                          icon="remove"
+                          [disabled]="variant.stock <= 0"
+                          [ariaLabel]="'Restar stock de ' + size + ' ' + variant.color"
+                          (action)="stepVariantStock(variant.id, -1)"
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          [value]="variant.stock"
+                          (input)="updateVariantStock(variant.id, +$any($event.target).value)"
+                          [attr.aria-label]="'Stock de ' + size + ' ' + variant.color"
+                          class="w-12 h-8 text-center text-xs font-bold tabular-nums rounded-m3-sm bg-surface-low text-main focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        />
+                        <m3-button
+                          variant="text"
+                          size="sm"
+                          [iconOnly]="true"
+                          icon="add"
+                          [ariaLabel]="'Sumar stock de ' + size + ' ' + variant.color"
+                          (action)="stepVariantStock(variant.id, 1)"
+                        />
+                      </div>
                     </div>
-                  </div>
-                }
+                  }
+                </div>
               </div>
-            </div>
-          }
+            }
+          </div>
         </div>
       </div>
     }
 
+    <!-- STEP 3: PRECIOS Y MARGEN -->
     @if (activeModalTab() === 'FINANCE') {
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in zoom-in-95 duration-200 pt-2">
-        <div class="lg:col-span-5 flex flex-col gap-6">
-          <div class="p-6 md:p-8 bg-stone-100/50 dark:bg-stone-900/20 border border-stone-100 dark:border-stone-800/60 rounded-[2.5rem] flex flex-col items-center text-center relative overflow-hidden h-full justify-center">
+      <div [class]="'grid grid-cols-1 lg:grid-cols-12 gap-4 ' + stepMotionClass()">
+        <!-- Product Summary Preview -->
+        <div class="lg:col-span-5 rounded-m3-xl bg-surface-low p-5 flex flex-col items-center justify-center text-center gap-3">
+          <div class="w-28 aspect-[4/5] rounded-m3-xl overflow-hidden bg-surface-high shadow-m3-1 shrink-0">
             @if (selectedImage()) {
-              <div
-                class="absolute inset-0 opacity-20 blur-2xl z-0 scale-110"
-                [style.backgroundImage]="'url(' + selectedImage() + ')'"
-                style="background-size: cover; background-position: center"
-              ></div>
+              <img [src]="selectedImage()" [alt]="productName() || 'Prenda'" class="w-full h-full object-cover object-top" />
+            } @else {
+              <div class="w-full h-full hero-mesh-m3 grid place-items-center">
+                <span class="material-symbols-rounded text-[36px] text-primary/45" aria-hidden="true">checkroom</span>
+              </div>
             }
-
-            <div class="relative z-10 w-full flex flex-col items-center">
-              <div class="w-32 h-32 rounded-[2rem] overflow-hidden shadow-md border-4 border-white dark:border-stone-800 mb-6 bg-white dark:bg-stone-800 shrink-0">
-                @if (selectedImage()) {
-                  <img [src]="selectedImage()" class="w-full h-full object-cover" alt="" />
-                } @else {
-                  <div class="w-full h-full flex items-center justify-center bg-stone-50 dark:bg-stone-900/50">
-                    <span class="material-symbols-outlined text-4xl text-stone-300 dark:text-stone-600">inventory_2</span>
-                  </div>
-                }
-              </div>
-
-              <h3 class="text-lg font-black text-stone-900 dark:text-white leading-tight mb-2">
-                {{ productName() || 'Producto sin nombre' }}
-              </h3>
-              <div class="flex items-center gap-2 mb-8">
-                <span class="px-3 py-1 bg-white dark:bg-stone-800/80 rounded-full text-[10px] font-black uppercase tracking-widest text-stone-500 shadow-xs border border-stone-200/60 dark:border-stone-700/60">
-                  {{ productCategory() }}
-                </span>
-                <span class="px-3 py-1 bg-stone-900 dark:bg-stone-100 rounded-full text-[10px] font-black uppercase tracking-widest text-white dark:text-stone-900 shadow-xs">
-                  {{ totalStock() }} und.
-                </span>
-              </div>
-
-              <div class="w-full bg-white/80 dark:bg-stone-800/80 rounded-2xl p-4 border border-stone-200/60 dark:border-stone-700/60 text-left flex items-center justify-between shadow-xs backdrop-blur-sm">
-                <div>
-                  <p class="text-[9px] uppercase font-black tracking-widest text-stone-400 mb-0.5">Opciones cargadas</p>
-                  <p class="text-[13px] font-black text-stone-900 dark:text-white leading-none">
-                    {{ activeSizes().length }} Tallas, {{ variants().length }} Combos
-                  </p>
-                </div>
-                <div class="h-10 w-10 bg-stone-50 dark:bg-stone-900 rounded-[14px] flex items-center justify-center border border-stone-100 dark:border-stone-800 shrink-0">
-                  <span class="material-symbols-outlined text-stone-400 text-lg">style</span>
-                </div>
-              </div>
-            </div>
           </div>
+          <div class="min-w-0 w-full">
+            <h3 class="text-base font-display font-bold text-main truncate">
+              {{ productName() || 'Prenda sin nombre' }}
+            </h3>
+            <p class="text-xs text-muted mt-0.5">
+              {{ productCategory() }} · {{ activeSizes().length }} tallas · {{ variants().length }} variantes
+            </p>
+          </div>
+          <span class="inline-flex items-center gap-1 px-3 py-1 rounded-m3-full bg-primary-box/80 text-on-primary-box text-xs font-bold tabular-nums">
+            <span class="material-symbols-rounded text-[14px]" aria-hidden="true">inventory_2</span>
+            {{ totalStock() }} unidades · Mín. {{ minStock() }}
+          </span>
         </div>
 
-        <div class="lg:col-span-7 flex flex-col gap-6">
-          <div class="flex items-center justify-between px-2 pt-1">
-            <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-stone-400">
-              Precios y Márgenes
-            </app-ui-label>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div class="space-y-3 bg-stone-100/50 dark:bg-stone-900/20 p-6 rounded-[2rem] border border-stone-100 dark:border-stone-800/60 flex flex-col justify-center">
-              <app-ui-label class="text-[10px] uppercase text-stone-400 font-black tracking-widest">
-                Precio de Compra
-              </app-ui-label>
-              <div class="flex items-center gap-3 bg-white dark:bg-stone-800/80 p-4 rounded-2xl border border-stone-200/60 dark:border-stone-700/60 focus-within:border-stone-900 dark:focus-within:border-stone-100 transition-all">
-                <span class="text-stone-300 dark:text-stone-600 font-black text-2xl pl-1">S/</span>
-                <input
-                  type="number"
-                  inputmode="decimal"
-                  placeholder="0.00"
-                  [value]="costPrice()"
-                  (input)="updateCost($any($event.target).value)"
-                  class="w-full bg-transparent border-none p-0 text-3xl font-black text-stone-800 dark:text-stone-100 outline-hidden focus:ring-0"
-                />
-              </div>
+        <!-- Cost, Price & Monochromatic OKLCH Profit Hero -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="rounded-m3-xl bg-surface-low p-4">
+              <m3-text-field
+                variant="outlined"
+                type="number"
+                label="Costo de compra (S/) *"
+                placeholder="0.00"
+                leadingIcon="shopping_bag"
+                [value]="costPrice() ? costPrice().toString() : ''"
+                (valueChange)="updateCost($event)"
+              />
             </div>
-
-            <div class="space-y-3 bg-teal-50/50 dark:bg-teal-900/10 p-6 rounded-[2rem] border border-teal-100 dark:border-teal-900/30 flex flex-col justify-center">
-              <app-ui-label class="text-[10px] uppercase font-black tracking-widest text-teal-600 dark:text-teal-500">
-                Precio de Venta
-              </app-ui-label>
-              <div class="flex items-center gap-3 bg-white dark:bg-stone-800/80 p-4 rounded-2xl border border-teal-200/60 dark:border-teal-800/60 focus-within:border-teal-600 dark:focus-within:border-teal-400 transition-all">
-                <span class="text-teal-300 dark:text-teal-700 font-black text-2xl pl-1">S/</span>
-                <input
-                  type="number"
-                  inputmode="decimal"
-                  placeholder="0.00"
-                  [value]="salePrice()"
-                  (input)="updateSale($any($event.target).value)"
-                  class="w-full bg-transparent border-none p-0 text-3xl font-black text-stone-900 dark:text-white outline-hidden focus:ring-0"
-                />
-              </div>
+            <div class="rounded-m3-xl bg-surface-low p-4">
+              <m3-text-field
+                variant="outlined"
+                type="number"
+                label="Precio de venta (S/) *"
+                placeholder="0.00"
+                leadingIcon="payments"
+                [value]="salePrice() ? salePrice().toString() : ''"
+                (valueChange)="updateSale($event)"
+              />
             </div>
           </div>
 
-          <div class="relative overflow-hidden bg-stone-900 dark:bg-white p-8 md:p-10 rounded-[2.5rem] shadow-lg flex flex-col justify-center items-center text-center group mt-auto h-full min-h-[220px]">
-            <div class="flex flex-col z-10 items-center justify-center">
-              <p class="text-[11px] uppercase text-stone-400 dark:text-stone-500 font-black tracking-widest mb-3">
-                Tu ganancia limpia
+          <div class="relative rounded-m3-xl p-6 overflow-hidden text-center m3-aurora-glow product-profit-aurora">
+            <div class="m3-aurora-layer" aria-hidden="true">
+              <div class="m3-aurora-orb m3-aurora-orb-1"></div>
+              <div class="m3-aurora-orb m3-aurora-orb-2"></div>
+              <div class="m3-aurora-orb m3-aurora-orb-3"></div>
+            </div>
+            <div class="relative z-10 flex flex-col items-center gap-1.5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
+                Ganancia neta por prenda
               </p>
-              <p class="text-5xl md:text-6xl font-black text-white dark:text-stone-900 mb-6 tracking-tight">
-                + S/ {{ profit() | number : '1.2-2' }}
+              <p
+                class="text-4xl font-display font-bold tabular-nums leading-none"
+                [class]="profit() > 0 ? 'text-main' : 'text-error'"
+              >
+                {{ profit() >= 0 ? '+ ' : '' }}S/ {{ profit() | number: '1.2-2' }}
               </p>
-              <div class="flex items-center gap-2 bg-white/10 dark:bg-stone-900/10 px-5 py-2.5 rounded-full border border-white/20 dark:border-stone-900/20 backdrop-blur-md">
-                <span class="material-symbols-outlined text-[16px] text-teal-400 dark:text-teal-600">trending_up</span>
-                <span class="text-xs font-black text-white dark:text-stone-900 uppercase tracking-widest">
-                  {{ margin() }}% Margen
+              <span
+                class="mt-1 inline-flex items-center gap-1 px-3 py-1 rounded-m3-full text-xs font-bold tabular-nums"
+                [class]="profit() > 0 ? 'bg-success-box/85 text-on-success-box' : 'bg-error-box/85 text-on-error-box'"
+              >
+                <span class="material-symbols-rounded text-[15px]" aria-hidden="true">
+                  {{ profit() > 0 ? 'trending_up' : 'warning' }}
                 </span>
-              </div>
+                <span>{{ profit() > 0 ? margin() + '% margen' : 'El precio debe superar el costo' }}</span>
+              </span>
             </div>
-            <div class="absolute -left-20 -bottom-20 w-64 h-64 bg-teal-500/20 rounded-full blur-[80px]"></div>
           </div>
         </div>
       </div>
     }
   </div>
 
-  <!-- Footer Action Bar -->
-  <div class="sticky bottom-0 left-0 right-0 bg-white dark:bg-stone-950 border-t border-stone-200/80 dark:border-stone-800/80 pt-5 pb-0 -mx-8 -mb-8 mt-8 z-20 px-8">
-    <div class="flex items-center justify-between gap-4 max-w-lg mx-auto w-full">
-      <button
-        type="button"
-        (click)="
-          activeModalTab() === 'INFO'
-            ? closed.emit()
-            : activeModalTab() === 'VARIANTS'
-              ? activeModalTab.set('INFO')
-              : activeModalTab.set('VARIANTS')
-        "
-        class="h-12 px-6 flex items-center justify-center rounded-[1rem] text-[11px] font-black uppercase tracking-widest transition-all cursor-pointer outline-hidden gap-2 bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-stone-900 dark:bg-stone-900 dark:hover:bg-stone-800 dark:text-stone-400 dark:hover:text-white"
-      >
-        <span class="material-symbols-outlined text-[16px]">
-          {{ activeModalTab() === 'INFO' ? 'close' : 'arrow_back' }}
-        </span>
-        {{ activeModalTab() === 'INFO' ? 'Salir' : 'Volver' }}
-      </button>
+  <!-- Wizard Footer Navigation -->
+  <div dialog-actions class="flex items-center justify-between gap-2 w-full">
+    <m3-button
+      variant="text"
+      size="sm"
+      [icon]="activeModalTab() === 'INFO' ? 'close' : 'arrow_back'"
+      (action)="
+        activeModalTab() === 'INFO'
+          ? closed.emit()
+          : onStepChange(activeModalTab() === 'VARIANTS' ? 'INFO' : 'VARIANTS')
+      "
+    >
+      {{ activeModalTab() === 'INFO' ? 'Cancelar' : 'Anterior' }}
+    </m3-button>
 
-      @if (activeModalTab() === 'FINANCE') {
-        <button
-          type="button"
-          [disabled]="!isFormValid() || isUploadingImage()"
-          (click)="saveProduct()"
-          class="flex-1 h-12 rounded-[1rem] text-[11px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 outline-hidden"
-          [ngClass]="
-            isFormValid() && !isUploadingImage()
-              ? 'bg-emerald-500 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white cursor-pointer shadow-xs hover:shadow-sm'
-              : 'bg-stone-50 dark:bg-stone-900/50 text-stone-400 dark:text-stone-600 cursor-not-allowed border border-stone-200 dark:border-stone-800'
-          "
+    <div class="flex items-center gap-2">
+      @if (activeModalTab() !== 'FINANCE') {
+        <m3-button
+          variant="filled"
+          size="sm"
+          icon="arrow_forward"
+          (action)="onStepChange(activeModalTab() === 'INFO' ? 'VARIANTS' : 'FINANCE')"
         >
-          <span class="material-symbols-outlined text-[18px]">
-            {{ editingProduct() ? 'update' : 'check_circle' }}
-          </span>
-          {{ editingProduct() ? 'Actualizar Producto' : 'Guardar y terminar' }}
-        </button>
+          Siguiente
+        </m3-button>
       } @else {
-        <button
-          type="button"
-          (click)="activeModalTab() === 'INFO' ? activeModalTab.set('VARIANTS') : activeModalTab.set('FINANCE')"
-          class="flex-1 h-12 rounded-[1rem] text-[11px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 outline-hidden bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-white cursor-pointer shadow-xs hover:shadow-sm"
+        <m3-button
+          variant="filled"
+          size="sm"
+          [icon]="editingProduct() ? 'save' : 'check_circle'"
+          [disabled]="!isFormValid() || isUploadingImage()"
+          [loading]="isUploadingImage()"
+          (action)="saveProduct()"
         >
-          Siguiente paso
-          <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-        </button>
+          {{ editingProduct() ? 'Guardar cambios' : 'Crear prenda' }}
+        </m3-button>
       }
     </div>
   </div>
-</app-ui-animated-dialog>
+</m3-dialog>

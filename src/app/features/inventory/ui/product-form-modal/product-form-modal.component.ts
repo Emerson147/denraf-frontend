@@ -13,11 +13,12 @@ import { Product, ProductVariant } from '../../../../core/models';
 import { CloudinaryService } from '../../../../core/services/cloudinary.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { calculateMarginPercent, calculateProfit } from '../../../../core/domain/money.rules';
-import {
-  UiAnimatedDialogComponent,
-  UiInputComponent,
-  UiLabelComponent,
-} from '../../../../shared/ui';
+import { M3DialogComponent } from '../../../../shared/components/dialog/dialog.component';
+import { M3ButtonComponent } from '../../../../shared/components/button/button.component';
+import { M3TabsComponent, M3TabItem } from '../../../../shared/components/tabs/tabs.component';
+import { M3TextFieldComponent } from '../../../../shared/components/text-field/text-field.component';
+import { M3ChipComponent } from '../../../../shared/components/chip/chip.component';
+import { M3LinearProgressComponent } from '../../../../shared/components/progress/linear-progress.component';
 import {
   AVAILABLE_COLORS,
   AVAILABLE_SIZES,
@@ -25,6 +26,7 @@ import {
   extractUniqueSizesAndColors,
   getCategoryIcon,
   isProductFormValid,
+  resolveColorSwatch,
 } from '../../domain/product.rules';
 
 export interface ProductSavePayload {
@@ -32,28 +34,77 @@ export interface ProductSavePayload {
   data: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>;
 }
 
+export type ProductFormStep = 'INFO' | 'VARIANTS' | 'FINANCE';
+
+/**
+ * M3 Expressive 3-Step Garment Product Wizard (<m3-dialog variant="expressive" size="xl">).
+ * Supports portrait 4:5 photo drag-and-drop with Cloudinary progress bar, canonical Size × Color
+ * stock matrix with real swatches, configurable minStock alert threshold, and live margin card.
+ */
 @Component({
   selector: 'app-product-form-modal',
   standalone: true,
-  imports: [CommonModule, UiAnimatedDialogComponent, UiInputComponent, UiLabelComponent],
+  imports: [
+    CommonModule,
+    M3DialogComponent,
+    M3ButtonComponent,
+    M3TabsComponent,
+    M3TextFieldComponent,
+    M3ChipComponent,
+    M3LinearProgressComponent,
+  ],
   templateUrl: './product-form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      :host ::ng-deep dialog.m3-dialog.product-wizard-dialog {
+        width: min(820px, calc(100vw - 1.5rem));
+        border: none;
+      }
+
+      .product-profit-aurora {
+        background-color: var(--md-sys-color-surface-container-low);
+        background-image: linear-gradient(
+          135deg,
+          color-mix(in oklch, var(--md-sys-color-primary-container) 78%, var(--md-sys-color-surface)) 0%,
+          color-mix(in oklch, var(--md-sys-color-primary-container) 42%, var(--md-sys-color-surface-container-low)) 55%,
+          color-mix(in oklch, var(--md-sys-color-primary-container) 68%, var(--md-sys-color-surface-container)) 100%
+        );
+        --m3-aurora-opacity-low: 0.56;
+        --m3-aurora-opacity-high: 0.84;
+      }
+
+      .product-profit-aurora .m3-aurora-orb-1 {
+        --m3-orb-color: oklch(68% 0.16 var(--seed-hue) / 0.36);
+      }
+
+      .product-profit-aurora .m3-aurora-orb-2 {
+        --m3-orb-color: oklch(80% 0.12 var(--seed-hue) / 0.30);
+      }
+
+      .product-profit-aurora .m3-aurora-orb-3 {
+        --m3-orb-color: oklch(54% 0.14 var(--seed-hue) / 0.24);
+      }
+    `,
+  ],
 })
 export class ProductFormModalComponent {
-  private cloudinary = inject(CloudinaryService);
-  private toast = inject(ToastService);
+  private readonly cloudinary = inject(CloudinaryService);
+  private readonly toast = inject(ToastService);
 
-  isOpen = input.required<boolean>();
-  editingProduct = input<Product | null>(null);
+  readonly isOpen = input.required<boolean>();
+  readonly editingProduct = input<Product | null>(null);
+  readonly viewTransitionName = input<string | null>(null);
 
-  closed = output<void>();
-  saved = output<ProductSavePayload>();
+  readonly closed = output<void>();
+  readonly saved = output<ProductSavePayload>();
 
   readonly categories = PRODUCT_CATEGORIES;
   readonly availableSizes = AVAILABLE_SIZES;
   readonly availableColors = AVAILABLE_COLORS;
 
-  readonly activeModalTab = signal<'INFO' | 'VARIANTS' | 'FINANCE'>('INFO');
+  readonly activeModalTab = signal<ProductFormStep>('INFO');
+  readonly stepDirection = signal<'initial' | 'forward' | 'backward'>('initial');
   readonly isUploadingImage = signal(false);
   readonly uploadProgress = signal(0);
   readonly selectedFile = signal<File | null>(null);
@@ -64,6 +115,7 @@ export class ProductFormModalComponent {
   readonly productCategory = signal('General');
   readonly productBrand = signal('');
   readonly productBarcode = signal('');
+  readonly minStock = signal(5);
   readonly costPrice = signal(0);
   readonly salePrice = signal(0);
   readonly selectedImage = signal<string | null>(null);
@@ -71,8 +123,37 @@ export class ProductFormModalComponent {
   readonly activeSizeTab = signal<string>('S');
 
   readonly modalTitle = computed(() =>
-    this.editingProduct() ? 'Editar Producto' : 'Nuevo Producto'
+    this.editingProduct() ? 'Editar prenda' : 'Nueva prenda'
   );
+
+  readonly modalSubtitle = computed(() => {
+    switch (this.activeModalTab()) {
+      case 'INFO':
+        return 'Identidad visual, categoría y código de barras';
+      case 'VARIANTS':
+        return 'Matriz de tallas, colores y stock inicial';
+      case 'FINANCE':
+        return 'Costos, precio al público y rentabilidad';
+    }
+  });
+
+  readonly stepTabs = computed<M3TabItem[]>(() => [
+    { id: 'INFO', label: '1. Identidad', icon: 'checkroom' },
+    {
+      id: 'VARIANTS',
+      label: '2. Tallas y Colores',
+      icon: 'tune',
+      badge: this.totalStock(),
+    },
+    { id: 'FINANCE', label: '3. Precios', icon: 'payments' },
+  ]);
+
+  readonly stepMotionClass = computed(() => {
+    const dir = this.stepDirection();
+    if (dir === 'forward') return 'm3-anim-forward-in';
+    if (dir === 'backward') return 'm3-anim-backward-in';
+    return '';
+  });
 
   readonly activeSizes = computed(() => Array.from(new Set(this.variants().map((v) => v.size))));
 
@@ -105,6 +186,7 @@ export class ProductFormModalComponent {
       if (!this.isOpen()) return;
       const product = this.editingProduct();
       this.activeModalTab.set('INFO');
+      this.stepDirection.set('initial');
       this.selectedFile.set(null);
 
       if (product) {
@@ -112,6 +194,7 @@ export class ProductFormModalComponent {
         this.productBrand.set(product.brand || '');
         this.productBarcode.set(product.barcode || '');
         this.productCategory.set(product.category);
+        this.minStock.set(product.minStock ?? 5);
         this.costPrice.set(product.cost);
         this.salePrice.set(product.price);
         this.selectedImage.set(product.image || null);
@@ -142,6 +225,7 @@ export class ProductFormModalComponent {
     this.productBrand.set('');
     this.productBarcode.set('');
     this.productCategory.set('General');
+    this.minStock.set(5);
     this.costPrice.set(0);
     this.salePrice.set(0);
     this.activeSizeTab.set('S');
@@ -152,16 +236,33 @@ export class ProductFormModalComponent {
     ]);
   }
 
+  onStepChange(nextId: string): void {
+    const order: ProductFormStep[] = ['INFO', 'VARIANTS', 'FINANCE'];
+    const currentIdx = order.indexOf(this.activeModalTab());
+    const nextStep = nextId as ProductFormStep;
+    const nextIdx = order.indexOf(nextStep);
+    if (nextIdx === -1 || nextIdx === currentIdx) return;
+    this.stepDirection.set(nextIdx > currentIdx ? 'forward' : 'backward');
+    this.activeModalTab.set(nextStep);
+  }
+
   generateBarcode(): void {
-    this.productBarcode.set(`BAR-${Math.floor(Math.random() * 1000000)}`);
+    this.productBarcode.set(`BAR-${Math.floor(100000 + Math.random() * 900000)}`);
+  }
+
+  updateMinStock(val: string): void {
+    const parsed = Number.parseInt(val, 10);
+    this.minStock.set(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
   }
 
   updateCost(val: string): void {
-    this.costPrice.set(parseFloat(val) || 0);
+    const parsed = Number.parseFloat(val);
+    this.costPrice.set(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
   }
 
   updateSale(val: string): void {
-    this.salePrice.set(parseFloat(val) || 0);
+    const parsed = Number.parseFloat(val);
+    this.salePrice.set(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
   }
 
   addSize(size: string): void {
@@ -195,7 +296,7 @@ export class ProductFormModalComponent {
     if (!color) return;
     const activeSize = this.activeSizeTab();
     const current = this.variants();
-    if (!current.some((v) => v.size === activeSize && v.color === color)) {
+    if (!current.some((v) => v.size === activeSize && v.color.toLowerCase() === color.toLowerCase())) {
       this.variants.set([
         ...current,
         { id: crypto.randomUUID(), size: activeSize, color, stock: 0, barcode: '' },
@@ -218,8 +319,15 @@ export class ProductFormModalComponent {
   }
 
   updateVariantStock(variantId: string, stock: number): void {
+    const safe = Number.isFinite(stock) ? Math.max(0, Math.floor(stock)) : 0;
     this.variants.update((list) =>
-      list.map((v) => (v.id === variantId ? { ...v, stock: Math.max(0, stock) } : v))
+      list.map((v) => (v.id === variantId ? { ...v, stock: safe } : v))
+    );
+  }
+
+  stepVariantStock(variantId: string, delta: number): void {
+    this.variants.update((list) =>
+      list.map((v) => (v.id === variantId ? { ...v, stock: Math.max(0, v.stock + delta) } : v))
     );
   }
 
@@ -233,6 +341,10 @@ export class ProductFormModalComponent {
 
   getCategoryIcon(category: string): string {
     return getCategoryIcon(category);
+  }
+
+  colorSwatch(color: string): string {
+    return resolveColorSwatch(color);
   }
 
   onDragOver(event: DragEvent): void {
@@ -275,7 +387,7 @@ export class ProductFormModalComponent {
 
   async saveProduct(): Promise<void> {
     if (!this.isFormValid()) {
-      this.toast.warning('Completa todos los campos y verifica que el precio supere al costo.');
+      this.toast.warning('Completa el nombre y verifica que el precio de venta supere al costo.');
       return;
     }
 
@@ -309,11 +421,11 @@ export class ProductFormModalComponent {
       data: {
         name: this.productName().trim(),
         category: this.productCategory(),
-        brand: this.productBrand().trim() || 'DENFAR',
+        brand: this.productBrand().trim() || 'DENRAF',
         price: this.salePrice(),
         cost: this.costPrice(),
         stock: this.totalStock(),
-        minStock: this.editingProduct()?.minStock ?? 5,
+        minStock: this.minStock(),
         sizes,
         colors,
         variants: allVariants,

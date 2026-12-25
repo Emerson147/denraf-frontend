@@ -472,6 +472,7 @@ export class UiExportMenuComponent {
           
           let reportTitle = 'Reporte Ejecutivo';
           if (this.type === 'sales') reportTitle = 'Historial de Ventas';
+          if (this.type === 'inventory') reportTitle = 'Inventario de Productos';
           if (this.type === 'dashboard') reportTitle = 'Dashboard Analítico';
           if (this.type === 'reports') reportTitle = 'Reporte Empresarial';
 

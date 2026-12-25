@@ -1,0 +1,144 @@
+# Documentación de Ingeniería — Fase 2B: Migración de Módulos Operativos a Material 3 Expressive (`denraf-frontend`)
+
+> Documento técnico de referencia y estudio mediante ingeniería inversa para la **Fase 2B (Migración incremental de módulos de negocio a M3 Expressive)**.
+>
+> **Estado actual:** Fase 2B.1 (**Dashboard + Primitivos Compartidos + Gráficos OKLCH Reactivos**) completada sobre la rama `feat/refactoring-dashboard`.
+
+---
+
+## 1. Alcance de Fase 2B.1 — Dashboard y Primitivos Compartidos
+
+| Artefacto | Responsabilidad / Mejora Principal | Ruta |
+|---|---|---|
+| **Encabezado Compartido M3** | Migración de `stone-*` y `material-symbols-outlined` a tokens OKLCH, `material-symbols-rounded`, badge `bg-primary-box/75` e input `compact` sin romper vistas legacy | `src/app/shared/ui/ui-page-header/ui-page-header.component.ts` |
+| **Selector de Período M3** | Reconstruido con `<m3-button-group variant="connected">`, fix de bug UTC mediante `toLocalDateString`, popover de rango con `ClickOutsideDirective`, clamping `fin >= inicio` y emisión única en botón `Aplicar` | `src/app/shared/ui/period-selector/period-selector.component.ts` |
+| **Skeleton Tonal M3** | Reemplazo de bloques `stone-*` por superficies tonales `bg-surface-low` / `bg-surface-high` compatibles con cualquier paleta OKLCH y modo oscuro | `src/app/shared/ui/ui-skeleton/ui-skeleton.component.ts` |
+| **Motor de Gráficos OKLCH** | `ApexChartConfigService` resuelve tokens CSS OKLCH (`--md-sys-color-primary`, `--md-sys-color-tertiary`, `--md-sys-color-outline-variant`) a `#rrggbb` vía canvas 2D (compatible con los helpers internos de gradiente de ApexCharts) y reacciona a `currentHue`, `seedChroma` y `settledDarkMode` | `src/app/core/services/apex-chart-config.service.ts` |
+| **Resiliencia del Dashboard** | Señal `error` + método `refresh()` preservando la última consulta (`periodo`, `fechaInicio`, `fechaFin`) | `src/app/core/services/dashboard.service.ts` |
+| **Tabs M3 con Glider GPU** | `.m3-tablist` con fondo transparente para heredar superficies tonales (`surface-low`, `surface-high`), indicador activo deslizante `.m3-tab-glider` en GPU (`translate3d` + `ResizeObserver`) y fallback accesible para reduced motion | `src/app/shared/components/tabs/tabs.component.ts`, `src/styles/_tabs.css` |
+| **Dashboard Bento M3 Expressive** | Eliminación de ~70 líneas muertas (`exportData`, `searchQuery`, pipes no usados), composición 100% sobre el kit M3 (`<m3-card variant="filled">` sin bordes en todos los bloques y KPIs interactivos, `<m3-chip type="filter">` con contadores en transacciones, `<m3-tabs variant="secondary">` con badge vivo de stock bajo y transición direccional Shared-Axis X `m3-anim-forward-in` / `m3-anim-backward-in`, `<m3-linear-progress [wavy]="true">` al recargar y barras proporcionales en Top, `<m3-circular-progress [wavy]="true">` para confianza real `0/30/60/90%`, `<m3-loading-indicator>` en carga inicial y `<m3-fab>` móvil para acceso rápido a POS) | `src/app/features/dashboard/dashboard-page.component.*` |
+
+---
+
+## 2. Casos de Uso — Fase 2B.1 (Dashboard)
+
+### CU-210: Consulta de Métricas Comerciales por Período sin Desfase UTC
+- **Actor:** Administrador en `/dashboard`.
+- **Flujo Principal:**
+  1. Al montar `DashboardPageComponent`, se solicita `dashboardService.fetchDashboardData('semana')`.
+  2. El usuario puede alternar entre `Hoy`, `Semana` y `Mes` usando `<m3-button-group variant="connected">`, o abrir el calendario personalizado (`calendar_month`).
+  3. `PeriodSelectorComponent` inicializa las fechas con `toLocalDateString(new Date())` (evitando el salto de día UTC después de las 19:00 PET), garantiza `customEndDate >= customStartDate` y emite un único evento `periodChange` al presionar `Aplicar`.
+  4. Durante la recarga sobre datos existentes, una barra `<m3-linear-progress size="sm">` en el borde superior del gráfico indica actividad sin ocultar los KPIs actuales.
+- **Flujo Alternativo (Error de red):** Si falla la consulta sin datos previos en caché, se renderiza un panel `role="alert"` con acción `Reintentar` conectada a `dashboardService.refresh()`.
+
+### CU-211: Visualización de Tendencias Sincronizada con la Semilla OKLCH
+- **Actor:** Administrador cambiando tema claro/oscuro o semilla OKLCH.
+- **Flujo Principal:**
+  1. `ApexChartConfigService.getColors()` y `getBaseConfig()` leen las señales `currentHue()`, `seedChroma()` y `settledDarkMode()` de `ThemeService`.
+  2. `resolveCssColor()` traduce las variables CSS OKLCH calculadas en el DOM a formato `#rrggbb` mediante un contexto 2D de `1×1 px` (con fallback seguro para entornos sin canvas como tests headless).
+  3. El gráfico de área actualiza su trazo y gradiente al color primario activo tras finalizar el reveal circular de tema, evitando reconstrucciones SVG durante la animación de cambio de tema.
+
+### CU-212: Análisis Rápido por Pestañas M3 (`Top | Stock | Predicción`) y Acciones Directas
+- **Actor:** Administrador inspeccionando el bloque inferior de Insights.
+- **Flujo Principal:**
+  1. `<m3-tabs variant="secondary">` expone navegación por teclado (flechas, `Home`, `End`) y un badge reactivo en `Stock` cuando `productosStockBajo.length > 0`.
+  2. **Top:** Renderiza barras proporcionales relativas al producto líder (`productSharePercent()`).
+  3. **Stock:** Resalta alertas de reposición con acceso directo a `/inventario/productos`.
+  4. **Predicción:** Traduce la confianza (`high → Alta 90%`, `medium → Media 60%`, `low → Baja 30%`, sin ingresos → `Sin historial 0%`) sobre `<m3-linear-progress [value]="...">`.
+
+---
+
+## 3. Diagrama de Clases y Flujo de Datos (Dashboard)
+
+```mermaid
+classDiagram
+  class DashboardPageComponent {
+    +Signal~DashboardResponse|null~ dashboardData
+    +Signal~boolean~ isLoading
+    +Signal~string|null~ error
+    +Signal~string~ activePeriodLabel
+    +Signal~string~ activeDashboardTab
+    +Signal~M3TabItem[]~ insightTabs
+    +Signal~ConfidenceViewModel~ projectionConfidence
+    +Signal~ApexOptions~ weeklyChartOptions
+    +onPeriodChange(period) void
+    +refreshDashboard() void
+  }
+
+  class DashboardService {
+    +Signal~DashboardResponse|null~ dashboardData
+    +Signal~boolean~ isLoading
+    +Signal~string|null~ error
+    +fetchDashboardData(periodo, start, end) Promise~void~
+    +refresh() Promise~void~
+  }
+
+  class ApexChartConfigService {
+    -resolveCssColor(varName, fallbackHex) string
+    +getBaseConfig() Partial~ApexOptions~
+    +getColors() ChartPalette
+    +getAreaChartConfig(options) ApexOptions
+  }
+
+  class PeriodSelectorComponent {
+    +Signal~PeriodOption~ selectedPeriod
+    +Signal~string~ customStartDate
+    +Signal~string~ customEndDate
+    +output~Period~ periodChange
+    +applyCustomRange() void
+  }
+
+  class ThemeService {
+    +Signal~number~ currentHue
+    +Signal~number~ seedChroma
+    +Signal~boolean~ settledDarkMode
+  }
+
+  DashboardPageComponent --> DashboardService : carga y refresca KPIs
+  DashboardPageComponent --> ApexChartConfigService : genera ApexOptions reactivo
+  DashboardPageComponent ..> PeriodSelectorComponent : escucha periodChange
+  ApexChartConfigService --> ThemeService : lee semilla OKLCH y settledDarkMode
+```
+
+---
+
+## 4. Registro de Decisiones de Arquitectura (ADRs)
+
+### ADR-19: Puente Canvas 2D (`OKLCH → #rrggbb`) para Compatibilidad de ApexCharts con Temas Dinámicos
+- **Contexto:** `ApexChartConfigService` usaba un `#a8a29e` estático porque los helpers internos de gradientes/opacidad de ApexCharts esperan cadenas `#hex` o `rgb(...)` y pueden fallar al recibir `oklch(...)` directamente.
+- **Decisión:** Resolver las variables computadas `--md-sys-color-*` del DOM mediante un `<canvas>` de `1×1` reutilizable (`resolveCssColor()`), con fallback `#hex` determinista para SSR/Vitest, reactivo a `currentHue`, `seedChroma` y `settledDarkMode`.
+- **Consecuencias:** Todos los gráficos del sistema heredan automáticamente la paleta OKLCH elegida por el usuario sin añadir librerías de conversión de color ni reconstruir SVGs durante la animación circular de tema.
+
+### ADR-20: Emisión Confirmada y Clamping Local en `PeriodSelectorComponent`
+- **Contexto:** El selector anterior usaba `new Date().toISOString().split('T')[0]` (error de fecha UTC tras las 19:00 PET) y disparaba peticiones HTTP parciales en cada `change` de inicio o fin sin cerrar al hacer clic afuera.
+- **Decisión:** Migrar a `toLocalDateString()`, aplicar `ClickOutsideDirective`, forzar invariante `customEndDate >= customStartDate` y emitir `periodChange` únicamente al confirmar con `Aplicar`.
+- **Consecuencias:** Cero peticiones HTTP duplicadas al elegir un rango personalizado y fechas consistentes con la zona horaria real de la tienda.
+
+---
+
+## 5. Resultados de Verificación (Fase 2B.1)
+
+### 5.1 Build de producción (`npm run build`)
+
+| Métrica | Cierre Fase 2A | Fase 2B.1 (Dashboard) | Observación |
+|---|---|---|---|
+| **Initial Raw Size** | `852.47 kB` | `845.02 kB` | `-7.45 kB` raw al consolidar primitivos compartidos |
+| **Initial Estimated Transfer** | `170.01 kB` | `168.02 kB` | `-1.99 kB` comprimidos |
+| **Lazy chunk `dashboard-page-component`** | — | `46.50 kB` (`12.01 kB` transfer) | Incluye Bento M3, `<m3-card>`, `<m3-chip>`, `<m3-tabs>` con glider GPU, `<m3-linear-progress>`, `<m3-circular-progress>`, `<m3-loading-indicator>` y `<m3-fab>` |
+| **Errores / Warnings nuevos** | `0` | `0` | Sin avisos de presupuesto CSS ni de compilación |
+
+### 5.2 Suite de pruebas unitarias (`npx ng test --watch=false`)
+
+| Grupo de Pruebas | Archivos | Tests | Resultado |
+|---|---|---|---|
+| **Base Fase 0 + 1 + 2A (Dominio, Shell, Kit M3)** | 28 | 160 | 160/160 PASS |
+| **Nuevos Tests Fase 2B.1 (`dashboard-page.component.spec.ts` + `period-selector.component.spec.ts`)** | 2 | 7 | 7/7 PASS |
+| **TOTAL VERIFICADO** | **30** | **167** | **167/167 PASS** |
+
+---
+
+## 6. Ruta de Estudio (Ingeniería Inversa — Dashboard)
+
+1. Revisar [period-selector.component.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.ts) y su test [period-selector.component.spec.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.spec.ts) para estudiar el control de zona horaria local y el invariante `fin >= inicio`.
+2. Inspeccionar `resolveCssColor()` en [apex-chart-config.service.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/core/services/apex-chart-config.service.ts) para comprender cómo se puentea CSS OKLCH hacia librerías SVG/Canvas legacy.
+3. Comparar [dashboard-page.component.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/features/dashboard/dashboard-page.component.ts) y [dashboard-page.component.html](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/features/dashboard/dashboard-page.component.html) para ver cómo `computed()` elimina lógica pesada del template y alimenta `<m3-tabs>` y `<m3-linear-progress>`.

@@ -1,317 +1,515 @@
-<div class="min-h-screen bg-stone-50 dark:bg-stone-950 p-4 sm:p-6 lg:p-8 transition-colors duration-300 ease-out">
-  <div class="w-full space-y-6">
-    <!-- Header -->
-    <div class="relative z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-bottom-3 duration-500 fill-mode-both" style="animation-delay: 0ms">
-      <app-ui-page-header title="Dashboard" subtitle="DenRaf • Inteligencia de Negocios" materialIcon="dashboard" />
-      <div class="flex items-center gap-3 w-full sm:w-auto">
-        <app-period-selector class="flex-1 sm:flex-initial" (periodChange)="onPeriodChange($event)" />
+<div class="w-full p-4 sm:p-6 lg:p-7 space-y-6 pb-20 sm:pb-7">
+  <!-- Top Command Header -->
+  <header class="relative z-20 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+    <app-ui-page-header [compact]="true" title="Dashboard" subtitle="Resumen comercial y rentabilidad en tiempo real"
+      materialIcon="dashboard" />
+
+    <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+      <app-period-selector (periodChange)="onPeriodChange($event)" />
+
+      <m3-button [iconOnly]="true" variant="tonal" size="sm" icon="refresh" [loading]="isLoading()"
+        ariaLabel="Actualizar métricas del dashboard" (action)="refreshDashboard()" />
+
+      <m3-button variant="filled" size="sm" icon="point_of_sale" [morph]="true" customClass="hidden sm:inline-flex"
+        (action)="goToPos()">
+        Nueva venta
+      </m3-button>
+    </div>
+  </header>
+
+  <!-- Error Fallback (M3 Filled Error Card) -->
+  @if (error() && !dashboardData() && !isLoading()) {
+  <m3-card role="alert" variant="filled" tone="error" shape="xl" padding="lg"
+    customClass="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div class="flex items-start gap-3.5">
+      <div class="h-11 w-11 rounded-m3-lg bg-error-box text-on-error-box grid place-items-center shrink-0">
+        <span class="material-symbols-rounded text-[22px]" aria-hidden="true">cloud_off</span>
+      </div>
+      <div>
+        <h2 class="text-base font-semibold text-main">No se pudieron cargar las métricas</h2>
+        <p class="text-xs sm:text-sm text-muted mt-0.5">{{ error() }}</p>
       </div>
     </div>
 
-    @if (isLoading() && !dashboardData()) {
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <app-ui-skeleton variant="card" class="lg:col-span-8 h-96" />
-      <div class="lg:col-span-4 space-y-6">
-        <app-ui-skeleton variant="card" class="h-44" />
-        <app-ui-skeleton variant="card" class="h-44" />
+    <m3-button variant="filled" size="md" icon="refresh" (action)="refreshDashboard()">
+      Reintentar
+    </m3-button>
+  </m3-card>
+  } @else if (isLoading() && !dashboardData()) {
+  <!-- Initial M3 Expressive Loading State (7-Polygon Morphing Indicator + Tonal Skeletons) -->
+  <div class="space-y-5">
+    <div class="flex items-center gap-3 px-1">
+      <m3-loading-indicator size="sm" [contained]="true" color="primary" ariaLabel="Cargando métricas comerciales" />
+      <div>
+        <p class="text-sm font-semibold text-main">Sincronizando inteligencia comercial</p>
+        <p class="text-xs text-muted">Calculando ingresos, rentabilidad y pronóstico...</p>
       </div>
     </div>
-    } @else {
-    
-    <div [class.opacity-60]="isLoading()" [class.pointer-events-none]="isLoading()" class="w-full space-y-6 transition-opacity duration-300 ease-in-out">
-    <!-- MÓDULO 1: CORE BENTO BOX GRID -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both" style="animation-delay: 80ms">
-      
-      <!-- Big Box: Chart (Col 1-8) -->
-      <div class="lg:col-span-8 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm p-6 lg:p-8 relative overflow-hidden group">
-        <!-- Subte mesh gradient -->
-        <div class="absolute top-0 right-0 w-96 h-96 bg-linear-to-bl from-stone-100 dark:from-stone-800/40 rounded-full blur-3xl opacity-50 pointer-events-none transition-opacity group-hover:opacity-100"></div>
-        <div class="relative z-10 flex flex-col h-full">
-          <div class="flex items-center justify-between mb-8">
-            <div>
-              <h2 class="text-2xl font-bold text-stone-900 dark:text-stone-100 tracking-tight">Evolución de Ingresos</h2>
-              <p class="text-sm text-stone-500 dark:text-stone-400 mt-1">Comparativa de ingresos en el período actual</p>
-            </div>
-            <!-- Crecimiento Tag -->
-            <div class="px-4 py-2 rounded-full border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 flex items-center gap-2">
-              <span class="text-xs font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider">Crecimiento</span>
-              <div class="flex items-center gap-1" [ngClass]="{
-                  'text-emerald-600 dark:text-emerald-400': (dashboardData()?.crecimientoSemanal || 0) > 0,
-                  'text-rose-600 dark:text-rose-400': (dashboardData()?.crecimientoSemanal || 0) < 0,
-                  'text-stone-600 dark:text-stone-400': (dashboardData()?.crecimientoSemanal || 0) === 0
-                }">
-                <span class="material-symbols-outlined text-sm">{{ (dashboardData()?.crecimientoSemanal || 0) >= 0 ? 'trending_up' : 'trending_down' }}</span>
-                <span class="font-bold text-sm tabular-nums">{{ (dashboardData()?.crecimientoSemanal || 0) > 0 ? '+' : ''}}{{ (dashboardData()?.crecimientoSemanal || 0) | number : '1.1-1' }}%</span>
-              </div>
-            </div>
-          </div>
-          <!-- Chart -->
-          <div class="flex-1 min-h-[280px]">
-            <apx-chart
-              [series]="weeklyChartOptions().series!"
-              [chart]="weeklyChartOptions().chart!"
-              [xaxis]="weeklyChartOptions().xaxis!"
-              [yaxis]="weeklyChartOptions().yaxis!"
-              [colors]="weeklyChartOptions().colors!"
-              [fill]="weeklyChartOptions().fill!"
-              [stroke]="weeklyChartOptions().stroke!"
-              [grid]="weeklyChartOptions().grid!"
-              [tooltip]="weeklyChartOptions().tooltip!"
-              [dataLabels]="weeklyChartOptions().dataLabels!"
-            ></apx-chart>
-          </div>
-        </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <app-ui-skeleton variant="card" class="lg:col-span-8 h-[350px]" />
+      <div class="lg:col-span-4 space-y-5">
+        <app-ui-skeleton variant="card" class="h-[164px]" />
+        <app-ui-skeleton variant="card" class="h-[164px]" />
       </div>
-
-      <!-- Right Column: Hero KPIs (Col 9-12) -->
-      <div class="lg:col-span-4 flex flex-col gap-6">
-        <!-- Ingresos Totales Hero Box -->
-        <div class="flex-1 bg-stone-900 rounded-3xl p-6 lg:p-8 flex flex-col justify-between relative overflow-hidden group">
-          <div class="absolute -right-10 -bottom-10 opacity-10 group-hover:scale-110 transition-transform duration-700">
-            <span class="material-symbols-outlined text-[150px] text-white">account_balance_wallet</span>
-          </div>
-          <div class="relative z-10">
-            <div class="flex items-center gap-2 text-stone-400 mb-2">
-              <span class="material-symbols-outlined text-sm">attach_money</span>
-              <span class="text-xs uppercase tracking-widest font-semibold">Total Ingresos</span>
-            </div>
-            <p class="text-4xl lg:text-5xl font-bold text-white tracking-tight tabular-nums">S/ {{ (dashboardData()?.ingresosSemana || 0) | number : '1.0-0' }}</p>
-          </div>
-          <div class="relative z-10 mt-6 pt-6 border-t border-white/10 flex items-center justify-between">
-            <p class="text-sm text-stone-400">Ventas totales: <span class="text-white font-medium">{{ dashboardData()?.ventasHoy || 0 }} (Hoy)</span></p>
-          </div>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <app-ui-skeleton variant="card" [repeat]="4" />
+    </div>
+  </div>
+  } @else {
+  <div class="space-y-5">
+    <!-- ════════════════════════════════════════════════════════════
+           ROW 1: CORE BENTO (M3 Card Area Chart + M3 Card Hero Stack)
+           ════════════════════════════════════════════════════════════ -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5" aria-label="Evolución financiera">
+      <!-- Area Chart Card (8 cols — Borderless M3 Filled Tonal Surface) -->
+      <m3-card variant="filled" surface="low" shape="xl" padding="lg"
+        customClass="lg:col-span-8 flex flex-col relative overflow-hidden">
+        @if (isLoading()) {
+        <div class="absolute top-0 inset-x-0 z-10">
+          <m3-linear-progress size="sm" [wavy]="true" ariaLabel="Actualizando métricas" />
         </div>
+        }
 
-        <!-- Ganancia Neta / Inversión Box -->
-        <div class="flex-1 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm p-6 lg:p-8 flex flex-col justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-5">
           <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2 text-stone-500 dark:text-stone-400">
-                <span class="material-symbols-outlined text-sm">trending_up</span>
-                <span class="text-xs uppercase tracking-widest font-semibold">Ganancia Neta</span>
-              </div>
-            </div>
-            <p class="text-3xl lg:text-4xl font-bold text-emerald-600 dark:text-emerald-500 tracking-tight tabular-nums">S/ {{ (dashboardData()?.gananciaNeta || 0) | number : '1.0-0' }}</p>
+            <h2 class="text-lg sm:text-xl font-display font-bold text-main tracking-tight">
+              Evolución de ingresos
+            </h2>
+            <p class="text-xs sm:text-sm text-muted mt-0.5">
+              Comportamiento comercial · {{ activePeriodLabel() }}
+            </p>
           </div>
-          <div class="mt-4 pt-4 border-t border-stone-100 dark:border-stone-800">
-            <div class="flex items-center justify-between text-sm">
-              <span class="text-stone-500">Inversión actual</span>
-              <span class="font-bold text-stone-800 dark:text-stone-200 tabular-nums">S/ {{ (dashboardData()?.inversionTotal || 0) | number : '1.0-0' }}</span>
-            </div>
+
+          <div
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-m3-full text-xs font-semibold self-start shrink-0"
+            [class]="growthRate() > 0
+                ? 'bg-success-box/75 text-on-success-box'
+                : (growthRate() < 0
+                    ? 'bg-error-box/75 text-on-error-box'
+                    : 'bg-surface-high text-muted')">
+            <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
+              {{ growthRate() > 0 ? 'trending_up' : (growthRate() < 0 ? 'trending_down' : 'trending_flat' ) }} </span>
+                <span class="tabular-nums">
+                  {{ growthRate() > 0 ? '+' : '' }}{{ growthRate() | number : '1.1-1' }}%
+                </span>
+                <span class="opacity-75 font-medium hidden sm:inline">vs anterior</span>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- MÓDULO 2: MICRO-METRICAS (PILLS) -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both" style="animation-delay: 160ms">
-      <div class="bg-white dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800 rounded-2xl p-4 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors group">
-        <div class="w-10 h-10 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-600 dark:text-stone-400 group-hover:scale-105 transition-transform shrink-0">
-          <span class="material-symbols-outlined text-lg">pie_chart</span>
+        <div class="flex-1 min-h-[260px]">
+          <apx-chart [series]="weeklyChartOptions().series!" [chart]="weeklyChartOptions().chart!"
+            [xaxis]="weeklyChartOptions().xaxis!" [yaxis]="weeklyChartOptions().yaxis!"
+            [colors]="weeklyChartOptions().colors!" [fill]="weeklyChartOptions().fill!"
+            [stroke]="weeklyChartOptions().stroke!" [grid]="weeklyChartOptions().grid!"
+            [tooltip]="weeklyChartOptions().tooltip!" [dataLabels]="weeklyChartOptions().dataLabels!"></apx-chart>
         </div>
-        <div>
-          <p class="text-xs text-stone-500 font-medium">Margen Global</p>
-          <p class="text-lg font-bold text-stone-900 dark:text-stone-100 tabular-nums">{{ (dashboardData()?.margenRentabilidad || 0) | number: '1.1-1' }}%</p>
-        </div>
-      </div>
+      </m3-card>
 
-      <div class="bg-white dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800 rounded-2xl p-4 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors group">
-        <div class="w-10 h-10 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-600 dark:text-stone-400 group-hover:scale-105 transition-transform shrink-0">
-          <span class="material-symbols-outlined text-lg">rocket_launch</span>
-        </div>
-        <div>
-          <p class="text-xs text-stone-500 font-medium">ROI Estimado</p>
-          <p class="text-lg font-bold text-stone-900 dark:text-stone-100 tabular-nums">{{ (dashboardData()?.roi || 0) | number: '1.0-0' }}%</p>
-        </div>
-      </div>
+      <!-- Hero KPI Column (4 cols) -->
+      <div class="lg:col-span-4 flex flex-col gap-5">
+        <!-- Primary Hero Card (M3 Card Tone Primary -> OKLCH Adaptive) -->
+        <m3-card variant="filled" tone="primary" shape="xl" padding="lg"
+          customClass="flex-1 flex flex-col justify-between relative overflow-hidden !bg-primary !text-on-primary">
+          <span
+            class="material-symbols-rounded text-[132px] opacity-[0.09] absolute -right-5 -bottom-6 pointer-events-none select-none"
+            aria-hidden="true">
+            account_balance_wallet
+          </span>
 
-      <div class="bg-white dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800 rounded-2xl p-4 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors group">
-        <div class="w-10 h-10 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-600 dark:text-stone-400 group-hover:scale-105 transition-transform shrink-0">
-          <span class="material-symbols-outlined text-lg">receipt</span>
-        </div>
-        <div>
-          <p class="text-xs text-stone-500 font-medium">Ticket Promedio</p>
-          <p class="text-lg font-bold text-stone-900 dark:text-stone-100 tabular-nums">S/ {{ (dashboardData()?.ticketPromedio || 0) | number: '1.2-2' }}</p>
-        </div>
-      </div>
-
-      <div class="bg-white dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800 rounded-2xl p-4 flex items-center gap-4 hover:border-stone-300 dark:hover:border-stone-700 transition-colors group">
-        <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform shrink-0">
-          <span class="material-symbols-outlined text-lg">star</span>
-        </div>
-        <div>
-          <p class="text-xs text-amber-600/80 dark:text-amber-500 font-medium">Mejor Día</p>
-          <p class="text-lg font-bold text-stone-900 dark:text-stone-100">{{ dashboardData()?.mejorDiaSemana || 'N/A' }}</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- MÓDULO 3: BOTTOM SPLIT (ACTIVIDAD Y ACCIONES) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both" style="animation-delay: 240ms">
-      
-      <!-- Actividad Reciente (Col 1-7) -->
-      <div class="lg:col-span-7 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm overflow-hidden flex flex-col h-[500px]">
-        <div class="p-6 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between shrink-0">
-          <h3 class="text-lg font-bold text-stone-900 dark:text-stone-100">Transacciones Recientes</h3>
-          <span class="px-3 py-1 bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 text-xs rounded-full font-medium">{{ (dashboardData()?.actividadReciente?.length || 0) }} registros</span>
-        </div>
-        <div class="overflow-y-auto flex-1 p-2">
-          @for (sale of dashboardData()?.actividadReciente || []; track sale.saleNumber) {
-          <div class="flex items-center gap-4 p-4 hover:bg-stone-50 dark:hover:bg-stone-800/50 rounded-2xl transition-colors group cursor-default">
-            <!-- Icono Venta -->
-            <div class="w-12 h-12 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-500 shrink-0">
-              <span class="material-symbols-outlined">sell</span>
+          <div class="relative z-10">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-bold uppercase tracking-[0.09em] opacity-85">
+                Ingresos · {{ activePeriodLabel() }}
+              </span>
+              <span class="h-8 w-8 rounded-full bg-on-primary/15 grid place-items-center">
+                <span class="material-symbols-rounded text-[18px]" aria-hidden="true">payments</span>
+              </span>
             </div>
-            
+            <p class="text-3xl sm:text-4xl font-display font-bold tracking-tight tabular-nums">
+              S/ {{ (dashboardData()?.ingresosSemana || 0) | number : '1.2-2' }}
+            </p>
+          </div>
+
+          <div
+            class="relative z-10 mt-5 pt-3.5 border-t border-on-primary/15 flex items-center justify-between gap-2 text-xs">
+            <span class="opacity-85">
+              Ventas hoy: <strong class="font-semibold">{{ dashboardData()?.ventasHoy || 0 }}</strong>
+            </span>
+            <span class="opacity-85 tabular-nums">
+              Anterior: S/ {{ (dashboardData()?.ingresosSemanaAnterior || 0) | number : '1.0-0' }}
+            </span>
+          </div>
+        </m3-card>
+
+        <!-- Secondary Hero Card: Ganancia Neta & Inversión -->
+        <m3-card variant="filled" surface="low" shape="xl" padding="lg"
+          customClass="flex-1 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-bold uppercase tracking-[0.09em] text-muted">
+                Ganancia neta
+              </span>
+              <span class="h-8 w-8 rounded-m3-md bg-success-box/75 text-on-success-box grid place-items-center">
+                <span class="material-symbols-rounded text-[18px]" aria-hidden="true">savings</span>
+              </span>
+            </div>
+            <p class="text-3xl sm:text-[34px] font-display font-bold tracking-tight tabular-nums text-success">
+              S/ {{ (dashboardData()?.gananciaNeta || 0) | number : '1.2-2' }}
+            </p>
+          </div>
+
+          <div class="mt-4 pt-3.5 border-t border-outline-sub/55 flex items-center justify-between text-xs sm:text-sm">
+            <span class="text-muted">Inversión actual</span>
+            <span class="font-semibold text-main tabular-nums">
+              S/ {{ (dashboardData()?.inversionTotal || 0) | number : '1.2-2' }}
+            </span>
+          </div>
+        </m3-card>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+           ROW 2: 4 INTERACTIVE M3 MICRO-KPI CARDS (Borderless Filled Tonal)
+           ════════════════════════════════════════════════════════════ -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4" aria-label="Indicadores clave">
+      <m3-card variant="filled" surface="low" shape="lg" padding="sm" [interactive]="true"
+        customClass="flex items-center gap-3.5" (action)="goToReports()">
+        <div class="h-10 w-10 rounded-m3-md bg-primary-box/75 text-on-primary-box grid place-items-center shrink-0">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">pie_chart</span>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-muted font-medium truncate">Margen global</p>
+          <p class="text-lg font-display font-bold text-main tabular-nums leading-snug">
+            {{ (dashboardData()?.margenRentabilidad || 0) | number : '1.1-1' }}%
+          </p>
+        </div>
+      </m3-card>
+
+      <m3-card variant="filled" surface="low" shape="lg" padding="sm" [interactive]="true"
+        customClass="flex items-center gap-3.5" (action)="goToReports()">
+        <div class="h-10 w-10 rounded-m3-md bg-sec-box text-on-sec-box grid place-items-center shrink-0">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">rocket_launch</span>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-muted font-medium truncate">ROI estimado</p>
+          <p class="text-lg font-display font-bold text-main tabular-nums leading-snug">
+            {{ (dashboardData()?.roi || 0) | number : '1.0-0' }}%
+          </p>
+        </div>
+      </m3-card>
+
+      <m3-card variant="filled" surface="low" shape="lg" padding="sm" [interactive]="true"
+        customClass="flex items-center gap-3.5" (action)="goToSales()">
+        <div class="h-10 w-10 rounded-m3-md bg-tertiary-box text-on-tertiary-box grid place-items-center shrink-0">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">receipt_long</span>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-muted font-medium truncate">Ticket promedio</p>
+          <p class="text-lg font-display font-bold text-main tabular-nums leading-snug">
+            S/ {{ (dashboardData()?.ticketPromedio || 0) | number : '1.2-2' }}
+          </p>
+        </div>
+      </m3-card>
+
+      <m3-card variant="filled" surface="low" shape="lg" padding="sm" [interactive]="true"
+        customClass="flex items-center gap-3.5" (action)="openForecastTab()">
+        <div class="h-10 w-10 rounded-m3-md bg-warning-box/80 text-on-warning-box grid place-items-center shrink-0">
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">star</span>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs text-muted font-medium truncate">Mejor día</p>
+          <p class="text-base sm:text-lg font-display font-bold text-main truncate leading-snug">
+            {{ bestDayDisplay() }}
+          </p>
+        </div>
+      </m3-card>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════
+           ROW 3: BOTTOM SPLIT (M3 Card Transactions + M3 Tabs Insights)
+           ════════════════════════════════════════════════════════════ -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5" aria-label="Actividad e inteligencia comercial">
+      <!-- Recent Transactions M3 Card (7 cols — Borderless Filled) -->
+      <m3-card variant="filled" surface="low" shape="xl" padding="none"
+        customClass="lg:col-span-7 overflow-hidden flex flex-col min-h-[340px] lg:h-[460px]">
+        <div class="px-5 py-4 border-b border-outline-sub/55 space-y-3 shrink-0">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <h3 class="text-base font-display font-bold text-main truncate">Transacciones recientes</h3>
+              <span
+                class="px-2.5 py-0.5 rounded-m3-full bg-surface-high text-muted text-[11px] font-semibold tabular-nums shrink-0">
+                {{ recentTransactions().length }}
+              </span>
+            </div>
+
+            <a routerLink="/sales"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline focus-ring-m3 rounded-m3-xs px-1.5 py-1 shrink-0">
+              <span>Ver historial</span>
+              <span class="material-symbols-rounded text-[15px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+
+          <!-- Live M3 Filter Chips when transactions exist -->
+          @if (recentTransactions().length > 0) {
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <m3-chip type="filter" [selected]="transactionFilter() === 'all'" [count]="transactionCounts().all"
+              (action)="transactionFilter.set('all')">
+              Todas
+            </m3-chip>
+            @if (transactionCounts().completed > 0) {
+            <m3-chip type="filter" [selected]="transactionFilter() === 'completed'"
+              [count]="transactionCounts().completed" (action)="transactionFilter.set('completed')">
+              Completadas
+            </m3-chip>
+            }
+            @if (transactionCounts().pending > 0) {
+            <m3-chip type="filter" [selected]="transactionFilter() === 'pending'" [count]="transactionCounts().pending"
+              (action)="transactionFilter.set('pending')">
+              Pendientes
+            </m3-chip>
+            }
+            @if (transactionCounts().cancelled > 0) {
+            <m3-chip type="filter" [selected]="transactionFilter() === 'cancelled'"
+              [count]="transactionCounts().cancelled" (action)="transactionFilter.set('cancelled')">
+              Anuladas
+            </m3-chip>
+            }
+          </div>
+          }
+        </div>
+
+        <div class="overflow-y-auto flex-1 p-2 m3-scrollbar">
+          @for (sale of filteredTransactions(); track sale.saleNumber) {
+          <div class="flex items-center gap-3.5 p-3 rounded-m3-lg hover:bg-surface-high/60 m3-transition-fast">
+            <div class="h-10 w-10 rounded-m3-md bg-surface-high text-muted grid place-items-center shrink-0">
+              <span class="material-symbols-rounded text-[19px]" aria-hidden="true">sell</span>
+            </div>
+
             <div class="flex-1 min-w-0">
-              <div class="flex justify-between items-center mb-1">
-                <p class="font-semibold text-stone-900 dark:text-stone-100 truncate text-sm">{{ sale.productoPrincipal || 'Varios / No especificado' }}</p>
-                <p class="font-bold text-stone-900 dark:text-stone-100">S/ {{ sale.total | number : '1.2-2' }}</p>
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-sm font-semibold text-main truncate">
+                  {{ sale.productoPrincipal || 'Venta múltiple' }}
+                </p>
+                <p class="text-sm font-bold text-main tabular-nums shrink-0">
+                  S/ {{ sale.total | number : '1.2-2' }}
+                </p>
               </div>
-              <div class="flex justify-between items-center">
-                <div class="flex items-center gap-2 text-xs text-stone-500">
-                  <span>{{ sale.paymentMethod === 'efectivo' ? 'Efectivo' : sale.paymentMethod === 'tarjeta' ? 'Tarjeta' : sale.paymentMethod === 'yape' ? 'Yape' : sale.paymentMethod | titlecase }}</span>
-                  <span>•</span>
-                  <span class="font-mono">Ticket #{{ sale.saleNumber.substring(0,8) }}</span>
+
+              <div class="flex items-center justify-between gap-2 mt-1">
+                <div class="flex items-center gap-1.5 text-xs text-muted truncate">
+                  <span>{{ paymentLabel(sale.paymentMethod) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="font-mono text-[11px]">#{{ sale.saleNumber.substring(0, 8) }}</span>
                 </div>
-                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" [ngClass]="{
-                  'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400': sale.status === 'completed',
-                  'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400': sale.status === 'pending',
-                  'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400': sale.status === 'cancelled'
-                }">{{
-                  sale.status === 'completed' ? 'Completada' :
-                  sale.status === 'pending'   ? 'Pendiente'  :
-                  sale.status === 'cancelled' ? 'Anulada'    : sale.status
-                }}</span>
+
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-m3-full shrink-0"
+                  [class]="statusBadgeClass(sale.status)">
+                  {{ statusLabel(sale.status) }}
+                </span>
               </div>
             </div>
           </div>
           } @empty {
-            <div class="h-full flex flex-col items-center justify-center text-stone-400 p-8">
-              <div class="w-16 h-16 rounded-2xl border-2 border-dashed border-stone-200 dark:border-stone-700/80 flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined text-2xl text-stone-300 dark:text-stone-600">receipt_long</span>
-              </div>
-              <h3 class="text-sm font-semibold text-stone-500 dark:text-stone-400 mb-1">Sin transacciones</h3>
-              <p class="text-xs text-stone-400 dark:text-stone-500 text-center">No hay actividad registrada en este período</p>
+          <div class="h-full min-h-[260px] flex flex-col items-center justify-center text-center p-6">
+            <div class="h-14 w-14 rounded-m3-lg bg-surface-high text-muted grid place-items-center mb-3.5">
+              <span class="material-symbols-rounded text-[26px]" aria-hidden="true">receipt_long</span>
             </div>
-          }
-        </div>
-      </div>
-
-      <!-- Tabbed Insights Box (Col 8-12) -->
-      <div class="lg:col-span-5 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm overflow-hidden flex flex-col h-[500px]">
-        <!-- TABS HEADER -->
-        <div class="flex p-2 bg-stone-50 dark:bg-stone-800/50 shrink-0">
-          <button (click)="activeDashboardTab.set('topProductos')" [ngClass]="activeDashboardTab() === 'topProductos' ? 'bg-white dark:bg-stone-700 shadow-sm text-stone-900 dark:text-stone-100' : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'" class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all">Top</button>
-          <button (click)="activeDashboardTab.set('stockBajo')" [ngClass]="activeDashboardTab() === 'stockBajo' ? 'bg-white dark:bg-stone-700 shadow-sm text-rose-600 dark:text-rose-400' : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'" class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all">Stock</button>
-          <button (click)="activeDashboardTab.set('proyeccion')" [ngClass]="activeDashboardTab() === 'proyeccion' ? 'bg-stone-900 text-white shadow-sm' : 'text-stone-500 dark:text-stone-400 hover:text-stone-700'" class="flex-1 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl transition-all">Predicción</button>
-        </div>
-
-        <div class="p-6 flex-1 overflow-y-auto">
-          <!-- TAB 1: TOP PRODUCTOS RENTABLES -->
-          @if(activeDashboardTab() === 'topProductos') {
-            <div class="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <p class="text-sm text-stone-500 mb-4">Productos ordenados por mayores ingresos.</p>
-              @for (product of (dashboardData()?.productosRentables || []).slice(0, 5); track product.nombre; let i = $index) {
-                <div class="flex items-center gap-4">
-                  <div class="w-8 font-bold text-stone-300 dark:text-stone-700">#{{ i + 1 }}</div>
-                  <div class="flex-1 min-w-0">
-                    <p class="text-sm font-bold text-stone-800 dark:text-stone-200 truncate">{{ product.nombre }}</p>
-                    <p class="text-xs text-stone-500">{{ product.unidadesVendidas }} u. vendidas</p>
-                  </div>
-                  <div class="text-right">
-                    <p class="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">S/ {{ product.ingresos | number : '1.0-0' }}</p>
-                    <p class="text-xs text-stone-400">{{ product.margen | number:'1.0-0' }}% M.G.</p>
-                  </div>
-                </div>
-              } @empty {
-                <div class="text-center mt-8 flex flex-col items-center">
-                  <div class="w-12 h-12 rounded-2xl border-2 border-dashed border-stone-200 dark:border-stone-700/80 flex items-center justify-center mb-3">
-                    <span class="material-symbols-outlined text-lg text-stone-300 dark:text-stone-600">leaderboard</span>
-                  </div>
-                  <p class="text-sm font-semibold text-stone-400 dark:text-stone-500">Sin datos de rentabilidad</p>
-                </div>
+            <p class="text-sm font-semibold text-main">
+              {{ transactionFilter() === 'all' ? 'Sin transacciones en este período' : 'Sin registros en este estado' }}
+            </p>
+            <p class="text-xs text-muted mt-1 max-w-[260px]">
+              {{ transactionFilter() === 'all'
+              ? 'Cuando registres ventas en el punto de venta aparecerán aquí al instante.'
+              : 'Prueba seleccionando otro filtro de estado.' }}
+            </p>
+            <div class="mt-4">
+              @if (transactionFilter() === 'all') {
+              <m3-button variant="tonal" size="sm" icon="point_of_sale" [morph]="true" (action)="goToPos()">
+                Ir al Punto de Venta
+              </m3-button>
+              } @else {
+              <m3-button variant="text" size="sm" (action)="transactionFilter.set('all')">
+                Mostrar todas
+              </m3-button>
               }
             </div>
-          }
-
-          <!-- TAB 2: ALERTA DE STOCK BAJO -->
-          @if(activeDashboardTab() === 'stockBajo') {
-            <div class="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <p class="text-sm text-stone-500 mb-4">Productos que requieren atención inmediata.</p>
-              @for (item of dashboardData()?.productosStockBajo || []; track item.nombre) {
-                <div class="flex items-center justify-between p-3 rounded-xl border border-rose-100 dark:border-rose-900/30 bg-rose-50/50 dark:bg-rose-900/10">
-                  <div class="flex-1 min-w-0">
-                    <p class="text-sm font-semibold text-stone-800 dark:text-stone-200 truncate">{{ item.nombre }}</p>
-                    <p class="text-xs text-stone-500">{{ item.categoria }}</p>
-                  </div>
-                  <span class="px-3 py-1 bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-400 text-xs font-bold rounded-full">{{ item.stock }} uni.</span>
-                </div>
-              } @empty {
-                <div class="text-center mt-10 flex flex-col items-center">
-                  <div class="w-14 h-14 rounded-2xl border-2 border-dashed border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center mb-3">
-                    <span class="material-symbols-outlined text-xl text-emerald-400 dark:text-emerald-500">check_circle</span>
-                  </div>
-                  <p class="text-sm font-semibold text-stone-500 dark:text-stone-400 mb-0.5">Inventario saludable</p>
-                  <p class="text-xs text-stone-400 dark:text-stone-500">Ningún producto con stock bajo</p>
-                </div>
-              }
-            </div>
-          }
-
-          <!-- TAB 3: PROYECCIÓN IA -->
-          @if(activeDashboardTab() === 'proyeccion') {
-            <div class="flex flex-col h-full animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <div class="text-center mb-8 mt-4">
-                <span class="material-symbols-outlined text-4xl text-stone-300 dark:text-stone-600 mb-2">auto_graph</span>
-                <h3 class="text-lg font-bold text-stone-900 dark:text-stone-100">Próxima Semana</h3>
-                <p class="text-xs text-stone-500">Cálculo basado en histórico transaccional.</p>
-              </div>
-
-              <div class="bg-stone-50 dark:bg-stone-800/50 rounded-2xl p-5 mb-4 border border-stone-100 dark:border-stone-700">
-                <div class="flex justify-between items-start">
-                  <div>
-                    <p class="text-xs font-bold uppercase text-stone-400 mb-1">Expectativa de Ingresos</p>
-                    <p class="text-4xl font-bold text-stone-900 dark:text-stone-100 tabular-nums">S/ {{ (dashboardData()?.proyeccion?.ingresosEstimados || 0) | number : '1.0-0' }}</p>
-                  </div>
-                  <div class="px-2 py-1 rounded-lg text-xs font-bold border"
-                    [ngClass]="{
-                      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800/50': (dashboardData()?.proyeccion?.tendencia || '').includes('+'),
-                      'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800/50': (dashboardData()?.proyeccion?.tendencia || '').includes('-'),
-                      'bg-stone-100 text-stone-600 border-stone-200 dark:bg-stone-800 dark:text-stone-400 dark:border-stone-700': (dashboardData()?.proyeccion?.tendencia || '') === 'Estable'
-                    }">
-                    {{ dashboardData()?.proyeccion?.tendencia || 'Estable' }}
-                  </div>
-                </div>
-                
-                <div class="flex items-center gap-2 mt-4">
-                  <div class="flex-1 h-2 bg-stone-200 dark:bg-stone-700 rounded-full overflow-hidden">
-                    <div class="h-full bg-stone-900 dark:bg-stone-100" style="width: 80%"></div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-2 gap-4">
-                <div class="p-4 rounded-2xl border border-stone-100 dark:border-stone-700">
-                  <p class="text-xs text-stone-500 mb-1">Ventas Est.</p>
-                  <p class="text-xl font-bold">{{ (dashboardData()?.proyeccion?.ventasEstimadas || 0) }}</p>
-                </div>
-                <div class="p-4 rounded-2xl border border-stone-100 dark:border-stone-700">
-                  <p class="text-xs text-stone-500 mb-1">Confianza</p>
-                  <p class="text-xl font-bold capitalize" [ngClass]="{
-                    'text-emerald-500': (dashboardData()?.proyeccion?.confianza || 'low') === 'high',
-                    'text-amber-500': (dashboardData()?.proyeccion?.confianza || 'low') === 'medium',
-                    'text-stone-400': (dashboardData()?.proyeccion?.confianza || 'low') === 'low'
-                   }">{{ (dashboardData()?.proyeccion?.confianza || 'Baja') }}</p>
-                </div>
-              </div>
-            </div>
+          </div>
           }
         </div>
-      </div>
-    </div>
-    </div> <!-- End fade container -->
+      </m3-card>
 
-    }
+      <!-- Tabbed Insights M3 Card (5 cols — Borderless Filled) -->
+      <m3-card variant="filled" surface="low" shape="xl" padding="none"
+        customClass="lg:col-span-5 overflow-hidden flex flex-col min-h-[340px] lg:h-[460px]">
+        <div class="shrink-0">
+          <m3-tabs variant="secondary" ariaLabel="Panel de análisis comercial" idPrefix="dashboard-insight"
+            [tabs]="insightTabs()" [value]="activeDashboardTab()" (tabChange)="onInsightTabChange($event)" />
+        </div>
+
+        <div class="p-5 flex-1 overflow-y-auto overflow-x-hidden m3-scrollbar">
+          <!-- TAB 1: TOP PRODUCTOS -->
+          @if (activeDashboardTab() === 'topProductos') {
+          <div id="panel-top" role="tabpanel" [class]="'space-y-4 ' + tabPanelMotionClass()">
+            <p class="text-xs text-muted">Productos ordenados por mayores ingresos generados.</p>
+
+            @for (product of topProfitableProducts(); track product.nombre; let i = $index) {
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-6 text-xs font-mono font-bold text-primary shrink-0">
+                    #{{ i + 1 }}
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold text-main truncate">{{ product.nombre }}</p>
+                    <p class="text-[11px] text-muted">{{ product.unidadesVendidas }} u. vendidas</p>
+                  </div>
+                </div>
+
+                <div class="text-right shrink-0">
+                  <p class="text-sm font-bold text-main tabular-nums">
+                    S/ {{ product.ingresos | number : '1.0-0' }}
+                  </p>
+                  <p class="text-[11px] text-success font-medium tabular-nums">
+                    {{ product.margen | number : '1.0-0' }}% margen
+                  </p>
+                </div>
+              </div>
+
+              <div class="pl-8">
+                <m3-linear-progress size="sm" [value]="productSharePercent(product.ingresos)" [showStop]="false"
+                  [ariaLabel]="'Participación de ' + product.nombre" />
+              </div>
+            </div>
+            } @empty {
+            <div class="py-12 flex flex-col items-center text-center">
+              <div class="h-12 w-12 rounded-m3-lg bg-surface-high text-muted grid place-items-center mb-3">
+                <span class="material-symbols-rounded text-[22px]" aria-hidden="true">leaderboard</span>
+              </div>
+              <p class="text-sm font-semibold text-main">Sin datos de rentabilidad</p>
+              <p class="text-xs text-muted mt-1">
+                Registra ventas para ver tus prendas más rentables.
+              </p>
+            </div>
+            }
+          </div>
+          }
+
+          <!-- TAB 2: ALERTAS DE STOCK BAJO -->
+          @if (activeDashboardTab() === 'stockBajo') {
+          <div id="panel-stock" role="tabpanel" [class]="'space-y-3 ' + tabPanelMotionClass()">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs text-muted">Productos que requieren reposición pronta.</p>
+              @if (lowStockItems().length > 0) {
+              <a routerLink="/inventario/productos" class="text-xs font-semibold text-primary hover:underline shrink-0">
+                Gestionar
+              </a>
+              }
+            </div>
+
+            @for (item of lowStockItems(); track item.nombre) {
+            <m3-card variant="filled" tone="error" shape="lg" padding="sm" [interactive]="true"
+              customClass="flex items-center justify-between gap-3" (action)="goToInventory()">
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-main truncate">{{ item.nombre }}</p>
+                <p class="text-xs text-muted truncate">{{ item.categoria }}</p>
+              </div>
+              <span
+                class="px-2.5 py-1 rounded-m3-full bg-error-box text-on-error-box text-xs font-bold tabular-nums shrink-0">
+                {{ item.stock }} u.
+              </span>
+            </m3-card>
+            } @empty {
+            <div class="py-10 flex flex-col items-center text-center">
+              <div class="h-12 w-12 rounded-m3-lg bg-success-box/75 text-on-success-box grid place-items-center mb-3">
+                <span class="material-symbols-rounded text-[24px]" aria-hidden="true">check_circle</span>
+              </div>
+              <p class="text-sm font-semibold text-main">Inventario saludable</p>
+              <p class="text-xs text-muted mt-1">
+                No hay productos por debajo del stock mínimo.
+              </p>
+              <div class="mt-4">
+                <m3-button variant="text" size="sm" icon="inventory_2" (action)="goToInventory()">
+                  Ver catálogo
+                </m3-button>
+              </div>
+            </div>
+            }
+          </div>
+          }
+
+          <!-- TAB 3: PROYECCIÓN (M3 Card + Wavy M3 Circular Progress Gauge) -->
+          @if (activeDashboardTab() === 'proyeccion') {
+          <div id="panel-forecast" role="tabpanel" [class]="'space-y-4 ' + tabPanelMotionClass()">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-main">Pronóstico próxima semana</h4>
+                <p class="text-xs text-muted">Estimación basada en tu histórico reciente.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-m3-full text-xs font-bold shrink-0" [class]="(dashboardData()?.proyeccion?.tendencia || '').includes('+')
+                      ? 'bg-success-box/75 text-on-success-box'
+                      : ((dashboardData()?.proyeccion?.tendencia || '').includes('-')
+                          ? 'bg-error-box/75 text-on-error-box'
+                          : 'bg-surface-high text-muted')">
+                {{ dashboardData()?.proyeccion?.tendencia || 'Estable' }}
+              </span>
+            </div>
+
+            <!-- Forecast Highlight M3 Card with Wavy Circular Progress Gauge -->
+            <m3-card variant="filled" surface="surface" shape="lg" padding="md"
+              customClass="flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Expectativa de ingresos
+                </p>
+                <p class="text-3xl font-display font-bold text-main tabular-nums mt-1">
+                  S/ {{ (dashboardData()?.proyeccion?.ingresosEstimados || 0) | number : '1.0-0' }}
+                </p>
+                <p class="text-xs text-muted mt-1">
+                  Confianza:
+                  <strong [class]="projectionConfidence().toneClass">
+                    {{ projectionConfidence().label }}
+                  </strong>
+                </p>
+              </div>
+
+              <div class="relative shrink-0 grid place-items-center">
+                <m3-circular-progress [value]="projectionConfidence().percent"
+                  [wavy]="projectionConfidence().percent > 0" [diameter]="64"
+                  [color]="projectionConfidence().progressColor" ariaLabel="Nivel de confianza de la proyección" />
+                <span class="absolute text-xs font-mono font-bold text-main tabular-nums">
+                  {{ projectionConfidence().percent }}%
+                </span>
+              </div>
+            </m3-card>
+
+            <div class="grid grid-cols-2 gap-3">
+              <m3-card variant="filled" surface="surface" shape="lg" padding="sm">
+                <p class="text-xs text-muted">Ventas estimadas</p>
+                <p class="text-xl font-display font-bold text-main tabular-nums mt-0.5">
+                  {{ dashboardData()?.proyeccion?.ventasEstimadas || 0 }}
+                </p>
+              </m3-card>
+
+              <m3-card variant="filled" surface="surface" shape="lg" padding="sm">
+                <p class="text-xs text-muted">Confianza</p>
+                <p class="text-xl font-display font-bold mt-0.5" [class]="projectionConfidence().toneClass">
+                  {{ projectionConfidence().label }}
+                </p>
+              </m3-card>
+            </div>
+          </div>
+          }
+        </div>
+      </m3-card>
+    </section>
+  </div>
+  }
+
+  <!-- Mobile Extended M3 FAB (Quick POS access on phones where header button hides) -->
+  <div class="fixed bottom-[5.5rem] right-4 z-30 sm:hidden">
+    <m3-fab variant="primary" icon="point_of_sale" label="Venta" ariaLabel="Registrar nueva venta"
+      (action)="goToPos()" />
   </div>
 </div>

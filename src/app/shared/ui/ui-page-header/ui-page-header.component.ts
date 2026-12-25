@@ -1,39 +1,37 @@
 import { Component, input, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-ui-page-header',
   standalone: true,
-  imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-      <div class="flex items-center gap-3">
-        <!-- Material Icon (Zen style) -->
+    <div
+      class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+      [class.mb-6]="!compact()"
+    >
+      <div class="flex items-center gap-3 min-w-0">
         @if (materialIcon()) {
-        <div
-          class="w-12 h-12 rounded-xl bg-stone-200/50 dark:bg-stone-700/50 flex items-center justify-center transition-colors duration-300"
-        >
-          <span class="material-symbols-outlined text-2xl text-stone-600 dark:text-stone-300">{{
-            materialIcon()
-          }}</span>
-        </div>
+          <div
+            class="w-11 h-11 rounded-m3-lg bg-primary-box/75 text-on-primary-box grid place-items-center shrink-0"
+            aria-hidden="true"
+          >
+            <span class="material-symbols-rounded text-[22px]">{{ materialIcon() }}</span>
+          </div>
         } @else if (icon()) {
-        <!-- Legacy emoji support -->
-        <div class="text-3xl sm:text-4xl shrink-0">{{ icon() }}</div>
+          <div class="text-3xl sm:text-4xl shrink-0" aria-hidden="true">{{ icon() }}</div>
         }
-        <div>
-          <h1 class="text-2xl sm:text-3xl font-display font-semibold tracking-tight text-stone-800 dark:text-stone-100">
+        <div class="min-w-0">
+          <h1 class="text-2xl sm:text-[26px] font-display font-bold tracking-tight text-main leading-tight truncate">
             {{ title() }}
           </h1>
           @if (subtitle()) {
-          <p class="text-stone-500 dark:text-stone-400 text-sm font-light mt-0.5">
-            {{ subtitle() }}
-          </p>
+            <p class="text-muted text-xs sm:text-sm mt-0.5 truncate">
+              {{ subtitle() }}
+            </p>
           }
         </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <ng-content></ng-content>
       </div>
     </div>
@@ -47,8 +45,9 @@ import { CommonModule } from '@angular/common';
   ],
 })
 export class UiPageHeaderComponent {
-  title = input.required<string>();
-  subtitle = input<string>();
-  icon = input<string>(); // Legacy: emoji support
-  materialIcon = input<string>(); // Zen: Material icon name
+  readonly title = input.required<string>();
+  readonly subtitle = input<string>();
+  readonly icon = input<string>();
+  readonly materialIcon = input<string>();
+  readonly compact = input<boolean>(false);
 }

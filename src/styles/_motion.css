@@ -259,6 +259,8 @@ html[data-motion-scheme="standard"],
   .m3-anim-spring-pop,
   .m3-anim-item-in,
   .m3-anim-lateral,
+  .m3-anim-forward-in,
+  .m3-anim-backward-in,
   .m3-anim-fade-through {
     animation: m3ReducedFadeIn 150ms linear both;
   }
@@ -517,6 +519,14 @@ html[data-motion-scheme="standard"],
 
 .m3-anim-lateral {
   animation: m3LateralIn var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-standard) both;
+}
+
+.m3-anim-forward-in {
+  animation: m3ForwardIn var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized-decelerate) both;
+}
+
+.m3-anim-backward-in {
+  animation: m3BackwardIn var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized-decelerate) both;
 }
 
 .m3-anim-fade-through {

@@ -7,8 +7,8 @@
   display: flex;
   align-items: stretch;
   position: relative;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  background-color: var(--md-sys-color-surface);
+  border-bottom: 1px solid color-mix(in oklch, var(--md-sys-color-outline-variant) 60%, transparent);
+  background-color: transparent;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -93,10 +93,45 @@
   transform: scaleX(1);
 }
 
+/* Shared GPU-gliding active tab indicator */
+.m3-tab-glider {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  background-color: var(--md-sys-color-primary);
+  will-change: transform, width;
+  z-index: 2;
+}
+
+.m3-tab-glider.is-animated {
+  transition:
+    transform var(--md-sys-motion-spring-fast-spatial-duration, 350ms) var(--md-sys-motion-spring-fast-spatial),
+    width var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+.m3-tablist-primary .m3-tab-glider {
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+}
+
+.m3-tablist-secondary .m3-tab-glider {
+  height: 2px;
+}
+
+.m3-tablist.has-glider .m3-tab-indicator {
+  opacity: 0 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .m3-tab,
   .m3-tab-indicator {
     transition-property: color, opacity;
+    transition-duration: var(--md-sys-motion-duration-short3, 150ms);
+    transition-timing-function: linear;
+  }
+
+  .m3-tab-glider.is-animated {
     transition-duration: var(--md-sys-motion-duration-short3, 150ms);
     transition-timing-function: linear;
   }
@@ -114,7 +149,8 @@
   .m3-tab[aria-selected='true'] {
     color: Highlight;
   }
-  .m3-tab-indicator {
+  .m3-tab-indicator,
+  .m3-tab-glider {
     background-color: Highlight;
   }
 }

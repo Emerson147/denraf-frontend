@@ -528,7 +528,10 @@ html.vt-exiting::view-transition-new(profile-card-transform) {
 ::view-transition-group(product-form-transform),
 ::view-transition-group(product-archive-transform),
 ::view-transition-group(analysis-discount-transform),
-::view-transition-group(movement-form-transform) {
+::view-transition-group(movement-form-transform),
+::view-transition-group(client-form-transform),
+::view-transition-group(client-detail-transform),
+::view-transition-group(client-delete-transform) {
   animation-duration: var(--md-sys-motion-duration-medium3, 350ms);
   animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
   overflow: visible;
@@ -544,7 +547,10 @@ html.vt-exiting::view-transition-new(profile-card-transform) {
 ::view-transition-image-pair(product-form-transform),
 ::view-transition-image-pair(product-archive-transform),
 ::view-transition-image-pair(analysis-discount-transform),
-::view-transition-image-pair(movement-form-transform) {
+::view-transition-image-pair(movement-form-transform),
+::view-transition-image-pair(client-form-transform),
+::view-transition-image-pair(client-detail-transform),
+::view-transition-image-pair(client-delete-transform) {
   border-radius: var(--md-sys-shape-corner-extra-large, 28px);
   overflow: clip;
   animation-name: m3VtContainerShadowIn;
@@ -563,7 +569,10 @@ html.vt-exiting::view-transition-new(profile-card-transform) {
 ::view-transition-old(product-form-transform),
 ::view-transition-old(product-archive-transform),
 ::view-transition-old(analysis-discount-transform),
-::view-transition-old(movement-form-transform) {
+::view-transition-old(movement-form-transform),
+::view-transition-old(client-form-transform),
+::view-transition-old(client-detail-transform),
+::view-transition-old(client-delete-transform) {
   animation: var(--md-sys-motion-duration-short3, 130ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
   object-fit: fill;
   width: 100%;
@@ -580,7 +589,10 @@ html.vt-exiting::view-transition-new(profile-card-transform) {
 ::view-transition-new(product-form-transform),
 ::view-transition-new(product-archive-transform),
 ::view-transition-new(analysis-discount-transform),
-::view-transition-new(movement-form-transform) {
+::view-transition-new(movement-form-transform),
+::view-transition-new(client-form-transform),
+::view-transition-new(client-detail-transform),
+::view-transition-new(client-delete-transform) {
   animation: var(--md-sys-motion-duration-medium1, 220ms) var(--md-sys-motion-easing-emphasized-decelerate) 15ms both m3VtBlurIn;
   object-fit: none;
   object-position: top center;
@@ -598,7 +610,10 @@ html.vt-exiting::view-transition-group(sales-range-transform),
 html.vt-exiting::view-transition-group(product-form-transform),
 html.vt-exiting::view-transition-group(product-archive-transform),
 html.vt-exiting::view-transition-group(analysis-discount-transform),
-html.vt-exiting::view-transition-group(movement-form-transform) {
+html.vt-exiting::view-transition-group(movement-form-transform),
+html.vt-exiting::view-transition-group(client-form-transform),
+html.vt-exiting::view-transition-group(client-detail-transform),
+html.vt-exiting::view-transition-group(client-delete-transform) {
   animation-duration: var(--md-sys-motion-duration-short4, 230ms);
   animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
 }
@@ -613,7 +628,10 @@ html.vt-exiting::view-transition-image-pair(sales-range-transform),
 html.vt-exiting::view-transition-image-pair(product-form-transform),
 html.vt-exiting::view-transition-image-pair(product-archive-transform),
 html.vt-exiting::view-transition-image-pair(analysis-discount-transform),
-html.vt-exiting::view-transition-image-pair(movement-form-transform) {
+html.vt-exiting::view-transition-image-pair(movement-form-transform),
+html.vt-exiting::view-transition-image-pair(client-form-transform),
+html.vt-exiting::view-transition-image-pair(client-detail-transform),
+html.vt-exiting::view-transition-image-pair(client-delete-transform) {
   animation-name: m3VtContainerShadowOut;
   animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
 }
@@ -628,7 +646,10 @@ html.vt-exiting::view-transition-old(sales-range-transform),
 html.vt-exiting::view-transition-old(product-form-transform),
 html.vt-exiting::view-transition-old(product-archive-transform),
 html.vt-exiting::view-transition-old(analysis-discount-transform),
-html.vt-exiting::view-transition-old(movement-form-transform) {
+html.vt-exiting::view-transition-old(movement-form-transform),
+html.vt-exiting::view-transition-old(client-form-transform),
+html.vt-exiting::view-transition-old(client-detail-transform),
+html.vt-exiting::view-transition-old(client-delete-transform) {
   animation: var(--md-sys-motion-duration-short2, 100ms) var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
   object-fit: none;
   object-position: top center;
@@ -644,7 +665,10 @@ html.vt-exiting::view-transition-new(sales-range-transform),
 html.vt-exiting::view-transition-new(product-form-transform),
 html.vt-exiting::view-transition-new(product-archive-transform),
 html.vt-exiting::view-transition-new(analysis-discount-transform),
-html.vt-exiting::view-transition-new(movement-form-transform) {
+html.vt-exiting::view-transition-new(movement-form-transform),
+html.vt-exiting::view-transition-new(client-form-transform),
+html.vt-exiting::view-transition-new(client-detail-transform),
+html.vt-exiting::view-transition-new(client-delete-transform) {
   animation: var(--md-sys-motion-duration-short3, 145ms) var(--md-sys-motion-easing-emphasized-accelerate) 20ms both m3VtBlurIn;
   object-fit: fill;
   object-position: center;

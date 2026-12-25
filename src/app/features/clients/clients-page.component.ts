@@ -1,209 +1,650 @@
-import { Component, computed, signal, ChangeDetectionStrategy, inject } from '@angular/core';
+import {
+  ApplicationRef,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  HostListener,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { UiInputComponent } from '../../shared/ui/ui-input/ui-input.component';
-import { UiButtonComponent } from '../../shared/ui/ui-button/ui-button.component';
-import { UiAnimatedDialogComponent } from '../../shared/ui/ui-animated-dialog/ui-animated-dialog.component';
-import { UiLabelComponent } from '../../shared/ui/ui-label/ui-label.component';
-import { UiSkeletonComponent } from '../../shared/ui/ui-skeleton/ui-skeleton.component';
-import { UiPageHeaderComponent } from '../../shared/ui/ui-page-header/ui-page-header.component';
 import { ClientService } from '../../core/services/client.service';
+import { SalesService } from '../../core/services/sales.service';
+import { StageOverlayService } from '../../core/dialog/stage-overlay.service';
 import { Client } from '../../core/models';
+import { UiPageHeaderComponent } from '../../shared/ui/ui-page-header/ui-page-header.component';
+import { UiEmptyStateComponent } from '../../shared/ui/ui-empty-state/ui-empty-state.component';
+import { UiExportMenuComponent } from '../../shared/ui/ui-export-menu/ui-export-menu.component';
+import { M3CardComponent } from '../../shared/components/card/card.component';
+import { M3ButtonComponent } from '../../shared/components/button/button.component';
+import {
+  M3ButtonGroupComponent,
+  M3ButtonGroupOption,
+} from '../../shared/components/button/button-group.component';
+import { M3ChipComponent } from '../../shared/components/chip/chip.component';
+import { M3DialogComponent } from '../../shared/components/dialog/dialog.component';
+import { M3TextFieldComponent } from '../../shared/components/text-field/text-field.component';
+import { M3TabsComponent, M3TabItem } from '../../shared/components/tabs/tabs.component';
+import { M3LoadingIndicatorComponent } from '../../shared/components/progress/loading-indicator.component';
+import { M3LinearProgressComponent } from '../../shared/components/progress/linear-progress.component';
+import {
+  CLIENT_BOTTOM_SIZES,
+  CLIENT_STYLES,
+  CLIENT_TOP_SIZES,
+  ClientSortField,
+  ClientTier,
+  ClientTierFilter,
+  EnrichedClient,
+  buildClientsExportSections,
+  buildWhatsappUrl,
+  computeClientTierProgress,
+  computeClientsSummary,
+  enrichClientsWithSales,
+  filterAndSortClients,
+  formatClientDate,
+  formatRelativeVisit,
+  isValidClientEmail,
+  isValidClientPhone,
+  paginateClients,
+} from './domain/client.rules';
+
+export type ClientModalStep = 'CONTACT' | 'PROFILE';
+export type ClientVtName =
+  | 'client-form-transform'
+  | 'client-detail-transform'
+  | 'client-delete-transform';
+
+const SORT_OPTIONS: M3ButtonGroupOption[] = [
+  { id: 'ltv', label: 'Mayor LTV', icon: 'payments' },
+  { id: 'recent', label: 'Recientes', icon: 'schedule' },
+  { id: 'name', label: 'A–Z', icon: 'sort_by_alpha' },
+];
+
+const PAGE_SIZE_OPTIONS: M3ButtonGroupOption[] = [
+  { id: '12', label: '12' },
+  { id: '24', label: '24' },
+  { id: '48', label: '48' },
+];
 
 @Component({
   selector: 'app-clients-page',
   standalone: true,
-  imports: [CommonModule, UiInputComponent, UiButtonComponent, UiAnimatedDialogComponent, UiLabelComponent, UiSkeletonComponent, UiPageHeaderComponent],
+  imports: [
+    CommonModule,
+    UiPageHeaderComponent,
+    UiEmptyStateComponent,
+    UiExportMenuComponent,
+    M3CardComponent,
+    M3ButtonComponent,
+    M3ButtonGroupComponent,
+    M3ChipComponent,
+    M3DialogComponent,
+    M3TextFieldComponent,
+    M3TabsComponent,
+    M3LoadingIndicatorComponent,
+    M3LinearProgressComponent,
+  ],
   templateUrl: './clients-page.component.html',
+  styleUrls: ['./clients-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientsPageComponent {
+  readonly clientService = inject(ClientService);
+  private readonly salesService = inject(SalesService);
+  private readonly stageOverlay = inject(StageOverlayService);
+  private readonly appRef = inject(ApplicationRef);
 
-  clientService = inject(ClientService);
+  @ViewChild('searchInput') searchInputRef?: ElementRef<HTMLInputElement>;
 
-  // Estado de búsqueda y UI
-  searchQuery = signal('');
-  isDialogOpen = signal(false);
-  editingClient = signal<Client | null>(null);
-  confirmDeleteId = signal<string | null>(null);
+  readonly sortOptions = SORT_OPTIONS;
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  readonly topSizes = CLIENT_TOP_SIZES;
+  readonly bottomSizes = CLIENT_BOTTOM_SIZES;
+  readonly styles = CLIENT_STYLES;
 
-  // Formulario (señales independientes para rendimiento)
-  formName = signal('');
-  formPhone = signal('');
-  formEmail = signal('');
-  formAddress = signal('');
-  formSizeTop = signal<'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL'>('M');
-  formSizeBottom = signal('30');
-  formStyle = signal('Casual');
-  formNotes = signal('');
-  formError = signal('');
+  // --- List, Filter & Pagination State ---
+  readonly searchQuery = signal('');
+  readonly tierFilter = signal<ClientTierFilter>('all');
+  readonly sortField = signal<ClientSortField>('ltv');
+  readonly currentPage = signal(1);
+  readonly pageSize = signal(12);
+  readonly isSyncing = signal(false);
+  readonly selectedClientId = signal<string | null>(null);
 
-  // Flags del servicio
-  isLoading = this.clientService.isLoading;
-  isSaving = this.clientService.isSaving;
+  // --- Dialog & Container Transform State ---
+  readonly isFormDialogOpen = signal(false);
+  readonly editingClient = signal<EnrichedClient | null>(null);
+  readonly detailClient = signal<EnrichedClient | null>(null);
+  readonly deleteTarget = signal<EnrichedClient | null>(null);
+  readonly activeVt = signal<ClientVtName | null>(null);
+  readonly activeTriggerId = signal<string | null>(null);
 
-  // KPIs computados desde el servicio
-  goldClients = this.clientService.goldClients;
-  silverClients = this.clientService.silverClients;
-  totalClientValue = this.clientService.totalClientValue;
+  // --- Form Wizard State ---
+  readonly activeModalStep = signal<ClientModalStep>('CONTACT');
+  readonly stepDirection = signal<'forward' | 'backward'>('forward');
+  readonly formName = signal('');
+  readonly formPhone = signal('');
+  readonly formEmail = signal('');
+  readonly formAddress = signal('');
+  readonly formSizeTop = signal<'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | ''>('');
+  readonly formSizeBottom = signal('');
+  readonly formStyle = signal('');
+  readonly formNotes = signal('');
+  readonly formError = signal('');
 
-  // Alias de conveniencia
-  isEditing = computed(() => this.editingClient() !== null);
-  modalTitle = computed(() => this.isEditing() ? 'Editar Cliente' : 'Nuevo Cliente');
+  readonly isLoading = this.clientService.isLoading;
+  readonly isSaving = this.clientService.isSaving;
 
-  // Filtro reactivo
-  filteredClients = computed(() => {
-    const q = this.searchQuery().toLowerCase();
-    const all = this.clientService.clients();
-    if (!q) return all;
-    return all.filter(
-      c =>
-        c.name.toLowerCase().includes(q) ||
-        c.phone.includes(q) ||
-        (c.email && c.email.toLowerCase().includes(q))
+  // --- Enriched CRM Dataset ---
+  readonly enrichedClients = computed(() =>
+    enrichClientsWithSales(this.clientService.clients(), this.salesService.allSales())
+  );
+
+  readonly summary = computed(() => computeClientsSummary(this.enrichedClients()));
+
+  readonly filteredClients = computed(() =>
+    filterAndSortClients(
+      this.enrichedClients(),
+      this.searchQuery(),
+      this.tierFilter(),
+      this.sortField()
+    )
+  );
+
+  readonly paginated = computed(() =>
+    paginateClients(this.filteredClients(), this.currentPage(), this.pageSize())
+  );
+
+  readonly selectedClient = computed<EnrichedClient | null>(() => {
+    const items = this.paginated().items;
+    if (items.length === 0) return null;
+    const id = this.selectedClientId();
+    return items.find((c) => c.id === id) ?? items[0];
+  });
+
+  readonly selectedClientProgress = computed(() => {
+    const c = this.selectedClient();
+    return c ? computeClientTierProgress(c.effectiveSpent) : null;
+  });
+
+  readonly detailClientProgress = computed(() => {
+    const c = this.detailClient();
+    return c ? computeClientTierProgress(c.effectiveSpent) : null;
+  });
+
+  readonly portfolioDistribution = computed(() => {
+    const s = this.summary();
+    if (s.total === 0) return { vip: 0, recurrent: 0, nuevo: 0 };
+    return {
+      vip: Math.round((s.vip / s.total) * 100),
+      recurrent: Math.round((s.recurrent / s.total) * 100),
+      nuevo: Math.max(0, 100 - Math.round((s.vip / s.total) * 100) - Math.round((s.recurrent / s.total) * 100)),
+    };
+  });
+
+  readonly exportData = computed(() => buildClientsExportSections(this.filteredClients()));
+
+  readonly headerSubtitle = computed(() => {
+    const s = this.summary();
+    return `${s.total} clientes · ${s.vip} VIP · LTV S/ ${s.totalLtv.toLocaleString('es-PE', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    })}`;
+  });
+
+  readonly isEditing = computed(() => this.editingClient() !== null);
+  readonly modalTitle = computed(() =>
+    this.isEditing() ? 'Editar Cliente' : 'Registrar Cliente'
+  );
+  readonly modalSubtitle = computed(() =>
+    this.isEditing()
+      ? 'Actualiza datos de contacto y preferencias de talla'
+      : 'Crea un perfil CRM para seguimiento de tallas y compras'
+  );
+
+  readonly stepMotionClass = computed(() =>
+    this.stepDirection() === 'forward' ? 'm3-anim-forward-in' : 'm3-anim-backward-in'
+  );
+
+  readonly modalTabs = computed<M3TabItem[]>(() => [
+    { id: 'CONTACT', label: '1. Datos de Contacto', icon: 'badge' },
+    { id: 'PROFILE', label: '2. Perfil de Moda y Notas', icon: 'checkroom' },
+  ]);
+
+  readonly canSubmitForm = computed(() => {
+    if (this.isSaving()) return false;
+    return (
+      this.formName().trim().length >= 2 &&
+      isValidClientPhone(this.formPhone()) &&
+      isValidClientEmail(this.formEmail())
     );
   });
 
-  // ============================================
-  // ACCIONES DEL FORMULARIO
-  // ============================================
+  readonly wizardFooterHint = computed(() => {
+    if (this.activeModalStep() === 'CONTACT') {
+      return 'Paso 1 de 2 · Nombre y celular son obligatorios';
+    }
+    if (this.formName().trim().length < 2) {
+      return 'Falta el nombre completo en el Paso 1.';
+    }
+    if (!isValidClientPhone(this.formPhone())) {
+      return 'Ingresa un celular válido (7–15 dígitos) en el Paso 1.';
+    }
+    if (!isValidClientEmail(this.formEmail())) {
+      return 'Corrige el formato del correo en el Paso 1.';
+    }
+    return 'Listo para guardar · Perfil CRM completo';
+  });
 
-  openCreate(): void {
-    this.editingClient.set(null);
-    this.resetForm();
-    this.isDialogOpen.set(true);
+  readonly hasAnyDialogOpen = computed(
+    () => this.isFormDialogOpen() || !!this.detailClient() || !!this.deleteTarget()
+  );
+
+  // --- Keyboard A11y (F2 search + ArrowUp/ArrowDown Master-Detail navigation) ---
+  @HostListener('window:keydown', ['$event'])
+  onGlobalKeydown(event: KeyboardEvent): void {
+    if (this.hasAnyDialogOpen()) return;
+    if (event.key === 'F2') {
+      event.preventDefault();
+      this.searchInputRef?.nativeElement.focus();
+      this.searchInputRef?.nativeElement.select();
+      return;
+    }
+
+    const activeTag = (document.activeElement?.tagName || '').toLowerCase();
+    if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const items = this.paginated().items;
+      if (items.length <= 1) return;
+      event.preventDefault();
+      const currentId = this.selectedClient()?.id;
+      const idx = items.findIndex((c) => c.id === currentId);
+      const nextIdx =
+        event.key === 'ArrowDown'
+          ? (idx + 1) % items.length
+          : (idx - 1 + items.length) % items.length;
+      this.selectedClientId.set(items[nextIdx].id);
+    }
   }
 
-  openEdit(client: Client): void {
+  selectClient(client: EnrichedClient): void {
+    this.selectedClientId.set(client.id);
+    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+      this.openDetail(client);
+    }
+  }
+
+  tierProgress(spent: number) {
+    return computeClientTierProgress(spent);
+  }
+
+  onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+    this.currentPage.set(1);
+  }
+
+  onSearchKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.searchQuery()) {
+      event.preventDefault();
+      this.searchQuery.set('');
+      this.currentPage.set(1);
+    }
+  }
+
+  clearSearch(): void {
+    this.searchQuery.set('');
+    this.currentPage.set(1);
+  }
+
+  onEmptyStateAction(): void {
+    if (this.searchQuery() || this.tierFilter() !== 'all') {
+      this.searchQuery.set('');
+      this.tierFilter.set('all');
+      this.currentPage.set(1);
+    } else {
+      this.openCreate();
+    }
+  }
+
+  setTierFilter(tier: ClientTierFilter): void {
+    this.tierFilter.set(tier);
+    this.currentPage.set(1);
+  }
+
+  onSortChange(values: string[]): void {
+    const next = values[0];
+    if (next === 'ltv' || next === 'recent' || next === 'name') {
+      this.sortField.set(next);
+      this.currentPage.set(1);
+    }
+  }
+
+  onPageSizeChange(values: string[]): void {
+    const next = Number(values[0]);
+    if (Number.isFinite(next) && next > 0) {
+      this.pageSize.set(next);
+      this.currentPage.set(1);
+    }
+  }
+
+  prevPage(): void {
+    if (this.paginated().page > 1) {
+      this.currentPage.set(this.paginated().page - 1);
+    }
+  }
+
+  nextPage(): void {
+    if (this.paginated().page < this.paginated().totalPages) {
+      this.currentPage.set(this.paginated().page + 1);
+    }
+  }
+
+  async syncClients(): Promise<void> {
+    if (this.isSyncing()) return;
+    this.isSyncing.set(true);
+    try {
+      await this.clientService.forceSync();
+    } finally {
+      this.isSyncing.set(false);
+    }
+  }
+
+  // --- Form Wizard Lifecycle (Container Transform) ---
+  openCreate(): void {
+    if (this.isFormDialogOpen()) return;
+    this.editingClient.set(null);
+    this.resetForm();
+    this.activeTriggerId.set('create');
+    this.activeVt.set('client-form-transform');
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      () => this.isFormDialogOpen.set(true),
+      () => this.activeVt.set(null),
+      { isExiting: false }
+    );
+  }
+
+  openEdit(client: EnrichedClient, initialStep: ClientModalStep = 'CONTACT'): void {
+    if (this.isFormDialogOpen()) return;
     this.editingClient.set(client);
+    this.activeModalStep.set(initialStep);
+    this.stepDirection.set('forward');
     this.formName.set(client.name);
     this.formPhone.set(client.phone);
     this.formEmail.set(client.email ?? '');
     this.formAddress.set(client.address ?? '');
-    this.formSizeTop.set(client.sizeTop ?? 'M');
-    this.formSizeBottom.set(client.sizeBottom ?? '30');
-    this.formStyle.set(client.stylePreference ?? 'Casual');
+    this.formSizeTop.set(client.sizeTop ?? '');
+    this.formSizeBottom.set(client.sizeBottom ?? '');
+    this.formStyle.set(client.stylePreference ?? '');
     this.formNotes.set(client.notes ?? '');
     this.formError.set('');
-    this.isDialogOpen.set(true);
+
+    this.activeTriggerId.set(`edit-${client.id}`);
+    this.activeVt.set('client-form-transform');
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      () => this.isFormDialogOpen.set(true),
+      () => this.activeVt.set(null),
+      { isExiting: false }
+    );
   }
 
-  closeDialog(): void {
-    this.isDialogOpen.set(false);
-    this.editingClient.set(null);
-    this.resetForm();
+  closeFormDialog(): void {
+    if (!this.isFormDialogOpen() || this.isSaving()) return;
+    this.activeVt.set('client-form-transform');
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      () => this.isFormDialogOpen.set(false),
+      () => {
+        this.activeVt.set(null);
+        this.activeTriggerId.set(null);
+        this.editingClient.set(null);
+        this.resetForm();
+      },
+      { isExiting: true }
+    );
   }
 
-  private resetForm(): void {
-    this.formName.set('');
-    this.formPhone.set('');
-    this.formEmail.set('');
-    this.formAddress.set('');
-    this.formSizeTop.set('M');
-    this.formSizeBottom.set('30');
-    this.formStyle.set('Casual');
-    this.formNotes.set('');
-    this.formError.set('');
+  onStepChange(tabId: string): void {
+    const next: ClientModalStep = tabId === 'PROFILE' ? 'PROFILE' : 'CONTACT';
+    if (next === this.activeModalStep()) return;
+    this.stepDirection.set(next === 'PROFILE' ? 'forward' : 'backward');
+    this.activeModalStep.set(next);
   }
 
-  // ============================================
-  // VALIDAR Y GUARDAR
-  // ============================================
+  goToProfileStep(): void {
+    if (!this.validateContactStep()) return;
+    this.stepDirection.set('forward');
+    this.activeModalStep.set('PROFILE');
+  }
 
-  saveClient(): void {
+  goToContactStep(): void {
+    this.stepDirection.set('backward');
+    this.activeModalStep.set('CONTACT');
+  }
+
+  toggleSizeTop(size: 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL'): void {
+    this.formSizeTop.set(this.formSizeTop() === size ? '' : size);
+  }
+
+  toggleSizeBottom(size: string): void {
+    this.formSizeBottom.set(this.formSizeBottom() === size ? '' : size);
+  }
+
+  toggleStyle(style: string): void {
+    this.formStyle.set(this.formStyle() === style ? '' : style);
+  }
+
+  private validateContactStep(): boolean {
     const name = this.formName().trim();
     const phone = this.formPhone().trim();
+    const email = this.formEmail().trim();
 
-    if (!name) {
-      this.formError.set('El nombre es requerido');
-      return;
+    if (name.length < 2) {
+      this.formError.set('Ingresa el nombre completo del cliente (mínimo 2 caracteres).');
+      return false;
     }
-    if (!phone) {
-      this.formError.set('El teléfono es requerido');
-      return;
+    if (!isValidClientPhone(phone)) {
+      this.formError.set('Ingresa un número de celular válido (7 a 15 dígitos).');
+      return false;
+    }
+    if (!isValidClientEmail(email)) {
+      this.formError.set('El correo electrónico ingresado no tiene un formato válido.');
+      return false;
     }
 
     this.formError.set('');
+    return true;
+  }
 
-    const payload = {
-      name,
-      phone,
+  async saveClient(): Promise<void> {
+    if (this.isSaving()) return;
+    if (!this.validateContactStep()) {
+      this.activeModalStep.set('CONTACT');
+      return;
+    }
+
+    const payload: Omit<Client, 'id' | 'totalSpent' | 'totalPurchases' | 'tier' | 'createdAt' | 'updatedAt'> = {
+      name: this.formName().trim(),
+      phone: this.formPhone().trim(),
       email: this.formEmail().trim() || undefined,
       address: this.formAddress().trim() || undefined,
-      sizeTop: this.formSizeTop(),
-      sizeBottom: this.formSizeBottom(),
-      stylePreference: this.formStyle(),
+      sizeTop: this.formSizeTop() || undefined,
+      sizeBottom: this.formSizeBottom() || undefined,
+      stylePreference: this.formStyle() || undefined,
       notes: this.formNotes().trim() || undefined,
     };
 
     const editing = this.editingClient();
-    if (editing) {
-      this.clientService.updateClient(editing.id, payload);
-    } else {
-      this.clientService.createClient(payload);
-    }
-
-    this.closeDialog();
-  }
-
-  // ============================================
-  // ELIMINAR
-  // ============================================
-
-  confirmDelete(clientId: string): void {
-    this.confirmDeleteId.set(clientId);
-  }
-
-  cancelDelete(): void {
-    this.confirmDeleteId.set(null);
-  }
-
-  executeDelete(): void {
-    const id = this.confirmDeleteId();
-    if (id) {
-      this.clientService.deleteClient(id);
-      this.confirmDeleteId.set(null);
+    try {
+      if (editing) {
+        await this.clientService.updateClientAsync(editing.id, payload);
+      } else {
+        await this.clientService.createClientAsync(payload);
+      }
+      this.closeFormDialog();
+    } catch {
+      // Keep dialog open with user data intact; ClientService already displayed error toast.
+      this.formError.set('No se pudo guardar en el servidor. Revisa los datos e intenta nuevamente.');
     }
   }
 
-  // ============================================
-  // HELPERS UI
-  // ============================================
-
-  getClientTier(client: Client) {
-    const spent = client.totalSpent;
-    if (spent > 2000 || client.tier === 'gold') return {
-      label: 'VIP',
-      color: 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 shadow-sm border border-stone-800 dark:border-stone-200',
-      avatarColor: 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 shadow-lg shadow-stone-900/20 dark:shadow-stone-100/10',
-      icon: 'workspace_premium',
-    };
-    if (spent > 500 || client.tier === 'silver') return {
-      label: 'RECURRENTE',
-      color: 'bg-stone-200 text-stone-800 dark:bg-stone-800 dark:text-stone-200 border border-stone-300 dark:border-stone-700',
-      avatarColor: 'bg-stone-200 dark:bg-stone-800 text-stone-800 dark:text-stone-200 shadow-sm border border-stone-300 dark:border-stone-700',
-      icon: 'verified',
-    };
-    return {
-      label: 'NUEVO',
-      color: 'bg-transparent text-stone-500 border border-stone-200 dark:border-stone-800',
-      avatarColor: 'bg-stone-50 dark:bg-stone-900/50 text-stone-500 dark:text-stone-400 border border-stone-100 dark:border-stone-800',
-      icon: 'person',
-    };
+  private resetForm(): void {
+    this.activeModalStep.set('CONTACT');
+    this.stepDirection.set('forward');
+    this.formName.set('');
+    this.formPhone.set('');
+    this.formEmail.set('');
+    this.formAddress.set('');
+    this.formSizeTop.set('');
+    this.formSizeBottom.set('');
+    this.formStyle.set('');
+    this.formNotes.set('');
+    this.formError.set('');
   }
 
-  formatLastVisit(dateStr?: string): string {
-    if (!dateStr) return 'Sin compras';
-    const date = new Date(dateStr);
-    const today = new Date();
-    const diffDays = Math.floor((today.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-    if (diffDays === 0) return 'Hoy';
-    if (diffDays === 1) return 'Ayer';
-    if (diffDays < 7) return `Hace ${diffDays} días`;
-    return date.toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
+  // --- CRM Detail Dialog (Container Transform) ---
+  openDetail(client: EnrichedClient): void {
+    if (this.detailClient()) return;
+    this.activeTriggerId.set(`detail-${client.id}`);
+    this.activeVt.set('client-detail-transform');
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      () => this.detailClient.set(client),
+      () => this.activeVt.set(null),
+      { isExiting: false }
+    );
   }
 
-  getWhatsappLink(phone: string): string {
-    const cleaned = phone.replace(/[^0-9]/g, '');
-    return `https://wa.me/51${cleaned}`;
+  closeDetail(): void {
+    if (!this.detailClient()) return;
+    this.activeVt.set('client-detail-transform');
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      () => this.detailClient.set(null),
+      () => {
+        this.activeVt.set(null);
+        this.activeTriggerId.set(null);
+      },
+      { isExiting: true }
+    );
+  }
+
+  editFromDetail(): void {
+    const current = this.detailClient();
+    if (!current) return;
+    this.detailClient.set(null);
+    this.activeVt.set(null);
+    this.activeTriggerId.set(null);
+    this.openEdit(current);
+  }
+
+  // --- Delete Confirmation Dialog (Container Transform) ---
+  openDelete(client: EnrichedClient): void {
+    if (this.deleteTarget()) return;
+    this.activeTriggerId.set(`delete-${client.id}`);
+    this.activeVt.set('client-delete-transform');
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      () => this.deleteTarget.set(client),
+      () => this.activeVt.set(null),
+      { isExiting: false }
+    );
+  }
+
+  closeDelete(): void {
+    if (!this.deleteTarget() || this.isSaving()) return;
+    this.activeVt.set('client-delete-transform');
+    this.appRef.tick();
+
+    this.stageOverlay.runViewTransition(
+      () => this.deleteTarget.set(null),
+      () => {
+        this.activeVt.set(null);
+        this.activeTriggerId.set(null);
+      },
+      { isExiting: true }
+    );
+  }
+
+  async executeDelete(): Promise<void> {
+    const target = this.deleteTarget();
+    if (!target || this.isSaving()) return;
+
+    const deleted = await this.clientService.deleteClientAsync(target.id);
+    if (deleted) {
+      this.closeDelete();
+    }
+  }
+
+  // --- Display Helpers ---
+  tierMeta(tier: ClientTier): {
+    label: string;
+    icon: string;
+    badgeClass: string;
+    avatarClass: string;
+    shellClass: string;
+    rowClass: string;
+  } {
+    switch (tier) {
+      case 'gold':
+        return {
+          label: 'VIP',
+          icon: 'workspace_premium',
+          badgeClass: 'tier-badge--vip',
+          avatarClass: 'avatar--vip',
+          shellClass: 'inspector-tier--vip',
+          rowClass: 'directory-row--tier-vip',
+        };
+      case 'silver':
+        return {
+          label: 'Recurrente',
+          icon: 'verified',
+          badgeClass: 'tier-badge--recurrent',
+          avatarClass: 'avatar--recurrent',
+          shellClass: 'inspector-tier--recurrent',
+          rowClass: 'directory-row--tier-recurrent',
+        };
+      default:
+        return {
+          label: 'Nuevo',
+          icon: 'person',
+          badgeClass: 'tier-badge--nuevo',
+          avatarClass: 'avatar--nuevo',
+          shellClass: 'inspector-tier--nuevo',
+          rowClass: 'directory-row--tier-nuevo',
+        };
+    }
+  }
+
+  formatLastVisit(date: Date | null | undefined): string {
+    return formatRelativeVisit(date);
+  }
+
+  formatDate(date: unknown): string {
+    return formatClientDate(date);
+  }
+
+  whatsappLink(client: EnrichedClient): string {
+    return buildWhatsappUrl(client.phone, client.name, {
+      tier: client.resolvedTier,
+      isAtRisk: client.isAtRisk,
+    });
+  }
+
+  initials(name: string): string {
+    const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
   }
 }

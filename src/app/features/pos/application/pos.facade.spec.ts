@@ -127,7 +127,7 @@ describe('PosFacade (Hexagonal integration with in-memory ports)', () => {
     localStorage.setItem('denraf_token', 'opaque-token');
 
     const ltvSpy = vi.spyOn(clientService, 'updateClientLtvLocally');
-    vi.spyOn(clientService, 'forceSync').mockImplementation(() => {});
+    vi.spyOn(clientService, 'forceSync').mockResolvedValue(undefined);
 
     facade.addItem(product);
     facade.selectClient(client);
@@ -172,7 +172,7 @@ describe('PosFacade (Hexagonal integration with in-memory ports)', () => {
 
     const dashboardService = TestBed.inject(DashboardService);
     const notifySpy = vi.spyOn(dashboardService, 'notifySalesChanged');
-    vi.spyOn(clientService, 'forceSync').mockImplementation(() => {});
+    vi.spyOn(clientService, 'forceSync').mockResolvedValue(undefined);
 
     facade.addItem(product);
     facade.setQuickPayment('cash');
@@ -204,7 +204,7 @@ describe('PosFacade (Hexagonal integration with in-memory ports)', () => {
       expiresIn: 3600,
     });
     localStorage.setItem('denraf_token', 'opaque-token');
-    vi.spyOn(clientService, 'forceSync').mockImplementation(() => {});
+    vi.spyOn(clientService, 'forceSync').mockResolvedValue(undefined);
 
     let resolveSale!: (v: VentaResponse) => void;
     vi.spyOn(salesPort, 'create').mockImplementation(
@@ -276,7 +276,7 @@ describe('PosFacade (Hexagonal integration with in-memory ports)', () => {
       expiresIn: 3600,
     });
     localStorage.setItem('denraf_token', 'opaque-token');
-    vi.spyOn(clientService, 'forceSync').mockImplementation(() => {});
+    vi.spyOn(clientService, 'forceSync').mockResolvedValue(undefined);
 
     facade.addItem({ ...product, price: 200 }, undefined, 'Empaque regalo');
     facade.setChannel('envio');

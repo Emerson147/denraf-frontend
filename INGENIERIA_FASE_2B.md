@@ -278,6 +278,18 @@ sequenceDiagram
 
 ---
 
+## 15. Fase 2B.10 — Usuarios y Control de Acceso IAM M3 Expressive (Frontend + Backend)
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Estado de Cuenta, Reactivación y Protección Anti Auto-Degradación (`denraf-backend`)** | `UserSummaryResponse` expone `activo` y `createdAt`; `GET /api/auth/users` soporta `?includeInactive=true`; `PUT /api/auth/users/{id}` bloquea auto-degradación de rol `ADMIN → VENDOR` devolviendo `409 Conflict`; nuevo `PATCH /api/auth/users/{id}/reactivate` protegido con `ROLE_ADMIN` y cubierto en tests WebMvc | `denraf-backend/.../UserSummaryResponse.java`, `AuthController.java`, `SecurityAndExceptionHandlingWebMvcTest.java` |
+| **Reglas IAM Puras y Contrato `VENDOR` (`BackendAuthService`)** | Corrección del bug crítico `VENDEDOR` → `VENDOR` (alineado con `@Pattern(regexp="ADMIN\|VENDOR")`), validación real `8–72` caracteres con indicador de fortaleza, matriz RBAC 1:1 con `SecurityConfig.java` + `app.routes.ts`, soporte `ApiService.patch()` + `reactivateUser()` y `syncCurrentUserProfile()` para refrescar el sidebar si el admin edita su propia cuenta | `src/app/features/users/domain/users.rules.ts`, `src/app/core/services/backend-auth.service.ts`, `src/app/core/services/api.service.ts` |
+| **Consola IAM de Credenciales + Paneles de Rol M3 Expressive** | Reemplazo total de `stone-*`, `UiAnimatedDialogComponent`, `UiInputComponent` y modal artesanal `fixed inset-0` por arquitectura dedicada IAM (`ChangeDetectionStrategy.OnPush`) sin huecos vacíos ni redundancias: barra de comando con búsqueda `[F2]`/`Esc` y filtros compactos con View Transitions (`users-list-stage`), **Grid Bento Adaptable de Tarjetas Credencial** (`2 cols` para ≤2 cuentas / `3 cols` desde 3+, siempre priorizando al usuario en sesión primero) con correo copiable en 1 clic y telemetría desde `GamificationService`, **2 Paneles Comparativos de Rol** (`Asesor 4/10` Operar/Solo lectura vs `Administrador 10/10` Control total con foco reactivo al filtro) y diálogos `<m3-dialog>` con tarjetas seleccionables de rol e íconos nativos + Container Transform (`user-form-transform`, `user-status-transform`) | `src/app/features/users/users-page.component.*`, `src/app/features/users/users-page.component.spec.ts`, `src/styles.css` |
+
+- **Verificación Fase 2B.10:** Backend `./mvnw test` (**67/67 tests PASS**); Frontend `npm run build` (**0 errores**) y `npx ng test --watch=false` (**50/50 archivos, 260/260 tests PASS**).
+
+---
+
 ## 6. Ruta de Estudio (Ingeniería Inversa — Dashboard)
 
 1. Revisar [period-selector.component.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.ts) y su test [period-selector.component.spec.ts](file:///home/migattedev/Documentos/Sistemas/frontend/denraf-frontend/src/app/shared/ui/period-selector/period-selector.component.spec.ts) para estudiar el control de zona horaria local y el invariante `fin >= inicio`.

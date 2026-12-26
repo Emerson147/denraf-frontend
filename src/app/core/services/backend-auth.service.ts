@@ -21,19 +21,21 @@ export interface UserDTO {
   nombre: string;
   email: string;
   rol: string;
+  activo?: boolean;
+  createdAt?: string | number[] | null;
 }
 
 export interface UserRegisterRequest {
   nombre: string;
   email: string;
   password: string;
-  rol: 'ADMIN' | 'VENDEDOR';
+  rol: 'ADMIN' | 'VENDOR';
 }
 
 export interface UserUpdateRequest {
   nombre?: string;
   email?: string;
-  rol?: string;
+  rol?: 'ADMIN' | 'VENDOR' | string;
   password?: string;
 }
 
@@ -106,8 +108,10 @@ export class BackendAuthService {
   // GESTIÓN DE USUARIOS (ADMINISTRACIÓN)
   // ============================================
 
-  getUsers(): Observable<UserDTO[]> {
-    return this.api.get<UserDTO[]>('auth/users');
+  getUsers(includeInactive = false): Observable<UserDTO[]> {
+    return includeInactive
+      ? this.api.get<UserDTO[]>('auth/users', { includeInactive: true })
+      : this.api.get<UserDTO[]>('auth/users');
   }
 
   registerUser(data: UserRegisterRequest): Observable<AuthResponse> {
@@ -121,6 +125,22 @@ export class BackendAuthService {
 
   deleteUser(id: string): Observable<void> {
     return this.api.delete<void>(`auth/users/${id}`);
+  }
+
+  reactivateUser(id: string): Observable<void> {
+    return this.api.patch<void>(`auth/users/${id}/reactivate`, {});
+  }
+
+  syncCurrentUserProfile(patch: { nombre?: string; email?: string }): void {
+    const current = this.currentUser();
+    if (!current) return;
+    const updated: AuthResponse = {
+      ...current,
+      nombre: patch.nombre?.trim() || current.nombre,
+      email: patch.email?.trim() || current.email,
+    };
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updated));
+    this.currentUser.set(updated);
   }
 
   private loadValidSessionFromStorage(): AuthResponse | null {

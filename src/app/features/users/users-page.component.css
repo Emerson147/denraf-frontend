@@ -1,0 +1,384 @@
+:host {
+  display: block;
+  --u-ok: var(--md-sys-color-success, #16a34a);
+  --u-warn: var(--md-sys-color-warning, #d97706);
+  --u-err: var(--md-sys-color-error);
+  --u-pri: var(--md-sys-color-primary);
+  --u-pri-box: var(--md-sys-color-primary-container);
+  --u-ter-box: var(--md-sys-color-tertiary-container);
+  --u-surf: var(--md-sys-color-surface);
+  --u-low: var(--md-sys-color-surface-container-low);
+  --u-mid: var(--md-sys-color-surface-container);
+  --u-highest: var(--md-sys-color-surface-container-highest);
+  --u-muted: var(--md-sys-color-on-surface-variant);
+  --u-outline: var(--md-sys-color-outline-variant);
+}
+
+.eyebrow {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--u-muted);
+}
+
+.text-ok { color: var(--u-ok); }
+
+/* --- Command Bar (Matches Historial: pure --surface search inside --surface-container-low) --- */
+.command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 1.4rem;
+  background: var(--u-low);
+}
+
+.search-shell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.35rem;
+  padding: 0 0.9rem;
+  border-radius: 9999px;
+  background: var(--u-surf);
+  border: 1.5px solid transparent;
+  transition: border-color 0.18s ease;
+}
+
+.search-shell:focus-within { border-color: var(--u-pri); }
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 0.8rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+.search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 9999px;
+  background: var(--u-highest);
+  color: var(--u-muted);
+  cursor: pointer;
+}
+
+.search-kbd {
+  padding: 0.12rem 0.42rem;
+  border-radius: 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  background: var(--u-surf);
+  color: var(--u-muted);
+}
+
+.compact-chips ::ng-deep .m3-chip {
+  height: 1.85rem;
+  padding-inline: 0.65rem;
+  font-size: 0.72rem;
+  gap: 0.3rem;
+}
+
+.compact-chips ::ng-deep .m3-chip .material-symbols-rounded { font-size: 0.9rem; }
+
+/* --- Borderless M3 Expressive Credential Cards (Exact Dashboard/Historial surface="low" tier) --- */
+.cred-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.5rem;
+  background: var(--u-low);
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cred-card:hover { transform: translateY(-2px); }
+.cred-card--inactive { opacity: 0.7; }
+
+.cred-glow {
+  position: absolute;
+  top: -28px;
+  left: -18px;
+  width: 210px;
+  height: 130px;
+  border-radius: 9999px;
+  filter: blur(44px);
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in oklch, var(--u-pri) 28%, transparent), transparent 72%);
+}
+
+.cred-card--admin .cred-glow {
+  background: radial-gradient(circle, color-mix(in oklch, var(--u-ok) 26%, transparent), transparent 72%);
+}
+
+.cred-card--inactive .cred-glow { display: none; }
+
+.cred-card__head { position: relative; padding: 1.15rem 1.2rem 0.9rem; }
+
+.user-avatar {
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.user-avatar--admin { background: color-mix(in oklch, var(--u-ok) 18%, var(--u-surf)); color: var(--u-ok); }
+.user-avatar--vendor { background: var(--u-pri-box); color: var(--md-sys-color-on-primary-container); }
+.user-avatar--inactive { background: var(--u-low); color: var(--u-muted); }
+
+.role-pill,
+.session-pill,
+.protected-tag,
+.account-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.54rem;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.role-pill--admin { background: color-mix(in oklch, var(--u-ok) 15%, transparent); color: var(--u-ok); }
+.role-pill--vendor { background: var(--u-ter-box); color: var(--md-sys-color-on-tertiary-container); }
+.session-pill { background: var(--u-pri-box); color: var(--md-sys-color-on-primary-container); }
+.protected-tag,
+.account-count-pill { background: var(--u-surf); color: var(--u-muted); }
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.18rem 0.58rem;
+  border-radius: 9999px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  background: var(--u-surf);
+  color: var(--u-ok);
+  flex-shrink: 0;
+}
+
+.status-pill--off { color: var(--u-err); }
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.email-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.46rem 0.72rem;
+  border-radius: 0.85rem;
+  background: var(--u-surf);
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.45rem;
+  border-radius: 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--u-pri);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.copy-btn:hover { background: color-mix(in oklch, var(--u-pri) 12%, transparent); }
+
+.cred-card__body { padding: 0 1.2rem 0.9rem; flex: 1; }
+
+.telemetry-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.telemetry-cell {
+  padding: 0.6rem 0.72rem;
+  border-radius: 0.95rem;
+  background: var(--u-surf);
+}
+
+.telemetry-val {
+  display: block;
+  margin-top: 0.14rem;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.telemetry-val--ok { color: var(--u-ok); }
+
+.cred-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.75rem 1.2rem;
+  border-top: 1px solid color-mix(in oklch, var(--u-outline) 32%, transparent);
+}
+
+/* --- Borderless Tonal Role Panels (Exact surface="low" + pure --surface inner tiles) --- */
+.policy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--u-low);
+  color: var(--u-muted);
+}
+
+.role-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 1.15rem 1.2rem;
+  border-radius: 1.5rem;
+  background: var(--u-low);
+  border: 1.5px solid transparent;
+  transition: border-color 0.2s ease;
+}
+
+.role-panel--focus { border-color: var(--u-pri); }
+.role-panel--admin.role-panel--focus { border-color: var(--u-ok); }
+
+.role-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.role-panel__icon {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.role-panel__icon--vendor { background: var(--u-ter-box); color: var(--md-sys-color-on-tertiary-container); }
+.role-panel__icon--admin { background: color-mix(in oklch, var(--u-ok) 16%, var(--u-surf)); color: var(--u-ok); }
+
+.cap-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.58rem 0.78rem;
+  border-radius: 0.9rem;
+  background: var(--u-surf);
+}
+
+.cap-badge {
+  padding: 0.14rem 0.52rem;
+  border-radius: 9999px;
+  font-size: 0.63rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cap-badge--ok { background: color-mix(in oklch, var(--u-ok) 15%, transparent); color: var(--u-ok); }
+.cap-badge--read { background: var(--u-pri-box); color: var(--md-sys-color-on-primary-container); }
+
+.role-panel__note {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.54rem 0.78rem;
+  border-radius: 0.85rem;
+  font-size: 0.7rem;
+  color: var(--u-muted);
+  background: var(--u-surf);
+}
+
+.role-panel__note--ok {
+  color: var(--u-ok);
+  background: color-mix(in oklch, var(--u-ok) 10%, var(--u-surf));
+}
+
+/* --- Dialog Expressive Role Selector Cards --- */
+.role-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 1rem;
+  border: 1.5px solid color-mix(in oklch, var(--u-outline) 65%, transparent);
+  background: var(--u-surf);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.role-choice:hover:not(.role-choice--disabled) { border-color: var(--u-pri); background: var(--u-low); }
+
+.role-choice--selected {
+  border-color: var(--u-pri);
+  background: color-mix(in oklch, var(--u-pri-box) 30%, var(--u-surf));
+}
+
+.role-choice--admin.role-choice--selected {
+  border-color: var(--u-ok);
+  background: color-mix(in oklch, var(--u-ok) 12%, var(--u-surf));
+}
+
+.role-choice--disabled { opacity: 0.55; cursor: not-allowed; }
+.role-choice__check { color: var(--u-muted); }
+.role-choice--selected .role-choice__check { color: var(--u-pri); }
+.role-choice--admin.role-choice--selected .role-choice__check { color: var(--u-ok); }
+
+/* --- Password Strength & Error --- */
+.strength-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; }
+.strength-seg { height: 5px; border-radius: 9999px; background: var(--u-highest); transition: background-color 0.2s ease; }
+.strength-seg--weak { background: var(--u-err); }
+.strength-seg--fair { background: var(--u-warn); }
+.strength-seg--good { background: var(--u-pri); }
+.strength-seg--strong { background: var(--u-ok); }
+
+.form-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--u-err) 14%, transparent);
+  color: var(--u-err);
+}

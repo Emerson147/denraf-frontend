@@ -1,562 +1,586 @@
-<div
-  class="h-full bg-stone-50 dark:bg-stone-950 p-4 sm:p-6 lg:p-8 transition-colors duration-300 ease-out"
->
-  <div class="w-full space-y-6">
-    <!-- HEADER -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div
-          class="w-12 h-12 rounded-xl bg-stone-200/50 dark:bg-stone-800/50 flex items-center justify-center transition-colors duration-300"
-        >
-          <span class="material-symbols-outlined text-2xl text-stone-600 dark:text-stone-300"
-            >admin_panel_settings</span
-          >
-        </div>
-        <div>
-          <h1
-            class="text-2xl sm:text-3xl font-display font-semibold tracking-tight text-stone-900 dark:text-stone-100"
-          >
-            Gestión de Usuarios
-          </h1>
-          <p class="text-sm text-stone-500 dark:text-stone-400 mt-1">
-            Configuración de asesores y administradores
-          </p>
-        </div>
-      </div>
+<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-5">
+  <!-- Compact M3 Expressive Header -->
+  <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+    <app-ui-page-header
+      [compact]="true"
+      title="Usuarios"
+      [subtitle]="headerSubtitle()"
+      materialIcon="admin_panel_settings"
+    />
 
-      <app-ui-button
-        (onClick)="openCreateModal()"
-        class="bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 rounded-xl shadow-lg"
+    <div class="flex flex-wrap items-center gap-2">
+      <m3-button
+        variant="tonal"
+        size="sm"
+        icon="refresh"
+        [iconOnly]="true"
+        [loading]="isLoading() || isRefreshing()"
+        ariaLabel="Actualizar usuarios"
+        (action)="loadUsers(true)"
+      />
+
+      <m3-button
+        variant="filled"
+        size="sm"
+        icon="person_add"
+        [viewTransitionName]="activeVt() === 'user-form-transform' && activeFormTriggerId() === 'create' && !isFormOpen() ? 'user-form-transform' : null"
+        [invisible]="isFormOpen() && activeFormTriggerId() === 'create'"
+        (action)="openCreateModal()"
       >
-        <span class="flex items-center gap-2">
-          <span class="material-symbols-outlined text-sm">person_add</span>
-          Nuevo Usuario
-        </span>
-      </app-ui-button>
+        Nuevo Usuario
+      </m3-button>
     </div>
+  </header>
 
-    <!-- ═══════════════════════════════════════════ -->
-    <!-- KPI PILLS (Zen Enterprise)                 -->
-    <!-- ═══════════════════════════════════════════ -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <!-- Total Cuentas -->
-      <div
-        class="bg-white dark:bg-stone-900 rounded-3xl p-5 border border-stone-200 dark:border-stone-800 shadow-xs transition-colors flex items-center gap-4 group hover:border-stone-300 dark:hover:border-stone-700"
-      >
-        <div
-          class="w-12 h-12 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0"
-        >
-          <span class="material-symbols-outlined text-stone-900 dark:text-white text-xl"
-            >manage_accounts</span
-          >
-        </div>
-        <div class="min-w-0">
-          <p
-            class="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-widest font-black truncate"
-          >
-            Cuentas Totales
-          </p>
-          @if (isLoading()) {
-            <div
-              class="h-6 w-16 bg-stone-100 dark:bg-stone-800 rounded-md animate-pulse mt-1"
-            ></div>
-          } @else {
-            <p
-              class="text-2xl font-display font-semibold text-stone-900 dark:text-stone-100 mt-0.5 tracking-tight leading-none"
-            >
-              {{ users().length }}
-            </p>
-          }
-        </div>
+  @if (isLoading() && users().length === 0) {
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <app-ui-skeleton variant="card" class="h-52" />
+        <app-ui-skeleton variant="card" class="h-52" />
       </div>
-
-      <!-- Administradores -->
-      <div
-        class="bg-white dark:bg-stone-900 rounded-3xl p-5 border border-stone-200 dark:border-stone-800 shadow-xs transition-colors flex items-center gap-4 group hover:border-stone-300 dark:hover:border-stone-700"
-      >
-        <div
-          class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0"
-        >
-          <span class="material-symbols-outlined text-emerald-600 dark:text-emerald-400 text-xl"
-            >admin_panel_settings</span
-          >
-        </div>
-        <div class="min-w-0">
-          <p
-            class="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-widest font-black truncate"
-          >
-            Administradores
-          </p>
-          @if (isLoading()) {
-            <div
-              class="h-6 w-12 bg-stone-100 dark:bg-stone-800 rounded-md animate-pulse mt-1"
-            ></div>
-          } @else {
-            <p
-              class="text-2xl font-display font-semibold text-stone-900 dark:text-stone-100 mt-0.5 tracking-tight leading-none"
-            >
-              {{ adminUsers() }}
-            </p>
-          }
-        </div>
-      </div>
-
-      <!-- Asesores -->
-      <div
-        class="bg-white dark:bg-stone-900 rounded-3xl p-5 border border-stone-200 dark:border-stone-800 shadow-xs transition-colors flex items-center gap-4 group hover:border-stone-300 dark:hover:border-stone-700"
-      >
-        <div
-          class="w-12 h-12 rounded-2xl bg-stone-900 dark:bg-stone-100 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0"
-        >
-          <span class="material-symbols-outlined text-white dark:text-stone-900 text-xl"
-            >point_of_sale</span
-          >
-        </div>
-        <div class="min-w-0">
-          <p
-            class="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-widest font-black truncate"
-          >
-            Asesores de Venta
-          </p>
-          @if (isLoading()) {
-            <div
-              class="h-6 w-20 bg-stone-100 dark:bg-stone-800 rounded-md animate-pulse mt-1"
-            ></div>
-          } @else {
-            <p
-              class="text-2xl font-display font-semibold text-stone-900 dark:text-stone-100 mt-0.5 tracking-tight leading-none"
-            >
-              {{ sellerUsers() }}
-            </p>
-          }
-        </div>
-      </div>
+      <app-ui-skeleton variant="card" class="h-64" />
     </div>
+  } @else if (loadError() && users().length === 0) {
+    <m3-card variant="filled" surface="low" padding="lg">
+      <div role="alert" class="py-10 flex flex-col items-center text-center gap-3">
+        <span class="material-symbols-rounded text-4xl text-error">cloud_off</span>
+        <p class="text-sm font-bold text-main">{{ loadError() }}</p>
+        <m3-button variant="filled" size="sm" icon="refresh" (action)="loadUsers()">
+          Reintentar
+        </m3-button>
+      </div>
+    </m3-card>
+  } @else {
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- SECTION 1: TEAM ACCESS CREDENTIALS (BORDERLESS M3 TONAL CARDS)     -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="space-y-3.5 relative" aria-label="Credenciales del equipo">
+      @if (isRefreshing()) {
+        <div class="w-full">
+          <m3-linear-progress [value]="null" [wavy]="true" size="sm" ariaLabel="Sincronizando cuentas" />
+        </div>
+      }
 
-    <!-- MAIN BOX -->
-    <div
-      class="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm overflow-hidden flex flex-col min-h-[500px]"
-    >
-      <!-- SUBHEADER -->
-      <div
-        class="p-6 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between"
-      >
-        <h2 class="text-lg font-bold text-stone-900 dark:text-stone-100">Usuarios Activos</h2>
-        @if (!isLoading()) {
-          <span
-            class="px-3 py-1 bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 text-xs rounded-full font-medium"
+      <!-- Clean Tonal Command Bar -->
+      <div class="command-bar">
+        <div class="search-shell flex-1 max-w-md">
+          <span class="material-symbols-rounded text-[18px] text-muted shrink-0">search</span>
+          <input
+            #searchInput
+            type="text"
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+            (keydown)="onSearchKeydown($event)"
+            placeholder="Buscar integrante por nombre, correo o rol..."
+            aria-label="Buscar usuarios"
+            class="search-input"
+          />
+          @if (searchQuery()) {
+            <button
+              type="button"
+              class="search-clear"
+              aria-label="Limpiar búsqueda"
+              (click)="clearSearch()"
+            >
+              <span class="material-symbols-rounded text-[15px]">close</span>
+            </button>
+          } @else {
+            <kbd class="search-kbd hidden sm:inline-flex">F2</kbd>
+          }
+        </div>
+
+        <div class="compact-chips flex flex-wrap items-center gap-1.5">
+          <m3-chip
+            type="filter"
+            icon="apps"
+            [count]="summary().active"
+            [selected]="activeTab() === 'all'"
+            (action)="setFilterTab('all')"
           >
-            {{ users().length }} cuentas
-          </span>
-        }
+            Activos
+          </m3-chip>
+          <m3-chip
+            type="filter"
+            icon="shield"
+            [count]="summary().admins"
+            [selected]="activeTab() === 'ADMIN'"
+            (action)="setFilterTab('ADMIN')"
+          >
+            Admins
+          </m3-chip>
+          <m3-chip
+            type="filter"
+            icon="point_of_sale"
+            [count]="summary().vendors"
+            [selected]="activeTab() === 'VENDOR'"
+            (action)="setFilterTab('VENDOR')"
+          >
+            Asesores
+          </m3-chip>
+          @if (summary().inactive > 0 || activeTab() === 'inactive') {
+            <m3-chip
+              type="filter"
+              icon="person_off"
+              [count]="summary().inactive"
+              [selected]="activeTab() === 'inactive'"
+              (action)="setFilterTab('inactive')"
+            >
+              Inhabilitados
+            </m3-chip>
+          }
+        </div>
       </div>
 
-      <div class="flex-1 p-6">
-        @if (isLoading()) {
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            @for (i of [1, 2, 3]; track i) {
-              <div class="h-28 bg-stone-100 dark:bg-stone-800 rounded-2xl animate-pulse"></div>
-            }
-          </div>
-        } @else {
-          @if (users().length === 0) {
-            <div class="flex flex-col items-center justify-center h-64 text-center">
-              <span
-                class="material-symbols-outlined text-4xl text-stone-300 dark:text-stone-600 mb-2"
-                >people_outline</span
-              >
-              <p class="text-stone-500 font-medium">Aún no hay usuarios creados.</p>
-            </div>
-          } @else {
-            <!-- GRID DE USUARIOS -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              @for (user of users(); track user.id) {
-                <div
-                  class="group relative bg-white dark:bg-stone-900 rounded-3xl border border-stone-200/60 dark:border-stone-800 shadow-sm p-6 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-stone-300 dark:hover:border-stone-700 overflow-hidden"
-                >
-                  <!-- Subtle gradient accent on hover -->
-                  <div
-                    class="absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl from-stone-100/50 dark:from-stone-800/30 rounded-full blur-3xl opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-500"
-                  ></div>
+      <!-- Adaptive Staff Credential Cards (Current Session First) -->
+      <div
+        class="grid grid-cols-1 md:grid-cols-2 gap-4"
+        [class.xl:grid-cols-3]="filteredUsers().length >= 3"
+        [style.view-transition-name]="activeStageVt() === 'users-list-stage' ? 'users-list-stage' : null"
+      >
+        @for (user of filteredUsers(); track user.id) {
+          @let role = normalizedRole(user);
+          @let active = isActive(user);
+          @let stats = userActivity(user.id);
+          @let isSelf = isCurrentSession(user);
 
-                  <!-- Action buttons (visible on mobile, hover on desktop) -->
-                  <div
-                    class="absolute top-4 right-4 flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200 z-20"
+          <article
+            class="cred-card"
+            [class.cred-card--admin]="role === 'ADMIN' && active"
+            [class.cred-card--vendor]="role === 'VENDOR' && active"
+            [class.cred-card--inactive]="!active"
+            [attr.aria-label]="'Credencial de ' + user.nombre"
+          >
+            <span class="cred-glow" aria-hidden="true"></span>
+
+            <!-- Identity Header -->
+            <div class="cred-card__head">
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span
+                    class="user-avatar"
+                    [class.user-avatar--admin]="role === 'ADMIN' && active"
+                    [class.user-avatar--vendor]="role === 'VENDOR' && active"
+                    [class.user-avatar--inactive]="!active"
                   >
-                    <button
-                      (click)="openEditModal(user)"
-                      class="p-1.5 text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg transition-colors cursor-pointer"
-                      title="Editar usuario"
-                    >
-                      <span class="material-symbols-outlined text-base pointer-events-none"
-                        >edit</span
-                      >
-                    </button>
-                    <button
-                      (click)="confirmDelete(user.id)"
-                      class="p-1.5 text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-colors cursor-pointer"
-                      title="Eliminar usuario"
-                    >
-                      <span class="material-symbols-outlined text-base pointer-events-none"
-                        >person_off</span
-                      >
-                    </button>
-                  </div>
+                    {{ initials(user.nombre) }}
+                  </span>
 
-                  <div class="relative z-10 flex items-start gap-4 mb-5">
-                    <div
-                      class="h-12 w-12 rounded-[1.2rem] flex items-center justify-center text-xl font-black shrink-0 transition-all duration-300 group-hover:scale-105 shadow-sm border border-stone-100 dark:border-stone-800"
-                      [class.bg-emerald-50]="user.rol === 'ADMIN'"
-                      [class.text-emerald-700]="user.rol === 'ADMIN'"
-                      [class.dark:bg-emerald-900/30]="user.rol === 'ADMIN'"
-                      [class.dark:text-emerald-400]="user.rol === 'ADMIN'"
-                      [class.bg-stone-50]="user.rol !== 'ADMIN'"
-                      [class.text-stone-700]="user.rol !== 'ADMIN'"
-                      [class.dark:bg-stone-900/50]="user.rol !== 'ADMIN'"
-                      [class.dark:text-stone-400]="user.rol !== 'ADMIN'"
-                    >
-                      {{ user.nombre.charAt(0).toUpperCase() }}
-                    </div>
-                    <div class="flex-1 min-w-0 pr-10">
-                      <h3
-                        class="text-sm font-bold text-stone-900 dark:text-stone-100 leading-tight truncate"
-                      >
-                        {{ user.nombre }}
-                      </h3>
+                  <div class="min-w-0">
+                    <h3 class="text-[15px] font-display font-bold text-main truncate">
+                      {{ user.nombre }}
+                    </h3>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
                       <span
-                        class="inline-flex mt-1 items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide"
-                        [class.bg-emerald-100]="user.rol === 'ADMIN'"
-                        [class.text-emerald-800]="user.rol === 'ADMIN'"
-                        [class.dark:bg-emerald-900/50]="user.rol === 'ADMIN'"
-                        [class.dark:text-emerald-300]="user.rol === 'ADMIN'"
-                        [class.bg-stone-100]="user.rol !== 'ADMIN'"
-                        [class.text-stone-600]="user.rol !== 'ADMIN'"
-                        [class.dark:bg-stone-800]="user.rol !== 'ADMIN'"
-                        [class.dark:text-stone-400]="user.rol !== 'ADMIN'"
+                        class="role-pill"
+                        [class.role-pill--admin]="role === 'ADMIN'"
+                        [class.role-pill--vendor]="role === 'VENDOR'"
                       >
-                        <span class="material-symbols-outlined text-[10px] mr-1">{{
-                          user.rol === 'ADMIN' ? 'shield' : 'point_of_sale'
-                        }}</span>
-                        {{ user.rol === 'ADMIN' ? 'Admin' : 'Asesor' }}
+                        {{ roleLabel(user.rol) }}
                       </span>
-                    </div>
-                  </div>
-
-                  <div
-                    class="relative z-10 space-y-1 mb-2 pt-3 border-t border-stone-100 dark:border-stone-800"
-                  >
-                    <p
-                      class="text-[10px] uppercase tracking-[0.1em] text-stone-400 dark:text-stone-500 font-semibold mb-1"
-                    >
-                      Credencial
-                    </p>
-                    <div class="flex items-center gap-2 text-stone-600 dark:text-stone-400">
-                      <span class="material-symbols-outlined text-[14px]">email</span>
-                      <span class="text-xs font-mono truncate">{{ user.email }}</span>
+                      @if (isSelf) {
+                        <span class="session-pill">Tu sesión</span>
+                      }
                     </div>
                   </div>
                 </div>
-              }
+
+                <span class="status-pill" [class.status-pill--off]="!active">
+                  <span class="status-dot"></span>
+                  {{ active ? 'Activo' : 'Inhabilitado' }}
+                </span>
+              </div>
+
+              <!-- Email Credential Strip -->
+              <div class="email-strip mt-3.5">
+                <span class="font-mono text-xs text-muted truncate">{{ user.email }}</span>
+                <button
+                  type="button"
+                  class="copy-btn"
+                  [attr.aria-label]="'Copiar correo de ' + user.nombre"
+                  (click)="copyEmail(user.email, $event)"
+                >
+                  <span class="material-symbols-rounded text-[14px]">content_copy</span>
+                  <span>Copiar</span>
+                </button>
+              </div>
             </div>
-          }
+
+            <!-- Live Activity & Scope Telemetry -->
+            <div class="cred-card__body">
+              <div class="telemetry-row">
+                <div class="telemetry-cell">
+                  <span class="eyebrow">Ventas</span>
+                  <span class="telemetry-val">{{ stats.sales }}</span>
+                </div>
+                <div class="telemetry-cell">
+                  <span class="eyebrow">Facturación</span>
+                  <span class="telemetry-val telemetry-val--ok">S/ {{ stats.revenue | number:'1.0-0' }}</span>
+                </div>
+                <div class="telemetry-cell">
+                  <span class="eyebrow">Alcance</span>
+                  <span class="telemetry-val">{{ role === 'ADMIN' ? rbacMatrix.length : vendorPermissions.length }}/{{ rbacMatrix.length }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Credential Footer Actions -->
+            <footer class="cred-card__foot">
+              <span class="text-[11px] text-muted truncate">
+                @if (createdLabel(user); as since) {
+                  Alta {{ since }}
+                } @else {
+                  Cuenta activa
+                }
+              </span>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <m3-button
+                  variant="tonal"
+                  size="xs"
+                  icon="edit"
+                  [ariaLabel]="'Editar cuenta de ' + user.nombre"
+                  [viewTransitionName]="activeVt() === 'user-form-transform' && activeFormTriggerId() === 'card-edit-' + user.id && !isFormOpen() ? 'user-form-transform' : null"
+                  [invisible]="isFormOpen() && activeFormTriggerId() === 'card-edit-' + user.id"
+                  (action)="openEditModal(user, 'card-edit-' + user.id, $event)"
+                >
+                  Editar
+                </m3-button>
+
+                @if (!isSelf) {
+                  <m3-button
+                    [variant]="active ? 'outlined' : 'filled'"
+                    size="xs"
+                    [icon]="active ? 'person_off' : 'how_to_reg'"
+                    [ariaLabel]="(active ? 'Inhabilitar cuenta de ' : 'Reactivar cuenta de ') + user.nombre"
+                    [viewTransitionName]="activeVt() === 'user-status-transform' && activeStatusTriggerId() === 'card-status-' + user.id && !statusTarget() ? 'user-status-transform' : null"
+                    [invisible]="!!statusTarget() && activeStatusTriggerId() === 'card-status-' + user.id"
+                    (action)="requestStatusToggle(user, 'card-status-' + user.id, $event)"
+                  >
+                    {{ active ? 'Inhabilitar' : 'Reactivar' }}
+                  </m3-button>
+                } @else {
+                  <span class="protected-tag">Protegida</span>
+                }
+              </div>
+            </footer>
+          </article>
+        } @empty {
+          <div class="col-span-full">
+            <m3-card variant="filled" surface="low" padding="lg">
+              <app-ui-empty-state
+                icon="manage_accounts"
+                [title]="searchQuery() ? 'Sin coincidencias para tu búsqueda' : 'No hay cuentas en esta vista'"
+                [description]="searchQuery() ? 'Prueba con otro nombre, correo o limpia el filtro activo.' : 'Crea una cuenta de asesor o administrador para tu equipo.'"
+                [actionLabel]="searchQuery() ? 'Limpiar búsqueda' : 'Crear usuario'"
+                [actionIcon]="searchQuery() ? 'close' : 'person_add'"
+                (actionClick)="searchQuery() ? clearSearch() : openCreateModal()"
+              />
+            </m3-card>
+          </div>
         }
       </div>
-    </div>
-  </div>
+    </section>
 
-  <!-- MODAL BENTO SOLID PREMIUM -->
-  <app-ui-animated-dialog [isOpen]="isModalOpen()" (isOpenChange)="isModalOpen.set($event)">
-    <div
-      class="flex items-center justify-between mb-6 border-b border-stone-100 dark:border-stone-800 pb-4"
-    >
-      <div>
-        <h2 class="text-xl font-bold text-stone-900 dark:text-stone-100">
-          {{ isEditing() ? 'Editar Usuario' : 'Nuevo Usuario' }}
-        </h2>
-        <p class="text-xs text-stone-400 font-medium tracking-wide uppercase">
-          {{ isEditing() ? 'Actualizar credenciales' : 'Registrar nueva cuenta' }}
-        </p>
-      </div>
-      <div
-        class="h-10 w-10 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-600 dark:text-stone-300"
-      >
-        <span class="material-symbols-outlined text-lg">{{
-          isEditing() ? 'edit' : 'person_add'
-        }}</span>
-      </div>
-    </div>
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- SECTION 2: ROLE CAPABILITY ARCHITECTURE (BORDERLESS TONAL PANELS)  -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="space-y-3" aria-label="Roles y permisos del sistema">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div>
+          <h2 class="text-sm font-display font-bold text-main">
+            Roles y Alcance de Permisos
+          </h2>
+          <p class="text-xs text-muted mt-0.5">
+            Política aplicada automáticamente por el servidor y las rutas protegidas de cada módulo
+          </p>
+        </div>
 
-    <div class="space-y-4">
-      <!-- Nombre -->
-      <div class="space-y-1">
-        <app-ui-label>Nombre completo <span class="text-rose-500">*</span></app-ui-label>
-        <app-ui-input
-          [ngModel]="formData().nombre"
-          (ngModelChange)="updateFormField('nombre', $event)"
-          placeholder="Ej: Diana Prince"
-        ></app-ui-input>
-      </div>
-
-      <!-- Email -->
-      <div class="space-y-1">
-        <app-ui-label
-          >Correo Electrónico (Credencial) <span class="text-rose-500">*</span></app-ui-label
-        >
-        <app-ui-input
-          [ngModel]="formData().email"
-          (ngModelChange)="updateFormField('email', $event)"
-          type="email"
-          placeholder="ejemplo@denraf.com"
-        ></app-ui-input>
-      </div>
-
-      <!-- ROL (Full-width Tap-Selector) -->
-      <div class="space-y-1">
-        <app-ui-label>Rol <span class="text-rose-500">*</span></app-ui-label>
-        <div class="flex bg-stone-100 dark:bg-stone-800 rounded-xl p-1 mt-1">
-          <button
-            (click)="updateFormField('rol', 'VENDEDOR')"
-            class="flex-1 py-2.5 text-xs font-bold rounded-lg transition-all"
-            [class.bg-white]="formData().rol === 'VENDEDOR'"
-            [class.dark:bg-stone-700]="formData().rol === 'VENDEDOR'"
-            [class.shadow-sm]="formData().rol === 'VENDEDOR'"
-            [class.text-stone-900]="formData().rol === 'VENDEDOR'"
-            [class.dark:text-white]="formData().rol === 'VENDEDOR'"
-            [class.text-stone-500]="formData().rol !== 'VENDEDOR'"
-          >
-            <span class="flex items-center justify-center gap-1.5">
-              <span class="material-symbols-outlined text-sm">point_of_sale</span>
-              Asesor de Venta
-            </span>
-          </button>
-          <button
-            (click)="updateFormField('rol', 'ADMIN')"
-            class="flex-1 py-2.5 text-xs font-bold rounded-lg transition-all"
-            [class.bg-stone-900]="formData().rol === 'ADMIN'"
-            [class.dark:bg-stone-100]="formData().rol === 'ADMIN'"
-            [class.text-white]="formData().rol === 'ADMIN'"
-            [class.dark:text-stone-900]="formData().rol === 'ADMIN'"
-            [class.shadow-sm]="formData().rol === 'ADMIN'"
-            [class.text-stone-500]="formData().rol !== 'ADMIN'"
-          >
-            <span class="flex items-center justify-center gap-1.5">
-              <span class="material-symbols-outlined text-sm">admin_panel_settings</span>
-              Administrador
-            </span>
-          </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="policy-pill">
+            <span class="status-dot text-ok"></span>
+            Sesión protegida
+          </span>
+          <span class="policy-pill">Clave mín. 8 caracteres</span>
+          <span class="policy-pill">Auto-protección Admin</span>
         </div>
       </div>
 
-      <!-- PERMISSIONS CARD: dinámica según el rol seleccionado -->
-      @if (formData().rol === 'VENDEDOR') {
-        <div
-          class="rounded-2xl border border-stone-200 dark:border-stone-700 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300"
-        >
-          <div
-            class="bg-stone-50 dark:bg-stone-800/50 px-4 py-3 flex items-center gap-2 border-b border-stone-200 dark:border-stone-700"
-          >
-            <span class="material-symbols-outlined text-base text-stone-500">point_of_sale</span>
-            <p
-              class="text-xs font-black uppercase tracking-widest text-stone-600 dark:text-stone-300"
-            >
-              Accesos del Asesor de Venta
-            </p>
-          </div>
-          <div class="p-4 grid grid-cols-2 gap-2">
-            <!-- PERMITIDO -->
-            <div
-              class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/50"
-            >
-              <span class="material-symbols-outlined text-sm text-emerald-600 dark:text-emerald-400"
-                >check_circle</span
-              >
-              <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300"
-                >Punto de Venta</span
-              >
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- LEFT PANEL: VENDOR (4/10 OPERACIÓN) -->
+        <div class="role-panel" [class.role-panel--focus]="activeTab() === 'VENDOR'">
+          <div class="role-panel__head">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="role-panel__icon role-panel__icon--vendor">
+                <span class="material-symbols-rounded text-[19px]">point_of_sale</span>
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-display font-bold text-main">Asesor de Venta</h3>
+                  <span class="role-pill role-pill--vendor">{{ vendorPermissions.length }}/{{ rbacMatrix.length }} módulos</span>
+                </div>
+                <p class="text-[11px] text-muted mt-0.5">
+                  Opera caja, atiende clientes y consulta stock sin modificar precios ni ver finanzas.
+                </p>
+              </div>
             </div>
-            <div
-              class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/50"
-            >
-              <span class="material-symbols-outlined text-sm text-emerald-600 dark:text-emerald-400"
-                >check_circle</span
-              >
-              <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300"
-                >Ver Productos</span
-              >
-            </div>
-            <div
-              class="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/50"
-            >
-              <span class="material-symbols-outlined text-sm text-emerald-600 dark:text-emerald-400"
-                >check_circle</span
-              >
-              <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300"
-                >Gestionar Clientes</span
-              >
-            </div>
-            <!-- DENEGADO -->
-            <div
-              class="flex items-center gap-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/50 border border-stone-100 dark:border-stone-800"
-            >
-              <span class="material-symbols-outlined text-sm text-stone-300 dark:text-stone-600"
-                >block</span
-              >
-              <span class="text-xs font-semibold text-stone-400">Reportes</span>
-            </div>
-            <div
-              class="flex items-center gap-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/50 border border-stone-100 dark:border-stone-800"
-            >
-              <span class="material-symbols-outlined text-sm text-stone-300 dark:text-stone-600"
-                >block</span
-              >
-              <span class="text-xs font-semibold text-stone-400">Dashboard</span>
-            </div>
-            <div
-              class="flex items-center gap-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/50 border border-stone-100 dark:border-stone-800"
-            >
-              <span class="material-symbols-outlined text-sm text-stone-300 dark:text-stone-600"
-                >block</span
-              >
-              <span class="text-xs font-semibold text-stone-400">Ajustes y Usuarios</span>
-            </div>
-            <div
-              class="flex items-center gap-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/50 border border-stone-100 dark:border-stone-800"
-            >
-              <span class="material-symbols-outlined text-sm text-stone-300 dark:text-stone-600"
-                >block</span
-              >
-              <span class="text-xs font-semibold text-stone-400">Metas & Compras</span>
-            </div>
-          </div>
-        </div>
-      }
 
-      @if (formData().rol === 'ADMIN') {
-        <div
-          class="rounded-2xl border border-stone-900 dark:border-stone-500 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300"
-        >
-          <div
-            class="bg-stone-900 dark:bg-stone-800 px-4 py-3 flex items-center gap-2 border-b border-stone-700"
-          >
-            <span class="material-symbols-outlined text-base text-stone-300"
-              >admin_panel_settings</span
-            >
-            <p class="text-xs font-black uppercase tracking-widest text-stone-300">
-              Accesos del Administrador
-            </p>
+            <span class="account-count-pill shrink-0">
+              {{ summary().vendors }} {{ summary().vendors === 1 ? 'activo' : 'activos' }}
+            </span>
           </div>
-          <div class="p-4 grid grid-cols-2 gap-2">
-            @for (perm of adminPerms; track perm) {
-              <div
-                class="flex items-center gap-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700"
-              >
-                <span class="material-symbols-outlined text-sm text-stone-700 dark:text-stone-300"
-                  >check_circle</span
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            @for (perm of vendorPermissions; track perm.key) {
+              <div class="cap-tile">
+                <span class="text-xs font-semibold text-main truncate">{{ perm.label }}</span>
+                <span
+                  class="cap-badge"
+                  [class.cap-badge--read]="perm.vendorLevel === 'Solo lectura'"
+                  [class.cap-badge--ok]="perm.vendorLevel === 'Operar'"
                 >
-                <span class="text-xs font-semibold text-stone-700 dark:text-stone-300">{{
-                  perm
-                }}</span>
+                  {{ perm.vendorLevel }}
+                </span>
               </div>
             }
           </div>
-          <div class="px-4 pb-3">
-            <p
-              class="text-[10px] text-stone-400 dark:text-stone-500 font-medium flex items-center gap-1"
-            >
-              <span class="material-symbols-outlined text-xs">warning</span>
-              Asigna este rol solo al dueño o gerente del negocio.
-            </p>
-          </div>
-        </div>
-      }
 
-      <!-- CONTRASEÑA -->
-      <div class="space-y-1">
-        <app-ui-label>Contraseña {{ isEditing() ? '(Opcional)' : '*' }}</app-ui-label>
-        <app-ui-input
-          [ngModel]="formData().password"
-          (ngModelChange)="updateFormField('password', $event)"
-          type="password"
-          [placeholder]="isEditing() ? 'Dejar en blanco para no cambiar' : 'Mínimo 4 caracteres'"
-        ></app-ui-input>
-      </div>
-
-      <!-- ERROR ALERT -->
-      @if (formError()) {
-        <div
-          class="p-3 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded-lg flex items-center gap-2"
-        >
-          <span class="material-symbols-outlined text-sm text-rose-600 dark:text-rose-400"
-            >error</span
-          >
-          <span class="text-sm text-rose-600 dark:text-rose-400">{{ formError() }}</span>
-        </div>
-      }
-
-      <div class="flex gap-3 pt-4">
-        <app-ui-button
-          variant="outline"
-          class="w-1/3 border-stone-200 rounded-xl"
-          (onClick)="closeModal()"
-        >
-          Cancelar
-        </app-ui-button>
-
-        <app-ui-button
-          class="w-2/3 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 rounded-xl shadow-lg"
-          (onClick)="saveUser()"
-          [disabled]="isSaving()"
-        >
-          <span class="flex items-center justify-center gap-2">
-            @if (isSaving()) {
-              <span class="material-symbols-outlined text-sm animate-spin">refresh</span>
-            }
-            {{ isEditing() ? 'Guardar Cambios' : 'Crear Usuario' }}
-          </span>
-        </app-ui-button>
-      </div>
-    </div>
-  </app-ui-animated-dialog>
-
-  <!-- =====================================================
-       MODAL: CONFIRMAR ELIMINACIÓN
-       ===================================================== -->
-  @if (confirmDeleteId()) {
-    <div
-      class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm"
-    >
-      <div
-        class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-100 dark:border-stone-800 shadow-2xl p-8 max-w-sm w-full mx-4 animate-in fade-in zoom-in"
-      >
-        <div class="text-center mb-6">
-          <div
-            class="w-14 h-14 rounded-full bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center mx-auto mb-4"
-          >
-            <span class="material-symbols-outlined text-2xl text-rose-500">person_off</span>
-          </div>
-          <h3 class="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-2">
-            ¿Inhabilitar usuario?
-          </h3>
-          <p class="text-sm text-stone-500 dark:text-stone-400">
-            Esta acción deshabilitará el acceso de este usuario al sistema de forma permanente.
+          <p class="role-panel__note">
+            <span class="material-symbols-rounded text-[14px] shrink-0">lock</span>
+            <span>Restringido: Dashboard, Historial y Anulaciones, Compras, Reportes, Metas y Usuarios.</span>
           </p>
         </div>
-        <div class="flex gap-3">
-          <app-ui-button
-            variant="outline"
-            class="flex-1 border-stone-200 rounded-xl"
-            (onClick)="cancelDelete()"
-          >
-            Cancelar
-          </app-ui-button>
+
+        <!-- RIGHT PANEL: ADMIN (10/10 CONTROL TOTAL) -->
+        <div class="role-panel role-panel--admin" [class.role-panel--focus]="activeTab() === 'ADMIN'">
+          <div class="role-panel__head">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="role-panel__icon role-panel__icon--admin">
+                <span class="material-symbols-rounded text-[19px]">admin_panel_settings</span>
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-display font-bold text-main">Administrador</h3>
+                  <span class="role-pill role-pill--admin">{{ rbacMatrix.length }}/{{ rbacMatrix.length }} módulos</span>
+                </div>
+                <p class="text-[11px] text-muted mt-0.5">
+                  Incluye los {{ vendorPermissions.length }} módulos de Operación más control financiero, inventario y equipo.
+                </p>
+              </div>
+            </div>
+
+            <span class="account-count-pill shrink-0">
+              {{ summary().admins }} {{ summary().admins === 1 ? 'activo' : 'activos' }}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            @for (perm of adminExclusivePermissions; track perm.key) {
+              <div class="cap-tile">
+                <span class="text-xs font-semibold text-main truncate">{{ perm.label }}</span>
+                <span class="cap-badge cap-badge--ok">Total</span>
+              </div>
+            }
+          </div>
+
+          <p class="role-panel__note role-panel__note--ok">
+            <span class="material-symbols-rounded text-[14px] shrink-0">verified_user</span>
+            <span>Hereda Operación completa + permisos exclusivos de administración y auditoría.</span>
+          </p>
+        </div>
+      </div>
+    </section>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <!-- DIALOG: CREAR / EDITAR USUARIO (M3 EXPRESSIVE + CONTAINER VT)      -->
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <m3-dialog
+    variant="expressive"
+    size="md"
+    tone="primary"
+    [open]="isFormOpen()"
+    [managedClose]="true"
+    [viewTransitionName]="activeVt() === 'user-form-transform' && isFormOpen() ? 'user-form-transform' : null"
+    [icon]="isEditing() ? 'manage_accounts' : 'person_add'"
+    [headline]="isEditing() ? 'Editar Cuenta' : 'Nuevo Usuario'"
+    [ariaDescription]="isEditing() ? 'Actualiza los datos, rol o contraseña de esta cuenta.' : 'Crea una cuenta de asesor o administrador con acceso inmediato.'"
+    (closeRequested)="closeFormModal()"
+  >
+    <div class="space-y-4">
+      @if (formError()) {
+        <div role="alert" class="form-error-banner">
+          <span class="material-symbols-rounded text-[18px]">error</span>
+          <span>{{ formError() }}</span>
+        </div>
+      }
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <m3-text-field
+          label="Nombre completo *"
+          placeholder="Ej. María López"
+          icon="person"
+          [value]="formNombre()"
+          (valueChange)="formNombre.set($event)"
+        />
+
+        <m3-text-field
+          label="Correo electrónico *"
+          type="email"
+          placeholder="asesor@denraf.pe"
+          icon="mail"
+          [value]="formEmail()"
+          (valueChange)="formEmail.set($event)"
+        />
+      </div>
+
+      <!-- Expressive Side-by-Side Role Selector Cards -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="eyebrow">Rol y nivel de acceso *</span>
+          @if (isEditingSelf()) {
+            <span class="text-[11px] font-semibold text-muted">Rol protegido en tu sesión</span>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Rol del usuario">
           <button
-            (click)="executeDelete()"
-            class="flex-1 bg-rose-500 hover:bg-rose-600 text-white rounded-xl py-2.5 px-4 font-medium text-sm transition-colors cursor-pointer"
+            type="button"
+            role="radio"
+            class="role-choice"
+            [class.role-choice--selected]="formRole() === 'VENDOR'"
+            [class.role-choice--disabled]="isEditingSelf()"
+            [attr.aria-checked]="formRole() === 'VENDOR'"
+            [attr.aria-disabled]="isEditingSelf()"
+            (click)="selectFormRole('VENDOR')"
           >
-            Sí, inhabilitar
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="flex items-center gap-2 font-display font-bold text-xs text-main">
+                <span class="material-symbols-rounded text-[18px] text-primary">point_of_sale</span>
+                Asesor de Venta
+              </span>
+              <span class="role-choice__check">
+                <span class="material-symbols-rounded text-[15px]">
+                  {{ formRole() === 'VENDOR' ? 'check_circle' : 'radio_button_unchecked' }}
+                </span>
+              </span>
+            </div>
+            <span class="text-[11px] text-muted text-left leading-snug">
+              4 módulos · POS, Catálogo (lectura), Clientes y Notificaciones.
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            class="role-choice role-choice--admin"
+            [class.role-choice--selected]="formRole() === 'ADMIN'"
+            [attr.aria-checked]="formRole() === 'ADMIN'"
+            (click)="selectFormRole('ADMIN')"
+          >
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="flex items-center gap-2 font-display font-bold text-xs text-main">
+                <span class="material-symbols-rounded text-[18px] text-ok">admin_panel_settings</span>
+                Administrador
+              </span>
+              <span class="role-choice__check">
+                <span class="material-symbols-rounded text-[15px]">
+                  {{ formRole() === 'ADMIN' ? 'check_circle' : 'radio_button_unchecked' }}
+                </span>
+              </span>
+            </div>
+            <span class="text-[11px] text-muted text-left leading-snug">
+              10 módulos · Control total de inventario, finanzas, metas y equipo.
+            </span>
           </button>
         </div>
       </div>
+
+      <!-- Password + Strength Meter -->
+      <div class="space-y-2">
+        <m3-text-field
+          [label]="isEditing() ? 'Nueva contraseña (opcional · mín. 8)' : 'Contraseña segura * (mín. 8 caracteres)'"
+          type="password"
+          [placeholder]="isEditing() ? 'Dejar vacío para mantener la actual' : 'Mínimo 8 caracteres'"
+          icon="lock"
+          [value]="formPassword()"
+          (valueChange)="formPassword.set($event)"
+        />
+
+        @if (passwordStrength().score > 0) {
+          <div class="flex items-center gap-2.5">
+            <div class="strength-bars flex-1">
+              @for (step of [1, 2, 3, 4]; track step) {
+                <span
+                  class="strength-seg"
+                  [class.strength-seg--weak]="step <= passwordStrength().score && passwordStrength().tone === 'weak'"
+                  [class.strength-seg--fair]="step <= passwordStrength().score && passwordStrength().tone === 'fair'"
+                  [class.strength-seg--good]="step <= passwordStrength().score && passwordStrength().tone === 'good'"
+                  [class.strength-seg--strong]="step <= passwordStrength().score && passwordStrength().tone === 'strong'"
+                ></span>
+              }
+            </div>
+            <span class="text-[11px] font-bold text-muted shrink-0">
+              {{ passwordStrength().label }}
+            </span>
+          </div>
+        }
+      </div>
     </div>
-  }
+
+    <div dialog-actions class="flex items-center justify-end gap-2">
+      <m3-button variant="text" size="sm" [disabled]="isSaving()" (action)="closeFormModal()">
+        Cancelar
+      </m3-button>
+      <m3-button
+        variant="filled"
+        size="sm"
+        icon="check"
+        [loading]="isSaving()"
+        (action)="saveUser()"
+      >
+        {{ isEditing() ? 'Guardar Cambios' : 'Crear Usuario' }}
+      </m3-button>
+    </div>
+  </m3-dialog>
+
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <!-- DIALOG: INHABILITAR / REACTIVAR CUENTA (CONTAINER VT)              -->
+  <!-- ══════════════════════════════════════════════════════════════════ -->
+  <m3-dialog
+    variant="basic"
+    size="sm"
+    [tone]="statusTarget() && isActive(statusTarget()!) ? 'error' : 'primary'"
+    [open]="!!statusTarget()"
+    [managedClose]="true"
+    [viewTransitionName]="activeVt() === 'user-status-transform' && !!statusTarget() ? 'user-status-transform' : null"
+    [icon]="statusTarget() && isActive(statusTarget()!) ? 'person_off' : 'how_to_reg'"
+    [headline]="statusTarget() && isActive(statusTarget()!) ? 'Inhabilitar cuenta' : 'Reactivar cuenta'"
+    [ariaDescription]="statusTarget() && isActive(statusTarget()!) ? 'Se revocará el acceso inmediato de esta cuenta.' : 'Se restaurará el acceso de esta cuenta al sistema.'"
+    (closeRequested)="cancelStatusToggle()"
+  >
+    @if (statusTarget(); as target) {
+      <p class="text-sm text-muted leading-relaxed">
+        @if (isActive(target)) {
+          Se revocará el acceso al sistema para <strong class="text-main">{{ target.nombre }}</strong> ({{ target.email }}). Podrás reactivar la cuenta luego si lo necesitas.
+        } @else {
+          Se restaurará el acceso al sistema para <strong class="text-main">{{ target.nombre }}</strong> con rol <strong class="text-main">{{ roleLabel(target.rol) }}</strong>.
+        }
+      </p>
+    }
+
+    <div dialog-actions class="flex items-center justify-end gap-2">
+      <m3-button variant="text" size="sm" [disabled]="isUpdatingStatus()" (action)="cancelStatusToggle()">
+        Cancelar
+      </m3-button>
+      <m3-button
+        variant="filled"
+        size="sm"
+        [icon]="statusTarget() && isActive(statusTarget()!) ? 'person_off' : 'how_to_reg'"
+        [loading]="isUpdatingStatus()"
+        (action)="confirmStatusToggle()"
+      >
+        {{ statusTarget() && isActive(statusTarget()!) ? 'Sí, inhabilitar' : 'Reactivar cuenta' }}
+      </m3-button>
+    </div>
+  </m3-dialog>
 </div>

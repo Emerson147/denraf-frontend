@@ -62,6 +62,12 @@ export class ApiService {
     });
   }
 
+  patch<T>(endpoint: string, body: unknown): Observable<T> {
+    return this.http.patch<T>(this.buildUrl(endpoint), body, {
+      headers: this.getHeaders(),
+    });
+  }
+
   delete<T>(endpoint: string): Observable<T> {
     return this.http.delete<T>(this.buildUrl(endpoint), {
       headers: this.getHeaders(),

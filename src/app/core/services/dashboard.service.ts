@@ -1,9 +1,10 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { DashboardResponse } from '../models';
 import { finalize, tap } from 'rxjs/operators';
 import { firstValueFrom } from 'rxjs';
 import { ToastService } from './toast.service';
 import { ApiService, QueryParams } from './api.service';
+import { NotificationService } from './notification.service';
 
 interface DashboardQueryState {
   readonly periodo: string;
@@ -19,6 +20,7 @@ const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
 export class DashboardService {
   private readonly api = inject(ApiService);
   private readonly toastService = inject(ToastService);
+  private readonly notificationService = inject(NotificationService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   // Estado reactivo (Signals)
@@ -47,6 +49,21 @@ export class DashboardService {
       } catch {
         this.syncChannel = null;
       }
+    }
+
+    // Multi-device live sync: refresh silently when backend SSE pushes a sales or stock event
+    if (this.notificationService?.latestRealtimeEvent) {
+      effect(() => {
+        const event = this.notificationService!.latestRealtimeEvent();
+        if (!event) return;
+        if (event.category === 'sales' || event.category === 'stock') {
+          untracked(() => {
+            if (this.dashboardData() !== null && !this.isRefreshing()) {
+              void this.refreshSilent();
+            }
+          });
+        }
+      });
     }
   }
 

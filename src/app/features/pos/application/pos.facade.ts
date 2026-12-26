@@ -467,7 +467,6 @@ export class PosFacade {
       this.saleType.set(detectSaleTypeByDay());
 
       this.clientService.forceSync();
-      this.toastService.success('Venta registrada correctamente');
     } finally {
       this.isSubmitting.set(false);
     }

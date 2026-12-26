@@ -102,6 +102,12 @@ export class DashboardPageComponent implements OnInit {
     };
   });
 
+  readonly hasMixedTransactionStatuses = computed(() => {
+    const c = this.transactionCounts();
+    const activeStatuses = [c.completed, c.pending, c.cancelled].filter((n) => n > 0).length;
+    return activeStatuses > 1;
+  });
+
   readonly filteredTransactions = computed(() => {
     const filter = this.transactionFilter();
     const list = this.recentTransactions();
@@ -145,10 +151,12 @@ export class DashboardPageComponent implements OnInit {
     if (!proj || (proj.ingresosEstimados ?? 0) <= 0) {
       return { label: 'Sin historial', percent: 0, toneClass: 'text-muted', progressColor: 'secondary' };
     }
-    switch (proj.confianza) {
+    switch ((proj.confianza || '').trim().toLowerCase()) {
       case 'high':
+      case 'alta':
         return { label: 'Alta', percent: 90, toneClass: 'text-success', progressColor: 'primary' };
       case 'medium':
+      case 'media':
         return { label: 'Media', percent: 60, toneClass: 'text-warning', progressColor: 'tertiary' };
       default:
         return { label: 'Baja', percent: 30, toneClass: 'text-muted', progressColor: 'secondary' };
@@ -230,13 +238,16 @@ export class DashboardPageComponent implements OnInit {
 
   paymentLabel(method: string): string {
     const map: Record<string, string> = {
+      cash: 'Efectivo',
       efectivo: 'Efectivo',
+      card: 'Tarjeta',
       tarjeta: 'Tarjeta',
       yape: 'Yape',
       plin: 'Plin',
+      transfer: 'Transferencia',
       transferencia: 'Transferencia',
     };
-    return map[method?.toLowerCase()] ?? method ?? 'Otro';
+    return map[method?.trim().toLowerCase()] ?? method ?? 'Otro';
   }
 
   statusLabel(status: string): string {

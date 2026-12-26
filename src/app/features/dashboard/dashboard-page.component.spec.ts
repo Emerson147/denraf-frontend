@@ -162,6 +162,18 @@ describe('DashboardPageComponent (M3 Expressive Bento)', () => {
     expect(component.projectionConfidence().label).toBe('Alta');
     expect(component.projectionConfidence().percent).toBe(90);
 
+    // Spanish backend values ("Alta" / "Media" / "Baja") must map identically
+    dashboardDataSignal.set({
+      ...MOCK_DASHBOARD,
+      proyeccion: { ...MOCK_DASHBOARD.proyeccion, confianza: 'Media' },
+    });
+    expect(component.projectionConfidence().label).toBe('Media');
+    expect(component.projectionConfidence().percent).toBe(60);
+
+    expect(component.paymentLabel('cash')).toBe('Efectivo');
+    expect(component.paymentLabel('card')).toBe('Tarjeta');
+    expect(component.paymentLabel('yape')).toBe('Yape');
+
     const stockTab = component.insightTabs().find((t) => t.id === 'stockBajo');
     expect(stockTab?.badge).toBe(1);
     expect(component.productSharePercent(1500)).toBe(100);

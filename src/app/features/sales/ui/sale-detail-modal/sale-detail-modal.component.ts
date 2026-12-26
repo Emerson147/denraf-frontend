@@ -349,7 +349,7 @@ export class SaleDetailModalComponent {
 
   readonly qrCode = signal<string>('');
   readonly copied = signal(false);
-  readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent || 18);
+  readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent ?? 18);
   readonly cancelled = computed(() => isSaleCancelled(this.sale()?.status));
   readonly statusBadge = computed(() => resolveSaleStatusBadge(this.sale()?.status || 'completed'));
   readonly metadata = computed(() =>
@@ -401,6 +401,9 @@ export class SaleDetailModalComponent {
         businessName: config?.businessName || 'DENRAF',
         ruc: config?.ruc || '20123456789',
         address: config?.address || 'Jr. La Moda 123, Huancayo',
+        businessPhone: config?.phone || undefined,
+        logoUrl: config?.logoUrl || undefined,
+        footerMessage: config?.ticketFooterMessage || undefined,
         documentTitle: 'COMPROBANTE DE VENTA',
         saleNumber: sale.saleNumber,
         createdAt: new Date(sale.date),

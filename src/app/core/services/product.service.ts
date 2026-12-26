@@ -2,6 +2,7 @@ import { Injectable, signal, computed, inject, effect, untracked, DestroyRef } f
 import { Product, ProductVariant } from '../models';
 import { ErrorHandlerService } from './error-handler.service';
 import { BackendAuthService } from './backend-auth.service';
+import { SettingsService } from './settings.service';
 import { ProductPort } from '../../features/inventory/domain/product.port';
 
 const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
@@ -21,6 +22,7 @@ export class ProductService {
   private errorHandler = inject(ErrorHandlerService);
   private productPort = inject(ProductPort);
   private authService = inject(BackendAuthService);
+  private settingsService = inject(SettingsService);
   private destroyRef = inject(DestroyRef);
   private syncChannel: BroadcastChannel | null = null;
 
@@ -94,9 +96,15 @@ export class ProductService {
   // Computed útiles
   activeProducts = computed(() => this.productsSignal().filter((p) => p.stock > 0 && p.status !== 'archived'));
 
-  lowStockProducts = computed(() =>
-    this.productsSignal().filter((p) => p.stock > 0 && p.stock <= 10 && p.status !== 'archived')
-  );
+  lowStockThreshold = computed(() => {
+    const configured = this.settingsService.config()?.lowStockThreshold;
+    return typeof configured === 'number' && configured >= 0 ? configured : 5;
+  });
+
+  lowStockProducts = computed(() => {
+    const threshold = this.lowStockThreshold();
+    return this.productsSignal().filter((p) => p.stock > 0 && p.stock <= threshold && p.status !== 'archived');
+  });
 
   outOfStockProducts = computed(() => this.productsSignal().filter((p) => p.stock === 0 && p.status !== 'archived'));
 

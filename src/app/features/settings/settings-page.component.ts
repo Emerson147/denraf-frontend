@@ -1,135 +1,228 @@
-import { Component, signal, ChangeDetectionStrategy, inject, effect } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  ApplicationRef,
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { UiInputComponent } from '../../shared/ui/ui-input/ui-input.component';
-import { UiButtonComponent } from '../../shared/ui/ui-button/ui-button.component';
-import { UiLabelComponent } from '../../shared/ui/ui-label/ui-label.component';
+import { firstValueFrom } from 'rxjs';
+import { UiPageHeaderComponent } from '../../shared/ui/ui-page-header/ui-page-header.component';
 import { M3ButtonComponent } from '../../shared/components/button/button.component';
-import { M3ButtonGroupComponent, M3ButtonGroupOption } from '../../shared/components/button/button-group.component';
-import { M3CardComponent } from '../../shared/components/card/card.component';
+import {
+  M3ButtonGroupComponent,
+  M3ButtonGroupOption,
+} from '../../shared/components/button/button-group.component';
+import { M3TextFieldComponent } from '../../shared/components/text-field/text-field.component';
+import { M3SwitchComponent } from '../../shared/components/switch/switch.component';
+import { M3SliderComponent } from '../../shared/components/slider/slider.component';
+import { M3TabsComponent, M3TabItem } from '../../shared/components/tabs/tabs.component';
 import { M3LoadingIndicatorComponent } from '../../shared/components/progress/loading-indicator.component';
+import { StageOverlayService } from '../../core/dialog/stage-overlay.service';
 import { ContrastLevel, MotionScheme, ThemeOption, ThemeService } from '../../core/theme/theme.service';
 import { ToastService } from '../../core/services/toast.service';
 import { SettingsService, BusinessConfig } from '../../core/services/settings.service';
+import {
+  DEFAULT_BUSINESS_CONFIG,
+  SettingsSection,
+  computeFiscalPreview,
+  extractSettingsErrorMessage,
+  hasSettingsChanged,
+  normalizeBusinessConfig,
+  sanitizeSettingsPayload,
+  validateSettingsForm,
+} from './domain/settings.rules';
 
-type SettingsTab = 'business' | 'pos' | 'appearance' | 'modules' | 'payments' | 'currency';
+const SETTINGS_TABS: M3TabItem[] = [
+  { id: 'business', label: 'Tienda y Caja', icon: 'store' },
+  { id: 'appearance', label: 'Apariencia', icon: 'palette' },
+];
 
-interface TabConfig {
-  id: SettingsTab;
-  label: string;
-  icon: string;
-  badge?: string;
-}
+const CONTRAST_OPTIONS: M3ButtonGroupOption[] = [
+  { id: 'standard', label: 'Estándar', icon: 'contrast' },
+  { id: 'medium', label: 'Medio', icon: 'tonality' },
+  { id: 'high', label: 'Alto (AAA)', icon: 'visibility' },
+];
+
+const MOTION_OPTIONS: M3ButtonGroupOption[] = [
+  { id: 'expressive', label: 'Expresivo (Spring)', icon: 'animation' },
+  { id: 'standard', label: 'Estándar (Sutil)', icon: 'speed' },
+];
 
 @Component({
   selector: 'app-settings-page',
   standalone: true,
   imports: [
     CommonModule,
+    DecimalPipe,
     FormsModule,
-    UiInputComponent,
-    UiButtonComponent,
-    UiLabelComponent,
+    UiPageHeaderComponent,
     M3ButtonComponent,
     M3ButtonGroupComponent,
-    M3CardComponent,
+    M3TextFieldComponent,
+    M3SwitchComponent,
+    M3SliderComponent,
+    M3TabsComponent,
     M3LoadingIndicatorComponent,
   ],
   templateUrl: './settings-page.component.html',
+  styleUrl: './settings-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsPageComponent {
-  themeService = inject(ThemeService);
-  toast = inject(ToastService);
-  settingsService = inject(SettingsService);
+  readonly themeService = inject(ThemeService);
+  readonly settingsService = inject(SettingsService);
+  private readonly toast = inject(ToastService);
+  private readonly stageOverlay = inject(StageOverlayService);
+  private readonly appRef = inject(ApplicationRef);
 
-  activeTab = signal<SettingsTab>('business');
-  isSaving = signal(false);
+  readonly tabs = SETTINGS_TABS;
+  readonly contrastGroupOptions = CONTRAST_OPTIONS;
+  readonly motionGroupOptions = MOTION_OPTIONS;
+  readonly taxPresets = [
+    { value: 0, label: '0% Exonerado' },
+    { value: 10, label: '10% MYPE' },
+    { value: 18, label: '18% General' },
+  ] as const;
+  readonly stockPresets = [3, 5, 10, 15] as const;
 
-  tabs: TabConfig[] = [
-    { id: 'business',   label: 'Empresa',        icon: 'store' },
-    { id: 'pos',        label: 'POS & Impresión', icon: 'point_of_sale' },
-    { id: 'payments',   label: 'Pagos QR',        icon: 'qr_code_scanner', badge: 'Yape/Plin' },
-    { id: 'currency',   label: 'Multi-Moneda',    icon: 'currency_exchange' },
-    { id: 'modules',    label: 'Módulos',         icon: 'toggle_on' },
-    { id: 'appearance', label: 'Apariencia',      icon: 'palette' },
-  ];
+  readonly activeTab = signal<SettingsSection>('business');
+  readonly activeStageVt = signal<'settings-stage' | null>(null);
+  readonly isSaving = signal<boolean>(false);
+  readonly isReloading = signal<boolean>(false);
+  readonly saveError = signal<string | null>(null);
+  readonly morphPreviewActive = signal<boolean>(false);
 
-  posToggles = [
-    { field: 'autoPrint',         label: 'Impresión Automática',   description: 'Imprimir ticket apenas se confirme la venta' },
-    { field: 'lowStockAlerts',    label: 'Alertas de Stock Bajo',  description: 'Notificar cuando un producto baje del umbral configurado' },
-    { field: 'emailNotifications',label: 'Notificaciones Email',   description: 'Enviar resumen diario de ventas al correo del negocio' },
-    { field: 'allowNegativeStock',label: 'Permitir Stock Negativo', description: 'Permite vender aunque el stock esté en 0 (riesgo: descuadre de inventario)' },
-  ];
+  readonly form = signal<BusinessConfig>({ ...DEFAULT_BUSINESS_CONFIG });
 
-  moduleToggles = [
-    { field: 'moduleSizes',      label: 'Tallas (S, M, L, XL...)',      icon: 'straighten',     description: 'Campo de tallas en el formulario de productos' },
-    { field: 'moduleColors',     label: 'Colores',                       icon: 'palette',        description: 'Campo de variantes de color por producto' },
-    { field: 'moduleBrand',      label: 'Marca del Producto',            icon: 'label',          description: 'Campo de marca/fabricante en cada producto' },
-    { field: 'moduleExpiration', label: 'Fecha de Vencimiento',          icon: 'event_busy',     description: 'Para Farmacias o negocios de alimentos' },
-    { field: 'moduleSerial',     label: 'Número de Serie / IMEI',        icon: 'barcode_reader', description: 'Para tiendas de Electrónica o Celulares' },
-    { field: 'moduleWarranty',   label: 'Garantía',                      icon: 'verified',       description: 'Para productos con garantía del fabricante' },
-  ];
+  readonly validation = computed(() => validateSettingsForm(this.form()));
 
-  // Formulario local copia del servidor
-  form = signal<BusinessConfig>({
-    businessName: '', ruc: '', address: '', phone: '',
-    currency: 'PEN', taxPercent: 18,
-    ticketFooterMessage: '', logoUrl: '',
-    ticketPrinter: '', autoPrint: false,
-    emailNotifications: false, lowStockAlerts: true,
-    lowStockThreshold: 5, allowNegativeStock: false,
-    exchangeRateUSD: 3.75, exchangeRateEUR: 4.10,
-    yapeQrUrl: '', plinQrUrl: '',
-    yapePhone: '', plinPhone: '',
-    moduleSizes: true, moduleColors: true, moduleBrand: true,
-    moduleExpiration: false, moduleSerial: false, moduleWarranty: false,
+  readonly isPersistentTab = computed(() => this.activeTab() !== 'appearance');
+
+  readonly hasUnsavedChanges = computed(() =>
+    hasSettingsChanged(this.form(), this.settingsService.config())
+  );
+
+  readonly fiscalPreview = computed(() =>
+    computeFiscalPreview(this.form().taxPercent, 'PEN', 100)
+  );
+
+  readonly ticketPreviewSubtotal = computed(() =>
+    computeFiscalPreview(this.form().taxPercent, 'PEN', 149)
+  );
+
+  readonly headerSubtitle = computed(() => {
+    const f = this.form();
+    const name = (f.businessName || '').trim() || 'DenRaf';
+    return `${name} · Soles (S/) · IGV ${f.taxPercent ?? 18}% · Stock mín. ${f.lowStockThreshold ?? 5} u.`;
   });
+
+  readonly configuredQrCount = computed(() => {
+    const f = this.form();
+    let count = 0;
+    if (f.yapeQrUrl?.trim() || f.yapePhone?.trim()) count++;
+    if (f.plinQrUrl?.trim() || f.plinPhone?.trim()) count++;
+    return count;
+  });
+
+  readonly chromaPercent = computed(() => Math.round(this.themeService.seedChroma() * 100));
 
   constructor() {
     effect(() => {
       const config = this.settingsService.config();
-      if (config) this.form.set({ ...config });
+      if (config) {
+        this.form.set(normalizeBusinessConfig(config));
+      }
     });
   }
 
-  updateField<K extends keyof BusinessConfig>(field: K, value: BusinessConfig[K]) {
+  @HostListener('window:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      if (this.isPersistentTab() && this.hasUnsavedChanges()) {
+        event.preventDefault();
+        void this.saveSettings();
+      }
+    }
+  }
+
+  onTabChange(tabId: string): void {
+    const next = tabId as SettingsSection;
+    if (this.activeTab() === next) return;
+    this.activeStageVt.set('settings-stage');
+    this.appRef.tick();
+    this.stageOverlay.runViewTransition(
+      () => this.activeTab.set(next),
+      () => this.activeStageVt.set(null),
+      { rootClass: 'vt-view-switch' }
+    );
+  }
+
+  updateField<K extends keyof BusinessConfig>(field: K, value: BusinessConfig[K]): void {
+    this.saveError.set(null);
     this.form.update((f) => ({ ...f, [field]: value }));
   }
 
-  updateNumberField<K extends keyof BusinessConfig>(field: K, value: string | number) {
+  updateNumberField<K extends keyof BusinessConfig>(field: K, value: string | number): void {
+    this.saveError.set(null);
     const parsed = Number(value);
     this.form.update((f) => ({ ...f, [field]: Number.isFinite(parsed) ? parsed : 0 }));
   }
 
-  toggleField(field: keyof BusinessConfig) {
-    const current = this.form()[field];
-    if (typeof current === 'boolean') {
-      this.form.update(f => ({ ...f, [field]: !current }));
+  discardChanges(): void {
+    const saved = this.settingsService.config();
+    if (saved) {
+      this.form.set(normalizeBusinessConfig(saved));
+      this.saveError.set(null);
+      this.toast.info('Cambios descartados');
     }
   }
 
-  getFormBool(field: keyof BusinessConfig): boolean {
-    return !!this.form()[field];
+  async reloadFromServer(): Promise<void> {
+    this.isReloading.set(true);
+    try {
+      await firstValueFrom(this.settingsService.loadConfig());
+      this.saveError.set(null);
+    } finally {
+      this.isReloading.set(false);
+    }
   }
 
-  setCurrency(val: 'PEN' | 'USD') {
-    this.form.update(f => ({ ...f, currency: val }));
+  async saveSettings(): Promise<void> {
+    if (this.isSaving()) return;
+
+    const check = this.validation();
+    if (!check.valid) {
+      this.saveError.set(check.firstMessage);
+      this.toast.error(check.firstMessage || 'Revisa los campos antes de guardar.');
+      return;
+    }
+
+    this.saveError.set(null);
+    this.isSaving.set(true);
+
+    try {
+      const payload = sanitizeSettingsPayload(this.form());
+      const updated = await firstValueFrom(this.settingsService.updateConfig(payload));
+      this.form.set(normalizeBusinessConfig(updated));
+      this.toast.success('Ajustes guardados y sincronizados');
+    } catch (err) {
+      const msg = extractSettingsErrorMessage(
+        err,
+        'No se pudieron guardar los ajustes. Verifica tu conexión.'
+      );
+      this.saveError.set(msg);
+      this.toast.error(msg);
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 
-  readonly morphPreviewActive = signal(false);
-
-  readonly contrastGroupOptions: M3ButtonGroupOption[] = [
-    { id: 'standard', label: 'Estándar', icon: 'contrast' },
-    { id: 'medium',   label: 'Medio',    icon: 'tonality' },
-    { id: 'high',     label: 'Alto (AAA)', icon: 'visibility' },
-  ];
-
-  readonly motionGroupOptions: M3ButtonGroupOption[] = [
-    { id: 'expressive', label: 'Expresivo (Spring)', icon: 'animation' },
-    { id: 'standard',   label: 'Estándar (Sutil)',   icon: 'speed' },
-  ];
-
+  // --- Appearance Studio (Live Local Preferences) ---
   selectDarkMode(isDark: boolean, event?: Event): void {
     this.themeService.setDarkMode(isDark, event instanceof MouseEvent ? event : undefined);
   }
@@ -148,24 +241,18 @@ export class SettingsPageComponent {
     }
   }
 
+  onHueChange(hue: number): void {
+    this.themeService.setThemeHue(hue);
+  }
+
+  onChromaPercentChange(percent: number): void {
+    this.themeService.setSeedChroma(percent / 100);
+  }
+
   isActivePreset(preset: ThemeOption): boolean {
     return (
       this.themeService.currentHue() === preset.hue &&
       Math.abs(this.themeService.seedChroma() - preset.chroma) < 0.005
     );
-  }
-
-  saveSettings() {
-    this.isSaving.set(true);
-    this.settingsService.updateConfig(this.form()).subscribe({
-      next: () => {
-        this.isSaving.set(false);
-        this.toast.success('✓ Ajustes guardados en la Base de Datos');
-      },
-      error: () => {
-        this.isSaving.set(false);
-        this.toast.error('Error al guardar. Revisa la conexión al servidor.');
-      }
-    });
   }
 }

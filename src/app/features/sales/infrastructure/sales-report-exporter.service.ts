@@ -50,7 +50,7 @@ export class SalesReportExporterService {
   ): Record<string, Record<string, unknown>[]> {
     const accounting = computeAccountingSummary(sales);
     const validSales = sales.filter((s) => !isSaleCancelled(s.status));
-    const taxPercent = this.settingsService.config()?.taxPercent || 18;
+    const taxPercent = this.settingsService.config()?.taxPercent ?? 18;
 
     const byPaymentMethod: Record<string, { count: number; total: number }> = {};
     const byChannel: Record<string, { count: number; total: number }> = {};
@@ -240,7 +240,7 @@ export class SalesReportExporterService {
 
     const margin = { left: 16, right: 16, top: 20 };
     const contentWidth = pw - margin.left - margin.right;
-    const taxPercent = this.settingsService.config()?.taxPercent || 18;
+    const taxPercent = this.settingsService.config()?.taxPercent ?? 18;
     const businessName = this.settingsService.config()?.businessName || 'DenRaf';
     const ruc = this.settingsService.config()?.ruc || '20123456789';
 

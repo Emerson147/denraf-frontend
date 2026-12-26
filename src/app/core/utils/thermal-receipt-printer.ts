@@ -10,6 +10,9 @@ export interface ThermalReceiptData {
   readonly businessName: string;
   readonly ruc: string;
   readonly address: string;
+  readonly businessPhone?: string;
+  readonly logoUrl?: string;
+  readonly footerMessage?: string;
   readonly documentTitle: string;
   readonly saleNumber: string;
   readonly createdAt: Date;
@@ -88,6 +91,21 @@ export function printThermalReceipt(receipt: ThermalReceiptData, onAfterInvoke?:
     ? `<div class="status-banner">${escapeHtml(receipt.statusBanner)}</div>`
     : '';
 
+  const safeLogoUrl =
+    receipt.logoUrl && /^https?:\/\/\S+$/i.test(receipt.logoUrl.trim())
+      ? receipt.logoUrl.trim()
+      : '';
+
+  const logoBlock = safeLogoUrl
+    ? `<div class="logo"><img src="${escapeHtml(safeLogoUrl)}" alt="Logo" /></div>`
+    : '';
+
+  const phoneLine = receipt.businessPhone
+    ? `<div class="muted">Tel: ${escapeHtml(receipt.businessPhone)}</div>`
+    : '';
+
+  const footerText = receipt.footerMessage?.trim() || '¡Gracias por su compra!';
+
   const qrBlock = receipt.qrDataUrl
     ? `<div class="qr"><img src="${receipt.qrDataUrl}" alt="QR" /></div>`
     : '';
@@ -111,6 +129,8 @@ export function printThermalReceipt(receipt: ThermalReceiptData, onAfterInvoke?:
       line-height: 1.4;
     }
     .center { text-align: center; }
+    .logo { margin-bottom: 4px; }
+    .logo img { max-width: 44px; max-height: 44px; object-fit: contain; border-radius: 6px; }
     .brand { font-size: 14px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
     .doc { font-size: 11px; font-weight: 700; margin-top: 6px; }
     .num { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; margin-top: 2px; }
@@ -143,9 +163,11 @@ export function printThermalReceipt(receipt: ThermalReceiptData, onAfterInvoke?:
 </head>
 <body>
   <div class="center">
+    ${logoBlock}
     <div class="brand">${escapeHtml(receipt.businessName)}</div>
     <div class="muted">R.U.C. ${escapeHtml(receipt.ruc)}</div>
     <div class="muted">${escapeHtml(receipt.address)}</div>
+    ${phoneLine}
     <div class="doc">${escapeHtml(receipt.documentTitle)}</div>
     <div class="num">${escapeHtml(receipt.saleNumber)}</div>
     ${statusBlock}
@@ -168,7 +190,7 @@ export function printThermalReceipt(receipt: ThermalReceiptData, onAfterInvoke?:
   ${amountPaidRow}
   ${changeRow}
   ${qrBlock}
-  <div class="thanks">¡Gracias por su compra!</div>
+  <div class="thanks">${escapeHtml(footerText)}</div>
 </body>
 </html>`;
 

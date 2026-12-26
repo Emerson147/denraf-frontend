@@ -2,6 +2,7 @@ import { Injectable, inject, Injector, effect, runInInjectionContext } from '@an
 import { ProductService } from './product.service';
 import { SalesService } from './sales.service';
 import { NotificationService } from './notification.service';
+import { SettingsService } from './settings.service';
 
 /**
  * 🧠 NotificationEngineService
@@ -17,6 +18,7 @@ export class NotificationEngineService {
   private products = inject(ProductService);
   private sales = inject(SalesService);
   private notifications = inject(NotificationService);
+  private settingsService = inject(SettingsService);
   private injector = inject(Injector);
 
   private initialized = false;
@@ -61,8 +63,9 @@ export class NotificationEngineService {
         );
       }
 
-      // Low stock — IMPORTANT ⚠️
-      if (lowStock.length > 0) {
+      // Low stock — IMPORTANT ⚠️ (honors SettingsService lowStockAlerts toggle)
+      const lowStockEnabled = this.settingsService.config()?.lowStockAlerts ?? true;
+      if (lowStockEnabled && lowStock.length > 0) {
         const names = lowStock.slice(0, 3).map(p => `${p.name} (${p.stock})`).join(', ');
         const extra = lowStock.length > 3 ? ` y ${lowStock.length - 3} más` : '';
 

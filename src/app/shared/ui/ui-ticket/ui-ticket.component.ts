@@ -51,11 +51,19 @@ export type TicketDialogMode = 'checkout' | 'reprint';
       <div class="ticket-printable space-y-4">
         <!-- Business Header -->
         <div class="text-center pb-3 border-b border-dashed border-outline-sub">
-          <div
-            class="mx-auto h-10 w-10 rounded-m3-md bg-primary text-on-primary grid place-items-center text-lg font-display font-bold mb-2"
-          >
-            {{ businessInitial }}
-          </div>
+          @if (settingsService.config()?.logoUrl) {
+            <img
+              [src]="settingsService.config()?.logoUrl"
+              alt="Logo"
+              class="mx-auto h-11 w-11 rounded-m3-md object-contain bg-surface-low p-0.5 mb-2"
+            />
+          } @else {
+            <div
+              class="mx-auto h-10 w-10 rounded-m3-md bg-primary text-on-primary grid place-items-center text-lg font-display font-bold mb-2"
+            >
+              {{ businessInitial }}
+            </div>
+          }
           <h3 class="text-sm font-display font-bold text-main uppercase tracking-wider">
             {{ settingsService.config()?.businessName || 'DENRAF' }}
           </h3>
@@ -65,6 +73,9 @@ export type TicketDialogMode = 'checkout' | 'reprint';
           <p class="text-[11px] text-muted">
             {{ settingsService.config()?.address || 'Jr. La Moda 123, Huancayo' }}
           </p>
+          @if (settingsService.config()?.phone) {
+            <p class="text-[11px] text-muted">Tel: {{ settingsService.config()?.phone }}</p>
+          }
         </div>
 
         <!-- Client Block -->
@@ -122,7 +133,7 @@ export type TicketDialogMode = 'checkout' | 'reprint';
             <span class="tabular-nums">S/ {{ subtotal | number: '1.2-2' }}</span>
           </div>
           <div class="flex justify-between text-xs text-muted">
-            <span>IGV ({{ settingsService.config()?.taxPercent || 18 }}%)</span>
+            <span>IGV ({{ settingsService.config()?.taxPercent ?? 18 }}%)</span>
             <span class="tabular-nums">S/ {{ tax | number: '1.2-2' }}</span>
           </div>
           <div class="flex justify-between items-center text-lg font-display font-bold text-main pt-1.5">
@@ -169,8 +180,8 @@ export type TicketDialogMode = 'checkout' | 'reprint';
             <div class="bg-white p-2 rounded-m3-md inline-block">
               <img [src]="qrCode()" alt="Código QR del comprobante" class="w-20 h-20" />
             </div>
-            <p class="text-[10px] font-semibold text-muted uppercase tracking-wider mt-2">
-              Gracias por su preferencia
+            <p class="text-[10px] font-semibold text-muted tracking-wide mt-2">
+              {{ settingsService.config()?.ticketFooterMessage || 'Gracias por su preferencia' }}
             </p>
           </div>
         }
@@ -294,7 +305,7 @@ export class UiTicketComponent implements OnChanges {
   }
 
   get taxRate(): number {
-    return (this.settingsService.config()?.taxPercent || 18) / 100;
+    return (this.settingsService.config()?.taxPercent ?? 18) / 100;
   }
 
   get subtotal(): number {
@@ -347,7 +358,7 @@ export class UiTicketComponent implements OnChanges {
 
     const businessName = this.settingsService.config()?.businessName || 'DENRAF';
     const address = this.settingsService.config()?.address || 'Jr. La Moda 123, Huancayo';
-    const taxPercent = this.settingsService.config()?.taxPercent || 18;
+    const taxPercent = this.settingsService.config()?.taxPercent ?? 18;
 
     let message = `Hola *${this.clientName}*, gracias por tu compra en *${businessName}*.\n\n`;
     message += `Ticket #${this.ticketNumber.toString().padStart(6, '0')}\n`;

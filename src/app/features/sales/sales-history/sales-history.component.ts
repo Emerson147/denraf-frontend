@@ -209,7 +209,7 @@ export class SalesHistoryComponent {
   readonly filteredSales = this.salesService.sales;
   readonly distribution = this.salesService.distribution;
   readonly summary = this.salesService.accountingSummary;
-  readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent || 18);
+  readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent ?? 18);
 
   readonly cashSharePercent = computed(() => {
     const s = this.summary();
@@ -539,6 +539,9 @@ export class SalesHistoryComponent {
         businessName: config?.businessName || 'DENRAF',
         ruc: config?.ruc || '20123456789',
         address: config?.address || 'Jr. La Moda 123, Huancayo',
+        businessPhone: config?.phone || undefined,
+        logoUrl: config?.logoUrl || undefined,
+        footerMessage: config?.ticketFooterMessage || undefined,
         documentTitle: 'COMPROBANTE DE VENTA',
         saleNumber: sale.saleNumber,
         createdAt: new Date(sale.date),

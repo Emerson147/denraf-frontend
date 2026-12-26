@@ -246,16 +246,49 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
                       </span>
                     </div>
 
-                    <div class="rounded-m3-lg bg-surface-low/80 p-3 flex items-center gap-3">
-                      <div class="h-11 w-11 rounded-m3-md bg-primary-box text-on-primary-box grid place-items-center shrink-0">
-                        <span class="material-symbols-rounded text-[22px]" aria-hidden="true">
-                          {{ activePaymentIcon() }}
-                        </span>
+                    @if (digitalQrDetails(); as wallet) {
+                      <div class="rounded-m3-lg bg-surface-low/80 p-3 flex items-center gap-3">
+                        @if (wallet.qrUrl) {
+                          <div class="bg-white p-1.5 rounded-m3-md shrink-0 border border-outline-sub/40">
+                            <img [src]="wallet.qrUrl" [alt]="'QR ' + wallet.label" class="w-20 h-20 object-contain" />
+                          </div>
+                        } @else {
+                          <div class="h-11 w-11 rounded-m3-md bg-primary-box text-on-primary-box grid place-items-center shrink-0">
+                            <span class="material-symbols-rounded text-[22px]" aria-hidden="true">
+                              {{ activePaymentIcon() }}
+                            </span>
+                          </div>
+                        }
+                        <div class="min-w-0 flex-1 space-y-1">
+                          <p class="text-xs text-muted leading-relaxed">
+                            {{ digitalPaymentHint() }}
+                          </p>
+                          @if (wallet.phone) {
+                            <div class="flex items-center gap-2 pt-0.5">
+                              <span class="font-mono text-xs font-bold text-main">{{ wallet.phone }}</span>
+                              <button
+                                type="button"
+                                (click)="copyWalletPhone(wallet.phone)"
+                                class="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                              >
+                                {{ copiedWalletPhone() ? 'Copiado' : 'Copiar' }}
+                              </button>
+                            </div>
+                          }
+                        </div>
                       </div>
-                      <p class="text-xs text-muted leading-relaxed">
-                        {{ digitalPaymentHint() }}
-                      </p>
-                    </div>
+                    } @else {
+                      <div class="rounded-m3-lg bg-surface-low/80 p-3 flex items-center gap-3">
+                        <div class="h-11 w-11 rounded-m3-md bg-primary-box text-on-primary-box grid place-items-center shrink-0">
+                          <span class="material-symbols-rounded text-[22px]" aria-hidden="true">
+                            {{ activePaymentIcon() }}
+                          </span>
+                        </div>
+                        <p class="text-xs text-muted leading-relaxed">
+                          {{ digitalPaymentHint() }}
+                        </p>
+                      </div>
+                    }
                   </div>
 
                   <div class="pt-2 border-t border-outline-sub/45 flex items-center justify-between gap-2">
@@ -340,9 +373,17 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
           <div class="rounded-m3-xl bg-surface border border-outline-sub/55 overflow-hidden">
             <div class="px-4 py-3 flex items-center justify-between gap-3 border-b border-dashed border-outline-sub/70">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="h-8 w-8 rounded-m3-md bg-primary text-on-primary grid place-items-center text-xs font-display font-extrabold shrink-0">
-                  DR
-                </div>
+                @if (settingsService.config()?.logoUrl) {
+                  <img
+                    [src]="settingsService.config()?.logoUrl"
+                    alt="Logo"
+                    class="h-8 w-8 rounded-m3-md object-contain bg-surface-low p-0.5 shrink-0"
+                  />
+                } @else {
+                  <div class="h-8 w-8 rounded-m3-md bg-primary text-on-primary grid place-items-center text-xs font-display font-extrabold shrink-0">
+                    DR
+                  </div>
+                }
                 <div class="min-w-0">
                   <p class="text-xs font-display font-bold text-main truncate uppercase">
                     {{ settingsService.config()?.businessName || 'DENRAF' }}
@@ -427,6 +468,11 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
                   <p class="text-[11px] text-muted truncate">
                     {{ settingsService.config()?.address || 'Jr. La Moda 123, Huancayo' }}
                   </p>
+                  @if (settingsService.config()?.ticketFooterMessage) {
+                    <p class="text-[10px] text-muted/85 truncate mt-0.5">
+                      {{ settingsService.config()?.ticketFooterMessage }}
+                    </p>
+                  }
                 </div>
                 <div class="bg-white p-1 rounded-m3-xs shrink-0">
                   <img [src]="qrCode()" alt="QR comprobante" class="w-12 h-12" />
@@ -590,9 +636,23 @@ export class PosCheckoutDialogComponent {
 
   readonly paymentOptions = PAYMENT_GROUP_OPTIONS;
   readonly qrCode = signal<string>('');
+  readonly copiedWalletPhone = signal<boolean>(false);
   private readonly frozenSnapshot = signal<ProcessingSnapshot | null>(null);
+  private lastAutoPrintedSaleNumber: string | null = null;
 
-  readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent || 18);
+  readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent ?? 18);
+
+  readonly digitalQrDetails = computed(() => {
+    const method = this.selectedPaymentMethod();
+    const cfg = this.settingsService.config();
+    if (method === 'yape' && (cfg?.yapeQrUrl || cfg?.yapePhone)) {
+      return { label: 'Yape', qrUrl: cfg.yapeQrUrl?.trim() || '', phone: cfg.yapePhone?.trim() || '' };
+    }
+    if (method === 'plin' && (cfg?.plinQrUrl || cfg?.plinPhone)) {
+      return { label: 'Plin', qrUrl: cfg.plinQrUrl?.trim() || '', phone: cfg.plinPhone?.trim() || '' };
+    }
+    return null;
+  });
 
   readonly documentLabel = computed(() =>
     this.receiptType() === 'boleta' ? 'Boleta de Venta' : 'Nota de Venta'
@@ -675,8 +735,22 @@ export class PosCheckoutDialogComponent {
       const receipt = this.completedSale();
       if (currentPhase === 'completed' && receipt) {
         void this.generateQr(receipt);
+        if (
+          this.settingsService.config()?.autoPrint &&
+          receipt.saleNumber &&
+          this.lastAutoPrintedSaleNumber !== receipt.saleNumber
+        ) {
+          this.lastAutoPrintedSaleNumber = receipt.saleNumber;
+          setTimeout(() => this.printReceipt(), 260);
+        }
       }
     });
+  }
+
+  copyWalletPhone(phone: string): void {
+    navigator?.clipboard?.writeText(phone).catch(() => {});
+    this.copiedWalletPhone.set(true);
+    setTimeout(() => this.copiedWalletPhone.set(false), 1800);
   }
 
   onPaymentGroupChange(selection: string[]): void {
@@ -733,6 +807,9 @@ export class PosCheckoutDialogComponent {
         businessName: config?.businessName || 'DENRAF',
         ruc: config?.ruc || '20123456789',
         address: config?.address || 'Jr. La Moda 123, Huancayo',
+        businessPhone: config?.phone || undefined,
+        logoUrl: config?.logoUrl || undefined,
+        footerMessage: config?.ticketFooterMessage || undefined,
         documentTitle:
           receipt.documentType === 'boleta'
             ? 'BOLETA DE VENTA ELECTRÓNICA'

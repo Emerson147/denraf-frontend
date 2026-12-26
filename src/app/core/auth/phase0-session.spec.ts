@@ -131,6 +131,7 @@ describe('Phase 0 — Session Lifecycle & Auth Interceptor', () => {
 
     // Sin sesión: cero llamadas HTTP
     httpTesting.expectNone(`${environment.apiUrl}/productos?size=1000`);
+    httpTesting.expectNone(`${environment.apiUrl}/settings`);
     expect(productService.products()).toEqual([]);
 
     // Al iniciar sesión: carga productos reactivamente
@@ -147,6 +148,8 @@ describe('Phase 0 — Session Lifecycle & Auth Interceptor', () => {
     TestBed.flushEffects();
 
     const prodReq = httpTesting.expectOne(`${environment.apiUrl}/productos?size=1000`);
+    const settingsReq = httpTesting.expectOne(`${environment.apiUrl}/settings`);
+    settingsReq.flush({ lowStockThreshold: 5, taxPercent: 18 });
     prodReq.flush({
       content: [
         {

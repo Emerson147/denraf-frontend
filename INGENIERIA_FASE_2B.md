@@ -288,6 +288,16 @@ sequenceDiagram
 
 - **Verificación Fase 2B.10:** Backend `./mvnw test` (**67/67 tests PASS**); Frontend `npm run build` (**0 errores**) y `npx ng test --watch=false` (**50/50 archivos, 260/260 tests PASS**).
 
+## 16. Fase 2B.11 — Ajustes del Sistema y Conexión Real POS/Tickets/Alertas M3 Expressive (Frontend + Backend)
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Validación de URLs y Tests WebMvc (`denraf-backend`)** | Validación `@Pattern("^$\|^https?://\\S+$")` en `logoUrl`, `yapeQrUrl` y `plinQrUrl` dentro de `ConfiguracionRequest`; cobertura WebMvc para rechazo `400` de esquemas inseguros y guardado válido con IGV `0%` | `denraf-backend/.../ConfiguracionRequest.java`, `SecurityAndExceptionHandlingWebMvcTest.java` |
+| **Integraciones Reales POS, Tickets y Stock Bajo** | Corrección del bug fiscal `|| 18` → `?? 18` en Checkout, `UiTicket`, Historial, Detalle y Exportador (soporte real para IGV `0%`); inyección de `logoUrl`, `phone` y `ticketFooterMessage` en `printThermalReceipt` y tickets; exhibición en vivo de **QR y teléfono Yape/Plin** + `autoPrint` en `PosCheckoutDialogComponent`; umbral dinámico `lowStockThreshold` en `ProductService.lowStockProducts` y control `lowStockAlerts` en `NotificationEngineService` | `src/app/core/utils/thermal-receipt-printer.ts`, `pos-checkout-dialog.component.ts`, `ui-ticket.component.ts`, `sale-detail-modal.component.ts`, `sales-history.component.ts`, `sales-report-exporter.service.ts`, `product.service.ts`, `notification-engine.service.ts` |
+| **Centro de Configuración M3 Expressive + Estudio OKLCH y Ticket en Vivo** | Eliminación total de `stone-*`, `UiInputComponent`, `UiButtonComponent`, toggles artesanales y campos no operativos (IMEI/vencimiento/SMTP/USD-EUR falso). Consolidación responsiva en **2 secciones balanceadas sin huecos ni solapamiento en móvil (`pb-24 lg:pb-7`)**: `Tienda y Caja` (Identidad, Logo/Pie, Billeteras QR Yape/Plin, **Vista previa de ticket 80mm en vivo**, presets IGV y switches `<m3-switch>` accesibles) y `Apariencia` (*M3 Expressive Studio* con **9 presets curados + barra espectro OKLCH Hue/Croma en vivo**), normalización segura de `null` JPA (`normalizeBusinessConfig`), estado dirty (`Ctrl+S`) y View Transitions (`settings-stage`) | `src/app/features/settings/settings-page.component.*`, `src/app/features/settings/domain/settings.rules.ts`, `src/app/core/theme/theme.service.ts`, `src/styles.css` |
+
+- **Verificación Fase 2B.11:** Backend `./mvnw test` (**68/68 tests PASS**); Frontend `npm run build` (**0 errores**) y `npx ng test --watch=false` (**52/52 archivos, 268/268 tests PASS**).
+
 ---
 
 ## 6. Ruta de Estudio (Ingeniería Inversa — Dashboard)

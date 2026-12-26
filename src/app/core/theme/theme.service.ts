@@ -15,9 +15,12 @@ export interface ThemeOption {
 export const THEME_OPTIONS: readonly ThemeOption[] = [
   { name: 'Iris Google (Default)', hue: 275, chroma: 0.16, preview: 'oklch(54% 0.17 275)' },
   { name: 'Azul Zafiro', hue: 235, chroma: 0.17, preview: 'oklch(54% 0.17 235)' },
+  { name: 'Cian Pacífico', hue: 202, chroma: 0.14, preview: 'oklch(56% 0.14 202)' },
   { name: 'Salvia Pixel', hue: 158, chroma: 0.15, preview: 'oklch(54% 0.15 158)' },
-  { name: 'Coral Boutique', hue: 20, chroma: 0.16, preview: 'oklch(58% 0.16 20)' },
+  { name: 'Esmeralda Bosque', hue: 142, chroma: 0.16, preview: 'oklch(52% 0.16 142)' },
   { name: 'Ámbar Atelier', hue: 58, chroma: 0.15, preview: 'oklch(62% 0.15 58)' },
+  { name: 'Coral Boutique', hue: 20, chroma: 0.16, preview: 'oklch(58% 0.16 20)' },
+  { name: 'Vino Burdeos', hue: 350, chroma: 0.16, preview: 'oklch(50% 0.16 350)' },
   { name: 'Grafito Editorial', hue: 260, chroma: 0.025, preview: 'oklch(42% 0.025 260)' },
 ];
 

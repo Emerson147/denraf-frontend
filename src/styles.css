@@ -342,7 +342,8 @@ html.vt-view-switch:not(.theme-transition) {
 
 ::view-transition-group(goals-missions-stage),
 ::view-transition-group(goals-trophies-stage),
-::view-transition-group(users-list-stage) {
+::view-transition-group(users-list-stage),
+::view-transition-group(settings-stage) {
   animation-duration: var(--md-sys-motion-duration-medium3, 320ms);
   animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
   overflow: clip;
@@ -355,7 +356,9 @@ html.vt-view-switch:not(.theme-transition) {
 ::view-transition-old(goals-trophies-stage),
 ::view-transition-new(goals-trophies-stage),
 ::view-transition-old(users-list-stage),
-::view-transition-new(users-list-stage) {
+::view-transition-new(users-list-stage),
+::view-transition-old(settings-stage),
+::view-transition-new(settings-stage) {
   height: auto;
   width: 100%;
   object-fit: none;
@@ -365,14 +368,16 @@ html.vt-view-switch:not(.theme-transition) {
 ::view-transition-old(catalog-view-stage),
 ::view-transition-old(goals-missions-stage),
 ::view-transition-old(goals-trophies-stage),
-::view-transition-old(users-list-stage) {
+::view-transition-old(users-list-stage),
+::view-transition-old(settings-stage) {
   animation: m3FadeThroughOut var(--md-sys-motion-duration-short2, 110ms) var(--md-sys-motion-easing-emphasized-accelerate) both;
 }
 
 ::view-transition-new(catalog-view-stage),
 ::view-transition-new(goals-missions-stage),
 ::view-transition-new(goals-trophies-stage),
-::view-transition-new(users-list-stage) {
+::view-transition-new(users-list-stage),
+::view-transition-new(settings-stage) {
   animation: m3FadeThroughEnter var(--md-sys-motion-duration-medium1, 220ms) var(--md-sys-motion-easing-emphasized-decelerate) 45ms both;
 }
 

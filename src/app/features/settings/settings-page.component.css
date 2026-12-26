@@ -1,0 +1,189 @@
+:host {
+  display: block;
+  --s-ok: var(--md-sys-color-success, #16a34a);
+  --s-warn: var(--md-sys-color-warning, #d97706);
+  --s-err: var(--md-sys-color-error);
+  --s-pri: var(--md-sys-color-primary);
+  --s-pri-box: var(--md-sys-color-primary-container);
+  --s-surf: var(--md-sys-color-surface);
+  --s-low: var(--md-sys-color-surface-container-low);
+  --s-muted: var(--md-sys-color-on-surface-variant);
+  --s-outline: var(--md-sys-color-outline-variant);
+}
+
+.text-ok { color: var(--s-ok); }
+
+/* --- Primary Surface Tier (Exact Dashboard/Historial surface="low" + --surface inner tiles) --- */
+.settings-card {
+  padding: 1.2rem;
+  border-radius: 1.5rem;
+  background: var(--s-low);
+}
+
+.inner-panel,
+.wallet-tile,
+.switch-row,
+.receipt-sheet,
+.mode-tile,
+.preset-card {
+  border-radius: 1.1rem;
+  background: var(--s-surf);
+}
+
+.inner-panel,
+.wallet-tile { padding: 0.95rem 1rem; }
+
+.switch-row { padding: 0.8rem 1rem; }
+
+/* --- Status & Contextual Pills --- */
+.dirty-pill,
+.synced-pill,
+.preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dirty-pill {
+  background: color-mix(in oklch, var(--s-warn) 16%, transparent);
+  color: var(--s-warn);
+}
+
+.synced-pill {
+  background: color-mix(in oklch, var(--s-ok) 14%, transparent);
+  color: var(--s-ok);
+}
+
+.preview-chip {
+  background: var(--s-surf);
+  color: var(--s-muted);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--s-err) 14%, transparent);
+  color: var(--s-err);
+}
+
+/* --- Live 80mm Receipt Preview --- */
+.receipt-sheet {
+  padding: 1rem 1.15rem;
+  border: 1px dashed color-mix(in oklch, var(--s-outline) 65%, transparent);
+}
+
+.receipt-monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.75rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+  background: var(--s-pri);
+  color: var(--md-sys-color-on-primary);
+}
+
+/* --- Wallets & Presets --- */
+.wallet-badge {
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.wallet-badge--yape { background: #6b2d8b; }
+.wallet-badge--plin { background: #00a859; }
+
+.preset-pill {
+  padding: 0.34rem 0.78rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--s-low);
+  color: var(--s-muted);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.preset-pill:hover { color: var(--md-sys-color-on-surface); }
+
+.preset-pill--active {
+  background: var(--s-pri-box);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+/* --- Appearance Studio Interactive Tiles --- */
+.mode-tile,
+.preset-card {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+}
+
+.mode-tile:hover,
+.preset-card:hover { transform: translateY(-1px); }
+
+.mode-tile--active,
+.preset-card--active {
+  border-color: var(--s-pri);
+  background: color-mix(in oklch, var(--s-pri-box) 24%, var(--s-surf));
+}
+
+.mode-tile__icon {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* --- Subtle OKLCH Spectrum Reference Ribbon beneath M3 Hue Slider --- */
+.oklch-spectrum-guide {
+  height: 5px;
+  width: 100%;
+  border-radius: 9999px;
+  opacity: 0.85;
+  background: linear-gradient(
+    to right,
+    oklch(62% 0.18 0),
+    oklch(66% 0.18 60),
+    oklch(64% 0.18 120),
+    oklch(62% 0.18 180),
+    oklch(58% 0.18 240),
+    oklch(58% 0.18 300),
+    oklch(62% 0.18 360)
+  );
+}

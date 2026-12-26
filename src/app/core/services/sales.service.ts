@@ -1,6 +1,5 @@
 import { Injectable, signal, computed, inject, effect, untracked, DestroyRef } from '@angular/core';
 import { Sale, VentaRequest, VentaResponse } from '../models';
-import { NotificationService } from './notification.service';
 import { ToastService } from './toast.service';
 import { ProductService } from './product.service';
 import { ErrorHandlerService } from './error-handler.service';
@@ -38,7 +37,6 @@ const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
 })
 export class SalesService {
   private salesPort = inject(SalesPort);
-  private notificationService = inject(NotificationService);
   private toastService = inject(ToastService);
   private productService = inject(ProductService);
   private errorHandler = inject(ErrorHandlerService);
@@ -460,13 +458,6 @@ export class SalesService {
   private checkAndNotify(sale: Sale): void {
     if (sale.status === 'completed') {
       this.toastService.success(`Venta completada por S/${sale.total.toLocaleString()}`, 3000);
-      this.notificationService.success(
-        'Venta completada',
-        `${sale.saleNumber || 'Venta'} — S/ ${sale.total.toLocaleString('es-PE', {
-          minimumFractionDigits: 2,
-        })}`,
-        { category: 'sales', actionLabel: 'Ver detalle', actionRoute: '/sales' }
-      );
     }
   }
 }

@@ -504,6 +504,12 @@
             <span class="material-symbols-rounded m3-nav-icon text-[21px]" aria-hidden="true">
               {{ moreSheetOpen() ? 'close' : 'apps' }}
             </span>
+            @if (!moreSheetOpen() && notificationService.unreadCount() > 0) {
+              <span
+                class="absolute top-0.5 right-2.5 h-2 w-2 rounded-full bg-error ring-2 ring-[var(--md-sys-color-surface-container-high)]"
+                aria-hidden="true"
+              ></span>
+            }
           </span>
           <span
             class="text-[10px] tracking-tight leading-none"
@@ -548,7 +554,7 @@
             </button>
 
             <div class="flex items-center gap-0.5 shrink-0">
-              <app-ui-notification-center />
+              <app-ui-notification-center (navigated)="closeMoreSheet()" />
               <button
                 type="button"
                 (click)="closeMoreSheet(); openSearch()"

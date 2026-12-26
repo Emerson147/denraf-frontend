@@ -2,7 +2,7 @@
 
 > Documento técnico de referencia y estudio mediante ingeniería inversa para la **Fase 2B (Migración incremental de módulos de negocio a M3 Expressive)**.
 >
-> **Estado actual:** Fase 2B.1 (**Dashboard + Primitivos Compartidos + Gráficos OKLCH Reactivos**), Fase 2B.2 (**Punto de Venta M3 Expressive + Sincronización en Tiempo Real**) y Fase 2B.3 (**Historial de Ventas M3 Expressive + Auditoría y Comprobantes Boutique**) completadas sobre la rama `feat/refactoring-dashboard`.
+> **Estado actual:** **12/12 módulos completados** (Fases 2B.1–2B.12: Dashboard alineado end-to-end con Backend + SSE, POS, Historial, Productos, Análisis, Compras, Clientes, Reportes, Metas, Usuarios, Ajustes y Notificaciones en tiempo real).
 
 ---
 
@@ -297,6 +297,16 @@ sequenceDiagram
 | **Centro de Configuración M3 Expressive + Estudio OKLCH y Ticket en Vivo** | Eliminación total de `stone-*`, `UiInputComponent`, `UiButtonComponent`, toggles artesanales y campos no operativos (IMEI/vencimiento/SMTP/USD-EUR falso). Consolidación responsiva en **2 secciones balanceadas sin huecos ni solapamiento en móvil (`pb-24 lg:pb-7`)**: `Tienda y Caja` (Identidad, Logo/Pie, Billeteras QR Yape/Plin, **Vista previa de ticket 80mm en vivo**, presets IGV y switches `<m3-switch>` accesibles) y `Apariencia` (*M3 Expressive Studio* con **9 presets curados + barra espectro OKLCH Hue/Croma en vivo**), normalización segura de `null` JPA (`normalizeBusinessConfig`), estado dirty (`Ctrl+S`) y View Transitions (`settings-stage`) | `src/app/features/settings/settings-page.component.*`, `src/app/features/settings/domain/settings.rules.ts`, `src/app/core/theme/theme.service.ts`, `src/styles.css` |
 
 - **Verificación Fase 2B.11:** Backend `./mvnw test` (**68/68 tests PASS**); Frontend `npm run build` (**0 errores**) y `npx ng test --watch=false` (**52/52 archivos, 268/268 tests PASS**).
+
+## 17. Fase 2B.12 — Notificaciones en Tiempo Real (SSE + PostgreSQL), M3 Container Transform y Snackbar Top-Layer
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Persistencia, SSE Real-Time y Eventos Reales de Negocio (`denraf-backend`)** | Migración Flyway `V3__notificaciones_realtime.sql` + entidad `Notificacion`, `NotificacionRepository`, `GestionarNotificacionesUseCase`, `SseNotificacionBroadcaster` (`SseEmitter` + heartbeat 25s + filtrado RBAC por rol/usuario) y `NotificacionController` (`/api/notificaciones` + `/stream`). Emisión estricta vía `NotificacionEventosListener` y `GamificationVentaEventListener` SOLO ante eventos reales post-commit: venta registrada, venta anulada, ingreso de compra, cruce real a stock bajo/agotado y meta recién completada al 100% | `denraf-backend/.../V3__notificaciones_realtime.sql`, `Notificacion.java`, `GestionarNotificacionesUseCase.java`, `NotificacionEventosListener.java`, `SseNotificacionBroadcaster.java`, `NotificacionController.java` |
+| **Cliente SSE Autenticado + Eliminación de Ruido Sintético** | `NotificationService` reemplaza `localStorage` por hidratación REST + stream SSE autenticado con `fetch` (`Authorization: Bearer`, reconexión exponencial, persistencia optimista); `NotificationEngineService` elimina todos los resúmenes sintéticos al arrancar (`Resumen de ventas`, `Prenda más vendida`, `Sin ventas ayer`); `SalesService` y `PosFacade` eliminan notificaciones y toasts duplicados | `src/app/core/services/notification.service.ts`, `src/app/core/services/notification-engine.service.ts`, `src/app/core/services/sales.service.ts`, `src/app/features/pos/application/pos.facade.ts` |
+| **Container Transform Desktop (YouTube Web) + Vista Móvil Dedicada (YouTube Mobile) + M3 Snackbar Top-Layer** | En Desktop (`≥ 768px`), la campana expande mediante **M3 Container Transform (`notif-popover-transform`)** hacia el popover flotante anclado (cero fondo oscuro, cabecera en 1 línea con `✓` y `⚙`, secciones *Importante* / *Más notificaciones*). En Móvil (`< 768px`), tocar la campana cierra `"Más"` y navega con **View Transitions** a `/notifications` en pantalla limpia (más punto de no leídas en el tab `"Más"`). `UiToastComponent` promovido al Top Layer nativo (`popover="manual"`) como Google M3 Inverse Snackbar inferior centrado sobre cualquier `<dialog>` | `src/app/shared/ui/ui-notification-center/ui-notification-center.component.*`, `src/app/features/notifications/notifications-page.component.ts`, `src/app/layout/main-layout.component.*`, `src/app/shared/ui/ui-toast/ui-toast.component.ts`, `src/styles.css` |
+
+- **Verificación Fase 2B.12:** Backend `./mvnw test` (**72/72 tests PASS**); Frontend `npm run build` (**0 errores**) y `npx ng test --watch=false` (**54/54 archivos, 274/274 tests PASS**).
 
 ---
 

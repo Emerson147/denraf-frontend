@@ -1,225 +1,305 @@
-import { Component, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
 import { Router } from '@angular/router';
-import { NotificationService, Notification, NotificationType, NotificationCategory } from '../../core/services/notification.service';
+import { Notification, NotificationService } from '../../core/services/notification.service';
+import { BackendAuthService } from '../../core/services/backend-auth.service';
+import {
+  computeNotificationCounts,
+  formatRelativeNotificationTime,
+} from './domain/notifications.rules';
 
+/**
+ * Full-screen Notifications View (/notifications) — YouTube Mobile pattern.
+ * Zero stacked overlays on mobile; shares the exact calm hierarchy of the Desktop popover.
+ */
 @Component({
   selector: 'app-notifications-page',
   standalone: true,
   imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen bg-stone-50 dark:bg-stone-950 p-6 md:p-8 transition-colors duration-300 ease-out">
-      <div class="w-full space-y-6">
-        
-        <!-- Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 class="text-2xl font-bold text-stone-900 dark:text-stone-50 tracking-tight">
-              Centro de Notificaciones
-            </h1>
-            <p class="text-sm text-stone-500 dark:text-stone-400 mt-1">
-              {{ notificationService.allNotifications().length }} notificaciones · {{ notificationService.unreadCount() }} sin leer
-            </p>
-          </div>
+    <div class="w-full max-w-2xl mx-auto p-3.5 sm:p-6 pb-24 md:pb-8 space-y-4">
+      <!-- Clean Single-Line Header -->
+      <header class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            (click)="goBack()"
+            aria-label="Volver"
+            class="h-10 w-10 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer shrink-0"
+          >
+            <span class="material-symbols-rounded text-[22px]" aria-hidden="true">arrow_back</span>
+          </button>
 
-          <div class="flex items-center gap-2">
-            @if (notificationService.unreadCount() > 0) {
-              <button
-                (click)="notificationService.markAllAsRead()"
-                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-stone-600 dark:text-stone-300 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-700 transition-all">
-                <span class="material-symbols-outlined text-[16px]">done_all</span>
-                Marcar todas como leídas
-              </button>
-            }
-            @if (notificationService.allNotifications().length > 0) {
-              <button
-                (click)="notificationService.clearAll()"
-                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-all">
-                <span class="material-symbols-outlined text-[16px]">delete_sweep</span>
-                Limpiar todo
-              </button>
+          <div class="flex items-center gap-2 min-w-0">
+            <h1 class="text-lg sm:text-xl font-display font-bold text-main truncate">
+              Notificaciones
+            </h1>
+            @if (counts().unread > 0) {
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-primary-box text-on-primary-box tabular-nums">
+                {{ counts().unread }}
+              </span>
             }
           </div>
         </div>
 
-        <!-- Filter Tabs -->
-        <div class="flex gap-2 flex-wrap">
-          @for (tab of filterTabs; track tab.key) {
-            <button 
-              (click)="activeFilter.set(tab.key)"
-              class="px-4 py-2 rounded-xl text-xs font-semibold transition-all border"
-              [ngClass]="activeFilter() === tab.key 
-                ? 'bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 border-stone-900 dark:border-stone-100' 
-                : 'bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-stone-300 dark:hover:border-stone-600'">
-              {{ tab.label }}
-              @if (tab.count() > 0) {
-                <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px]"
-                  [ngClass]="activeFilter() === tab.key 
-                    ? 'bg-white/20 dark:bg-stone-900/20' 
-                    : 'bg-stone-100 dark:bg-stone-700'">
-                  {{ tab.count() }}
-                </span>
-              }
+        <div class="flex items-center gap-1 shrink-0">
+          @if (counts().unread > 0) {
+            <button
+              type="button"
+              (click)="notificationService.markAllAsRead()"
+              aria-label="Marcar todas como leídas"
+              title="Marcar todas como leídas"
+              class="h-10 w-10 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
+            >
+              <span class="material-symbols-rounded text-[20px]" aria-hidden="true">done_all</span>
+            </button>
+          }
+
+          @if (isAdmin()) {
+            <button
+              type="button"
+              (click)="openSettings()"
+              aria-label="Ajustes de alertas"
+              title="Ajustes de alertas"
+              class="h-10 w-10 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high state-layer focus-ring-m3 cursor-pointer"
+            >
+              <span class="material-symbols-rounded text-[20px]" aria-hidden="true">settings</span>
             </button>
           }
         </div>
+      </header>
 
-        <!-- Notification List -->
-        <div class="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 overflow-hidden">
-          @if (filteredGroups().length === 0) {
-            <div class="flex flex-col items-center justify-center px-6 py-20">
-              <div class="w-20 h-20 rounded-2xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center mb-5">
-                <span class="material-symbols-outlined text-stone-300 dark:text-stone-600 text-4xl">notifications_none</span>
-              </div>
-              <p class="text-stone-500 dark:text-stone-400 text-sm font-medium">No hay notificaciones</p>
-              <p class="text-stone-400 dark:text-stone-500 text-xs mt-1">Te avisaremos cuando algo importante suceda</p>
-            </div>
-          } @else {
-            @for (group of filteredGroups(); track group.label) {
-              <!-- Group Header -->
-              <div class="px-6 py-3 bg-stone-50/50 dark:bg-stone-800/30 border-b border-stone-100 dark:border-stone-800">
-                <span class="text-[10px] font-bold uppercase tracking-[0.15em] text-stone-400 dark:text-stone-500">
-                  {{ group.label }}
-                </span>
-              </div>
+      <!-- Clean Tonal Container (same language as Desktop YouTube-style popover) -->
+      <section class="rounded-[24px] bg-surface-low overflow-hidden">
+        @if (counts().total === 0) {
+          <div class="flex flex-col items-center justify-center text-center py-14 px-6">
+            <span class="material-symbols-rounded text-[40px] text-muted/55" aria-hidden="true">
+              notifications_none
+            </span>
+            <p class="text-sm font-semibold text-main mt-2.5">Sin notificaciones</p>
+            <p class="text-xs text-muted mt-1 max-w-[260px]">
+              Aquí llegarán en vivo las ventas, anulaciones, alertas de stock y metas cumplidas.
+            </p>
+          </div>
+        } @else {
+          <!-- Importante -->
+          @if (importantNotifications().length > 0) {
+            <div class="py-1.5">
+              <p class="px-4 pt-2 pb-1.5 text-xs font-semibold text-muted">Importante</p>
 
-              @for (notification of group.items; track notification.id; let last = $last) {
-                <div 
-                  class="px-6 py-4 hover:bg-stone-50 dark:hover:bg-stone-800/40 transition-all cursor-pointer group"
-                  [class.bg-blue-50/30]="!notification.read"
-                  [class.dark:bg-blue-900/5]="!notification.read"
-                  [class.border-b]="!last"
-                  [class.border-stone-100]="!last"
-                  [class.dark:border-stone-800]="!last"
-                  (click)="handleClick(notification)">
-                  
-                  <div class="flex gap-4">
-                    <!-- Icon -->
-                    <div [class]="getIconClass(notification.type)">
-                      <span class="material-symbols-outlined text-[18px]">{{ notification.icon }}</span>
-                    </div>
+              @for (n of importantNotifications(); track n.id) {
+                <div
+                  role="button"
+                  tabindex="0"
+                  (click)="openNotification(n)"
+                  (keydown.enter)="openNotification(n)"
+                  class="flex items-start gap-3 px-3.5 py-3 hover:bg-surface-high/65 transition-colors cursor-pointer"
+                >
+                  <span
+                    class="w-1.5 h-1.5 rounded-full mt-4 shrink-0"
+                    [class.opacity-0]="n.read"
+                    [class.bg-error]="n.type === 'error'"
+                    [class.bg-warning]="n.type === 'warning'"
+                    [class.bg-primary]="n.type !== 'error' && n.type !== 'warning'"
+                    aria-hidden="true"
+                  ></span>
 
-                    <!-- Content -->
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-center gap-2">
-                          <h3 class="font-semibold text-stone-900 dark:text-stone-100 text-sm">
-                            {{ notification.title }}
-                          </h3>
-                          @if (!notification.read) {
-                            <span class="w-2 h-2 rounded-full shrink-0"
-                              [ngClass]="{
-                                'bg-rose-500': notification.priority === 'critical',
-                                'bg-amber-500': notification.priority === 'important',
-                                'bg-blue-400': notification.priority === 'info'
-                              }"></span>
-                          }
-                        </div>
-                        <span class="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">
-                          {{ formatTime(notification.timestamp) }}
-                        </span>
-                      </div>
-                      
-                      <p class="text-[13px] text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
-                        {{ notification.message }}
-                      </p>
+                  <span
+                    class="w-10 h-10 rounded-full grid place-items-center shrink-0"
+                    [class]="avatarClass(n)"
+                    aria-hidden="true"
+                  >
+                    <span class="material-symbols-rounded text-[19px]">{{ n.icon || 'notifications' }}</span>
+                  </span>
 
-                      @if (notification.actionLabel) {
-                        <div class="mt-2.5 flex items-center gap-3">
-                          <button
-                            (click)="handleAction(notification, $event)"
-                            class="text-[12px] font-semibold text-stone-700 dark:text-stone-200 px-3 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 transition-all">
-                            {{ notification.actionLabel }}
-                          </button>
-                        </div>
-                      }
-                    </div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-[13px] font-semibold text-main leading-snug">{{ n.title }}</p>
+                    <p class="text-xs text-muted mt-0.5 leading-snug">{{ n.message }}</p>
+                    <span class="block text-[11px] text-muted/80 mt-1 tabular-nums">
+                      {{ formatTime(n.timestamp) }}
+                    </span>
+                  </div>
 
-                    <!-- Delete -->
+                  <div class="flex items-center gap-0.5 shrink-0">
                     <button
-                      (click)="deleteNotification(notification.id, $event)"
-                      class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-all opacity-0 group-hover:opacity-100 self-start"
-                      title="Eliminar">
-                      <span class="material-symbols-outlined text-stone-400 text-[16px]">close</span>
+                      type="button"
+                      (click)="toggleRead(n, $event)"
+                      [attr.aria-label]="n.read ? 'Marcar como no leída' : 'Marcar como leída'"
+                      class="h-8 w-8 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface cursor-pointer"
+                    >
+                      <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
+                        {{ n.read ? 'mark_email_unread' : 'done' }}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="removeNotification(n.id, $event)"
+                      aria-label="Eliminar notificación"
+                      class="h-8 w-8 rounded-full grid place-items-center text-muted hover:text-error hover:bg-surface cursor-pointer"
+                    >
+                      <span class="material-symbols-rounded text-[16px]" aria-hidden="true">close</span>
                     </button>
                   </div>
                 </div>
               }
-            }
+            </div>
           }
-        </div>
-      </div>
+
+          <!-- Más notificaciones -->
+          @if (moreNotifications().length > 0) {
+            <div
+              class="py-1.5"
+              [class.border-t]="importantNotifications().length > 0"
+              [class.border-outline-sub/35]="importantNotifications().length > 0"
+            >
+              <p class="px-4 pt-2 pb-1.5 text-xs font-semibold text-muted">Más notificaciones</p>
+
+              @for (n of moreNotifications(); track n.id) {
+                <div
+                  role="button"
+                  tabindex="0"
+                  (click)="openNotification(n)"
+                  (keydown.enter)="openNotification(n)"
+                  class="flex items-start gap-3 px-3.5 py-3 opacity-85 hover:opacity-100 hover:bg-surface-high/65 transition-colors cursor-pointer"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full mt-4 shrink-0 opacity-0" aria-hidden="true"></span>
+
+                  <span
+                    class="w-10 h-10 rounded-full grid place-items-center shrink-0"
+                    [class]="avatarClass(n)"
+                    aria-hidden="true"
+                  >
+                    <span class="material-symbols-rounded text-[19px]">{{ n.icon || 'notifications' }}</span>
+                  </span>
+
+                  <div class="flex-1 min-w-0">
+                    <p class="text-[13px] font-medium text-main leading-snug">{{ n.title }}</p>
+                    <p class="text-xs text-muted mt-0.5 leading-snug">{{ n.message }}</p>
+                    <span class="block text-[11px] text-muted/80 mt-1 tabular-nums">
+                      {{ formatTime(n.timestamp) }}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      (click)="toggleRead(n, $event)"
+                      aria-label="Marcar como no leída"
+                      class="h-8 w-8 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface cursor-pointer"
+                    >
+                      <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
+                        mark_email_unread
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="removeNotification(n.id, $event)"
+                      aria-label="Eliminar notificación"
+                      class="h-8 w-8 rounded-full grid place-items-center text-muted hover:text-error hover:bg-surface cursor-pointer"
+                    >
+                      <span class="material-symbols-rounded text-[16px]" aria-hidden="true">close</span>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- Compact Footer -->
+          <footer class="flex items-center justify-between px-4 py-3 border-t border-outline-sub/35">
+            @if (counts().read > 0) {
+              <button
+                type="button"
+                (click)="notificationService.clearRead()"
+                class="text-xs font-bold text-muted hover:text-main cursor-pointer"
+              >
+                Limpiar leídas
+              </button>
+            } @else {
+              <span></span>
+            }
+            <button
+              type="button"
+              (click)="notificationService.clearAll()"
+              class="text-xs font-bold text-muted hover:text-error cursor-pointer"
+            >
+              Vaciar todo
+            </button>
+          </footer>
+        }
+      </section>
     </div>
-  `
+  `,
 })
 export class NotificationsPageComponent {
-  notificationService = inject(NotificationService);
-  private router = inject(Router);
+  readonly notificationService = inject(NotificationService);
+  private readonly authService = inject(BackendAuthService);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
 
-  activeFilter = signal<'all' | 'critical' | 'sales' | 'stock'>('all');
+  readonly isAdmin = computed(
+    () => (this.authService.currentUser()?.rol || '').toUpperCase() === 'ADMIN'
+  );
 
-  filterTabs = [
-    { key: 'all' as const, label: 'Todas', count: computed(() => this.notificationService.allNotifications().length) },
-    { key: 'critical' as const, label: 'Críticas', count: computed(() => this.notificationService.criticalNotifications().length) },
-    { key: 'sales' as const, label: 'Ventas', count: computed(() => this.notificationService.getByCategory('sales').length) },
-    { key: 'stock' as const, label: 'Stock', count: computed(() => this.notificationService.getByCategory('stock').length) },
-  ];
+  readonly counts = computed(() =>
+    computeNotificationCounts(this.notificationService.allNotifications())
+  );
 
-  filteredGroups = computed(() => {
-    const groups = this.notificationService.groupedNotifications();
-    const filter = this.activeFilter();
-    if (filter === 'all') return groups;
-    return groups
-      .map(g => ({
-        ...g,
-        items: g.items.filter(n => {
-          if (filter === 'critical') return n.priority === 'critical' || n.priority === 'important';
-          if (filter === 'sales') return n.category === 'sales';
-          if (filter === 'stock') return n.category === 'stock';
-          return true;
-        })
-      }))
-      .filter(g => g.items.length > 0);
+  readonly importantNotifications = computed(() =>
+    this.notificationService
+      .allNotifications()
+      .filter((n) => !n.read || n.priority === 'critical' || n.priority === 'important')
+  );
+
+  readonly moreNotifications = computed(() => {
+    const importantIds = new Set(this.importantNotifications().map((n) => n.id));
+    return this.notificationService
+      .allNotifications()
+      .filter((n) => !importantIds.has(n.id));
   });
 
-  handleClick(n: Notification) {
-    if (!n.read) this.notificationService.markAsRead(n.id);
-    if (n.actionRoute) this.router.navigate([n.actionRoute]);
-  }
-
-  handleAction(n: Notification, e: Event) {
-    e.stopPropagation();
-    if (n.actionRoute) {
-      this.notificationService.markAsRead(n.id);
-      this.router.navigate([n.actionRoute]);
+  goBack(): void {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      this.location.back();
+      return;
     }
+    void this.router.navigate([this.isAdmin() ? '/dashboard' : '/pos']);
   }
 
-  deleteNotification(id: string, e: Event) {
-    e.stopPropagation();
+  openSettings(): void {
+    void this.router.navigate(['/settings']);
+  }
+
+  openNotification(n: Notification): void {
+    if (!n.read) this.notificationService.markAsRead(n.id);
+    if (n.actionRoute) void this.router.navigate([n.actionRoute]);
+  }
+
+  toggleRead(n: Notification, event: Event): void {
+    event.stopPropagation();
+    this.notificationService.toggleRead(n.id);
+  }
+
+  removeNotification(id: string, event: Event): void {
+    event.stopPropagation();
     this.notificationService.remove(id);
   }
 
-  getIconClass(type: NotificationType): string {
-    const colors: Record<NotificationType, string> = {
-      success: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400',
-      info: 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400',
-      warning: 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400',
-      error: 'bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400'
-    };
-    return `w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${colors[type]}`;
+  avatarClass(n: Notification): string {
+    switch (n.type) {
+      case 'error':
+        return 'bg-error/15 text-error';
+      case 'warning':
+        return 'bg-warning/15 text-warning';
+      case 'success':
+        return 'bg-success/15 text-success';
+      default:
+        return 'bg-primary-box text-on-primary-box';
+    }
   }
 
   formatTime(timestamp: Date): string {
-    const now = new Date();
-    const diff = now.getTime() - timestamp.getTime();
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-    if (minutes < 1) return 'Ahora';
-    if (minutes < 60) return `Hace ${minutes}m`;
-    if (hours < 24) return `Hace ${hours}h`;
-    if (days < 7) return `Hace ${days}d`;
-    return timestamp.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+    return formatRelativeNotificationTime(timestamp).toLowerCase();
   }
 }

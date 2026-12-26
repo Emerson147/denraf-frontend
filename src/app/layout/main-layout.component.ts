@@ -32,6 +32,7 @@ import { AdaptiveLayoutService } from '../core/layout/adaptive-layout.service';
 import { StageOverlayService } from '../core/dialog/stage-overlay.service';
 import { SearchService } from '../core/services/search.service';
 import { NotificationEngineService } from '../core/services/notification-engine.service';
+import { NotificationService } from '../core/services/notification.service';
 import {
   M3_COOKIE4_PATH,
   M3_COOKIE9_PATH,
@@ -119,6 +120,7 @@ export class MainLayoutComponent {
   private readonly appRef = inject(ApplicationRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly notificationEngine = inject(NotificationEngineService);
+  readonly notificationService = inject(NotificationService);
 
   private readonly desktopNav = viewChild<ElementRef<HTMLElement>>('desktopNav');
   private navResizeObserver: ResizeObserver | null = null;
@@ -170,6 +172,9 @@ export class MainLayoutComponent {
 
   readonly isMoreRouteActive = computed(() => {
     const url = this.currentUrl();
+    if (url === '/notifications' || url.startsWith('/notifications/')) {
+      return true;
+    }
     return this.moreSheetItems().some(
       (item) => url === item.route || url.startsWith(`${item.route}/`)
     );

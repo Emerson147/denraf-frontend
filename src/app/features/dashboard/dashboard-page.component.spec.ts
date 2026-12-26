@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardResponse } from '../../core/models';
 import { DashboardService } from '../../core/services/dashboard.service';
+import { ProductService } from '../../core/services/product.service';
 import { DashboardPageComponent } from './dashboard-page.component';
 
 function createMemoryStorage(): Storage {
@@ -117,6 +118,15 @@ describe('DashboardPageComponent (M3 Expressive Bento)', () => {
             refresh: refreshSpy,
           },
         },
+        {
+          provide: ProductService,
+          useValue: {
+            products: signal([
+              { id: 'p1', name: 'Blazer Lino Arena', image: 'https://cdn.denraf.pe/blazer.jpg' },
+              { id: 'p2', name: 'Camisa Oxford', image: 'https://cdn.denraf.pe/camisa.jpg' },
+            ]),
+          },
+        },
       ],
     });
   });
@@ -221,24 +231,32 @@ describe('DashboardPageComponent (M3 Expressive Bento)', () => {
     expect(refreshSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('computes directional Shared-Axis X motion classes when navigating between insight tabs', () => {
+  it('computes directional Shared-Axis X motion classes and switches between bar and area chart modes', () => {
     const fixture = TestBed.createComponent(DashboardPageComponent);
     const component = fixture.componentInstance;
+
+    dashboardDataSignal.set(MOCK_DASHBOARD);
+
+    expect(component.leadGarment()?.nombre).toBe('Blazer Lino Arena');
+    expect(component.leadGarment()?.image).toBe('https://cdn.denraf.pe/blazer.jpg');
+    expect(component.runnerUpGarments().length).toBe(1);
+
+    expect(component.chartMode()).toBe('bar');
+    expect(component.weeklyChartOptions().chart?.type).toBe('bar');
+    component.setChartMode('area');
+    expect(component.chartMode()).toBe('area');
+    expect(component.weeklyChartOptions().chart?.type).toBe('area');
 
     expect(component.tabDirection()).toBe('initial');
     expect(component.tabPanelMotionClass()).toBe('m3-anim-item-in');
 
+    component.onInsightTabChange('proyeccion');
+    expect(component.activeDashboardTab()).toBe('proyeccion');
+    expect(component.tabDirection()).toBe('forward');
+    expect(component.tabPanelMotionClass()).toBe('m3-anim-forward-in');
+
     component.onInsightTabChange('stockBajo');
     expect(component.activeDashboardTab()).toBe('stockBajo');
-    expect(component.tabDirection()).toBe('forward');
-    expect(component.tabPanelMotionClass()).toBe('m3-anim-forward-in');
-
-    component.onInsightTabChange('proyeccion');
-    expect(component.tabDirection()).toBe('forward');
-    expect(component.tabPanelMotionClass()).toBe('m3-anim-forward-in');
-
-    component.onInsightTabChange('topProductos');
-    expect(component.activeDashboardTab()).toBe('topProductos');
     expect(component.tabDirection()).toBe('backward');
     expect(component.tabPanelMotionClass()).toBe('m3-anim-backward-in');
   });

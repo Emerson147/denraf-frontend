@@ -13,12 +13,13 @@ import { CommonModule } from '@angular/common';
 import { toLocalDateString } from '../../../core/utils/date.utils';
 import { M3DialogComponent } from '../../components/dialog/dialog.component';
 import { M3ButtonComponent } from '../../components/button/button.component';
-import { M3ChipComponent } from '../../components/chip/chip.component';
 
 export interface DateRangeSelection {
   readonly start: string;
   readonly end: string;
 }
+
+type DatePresetId = 'today' | 'last7' | 'last30' | 'thisMonth' | 'prevMonth' | 'custom';
 
 interface CalendarDayCell {
   readonly iso: string;
@@ -43,122 +44,183 @@ const MONTH_NAMES = [
   'noviembre',
   'diciembre',
 ] as const;
-const SHORT_MONTHS = [
-  'ene',
-  'feb',
-  'mar',
-  'abr',
-  'may',
-  'jun',
-  'jul',
-  'ago',
-  'sep',
-  'oct',
-  'nov',
-  'dic',
-] as const;
 
 function parseLocalIso(iso: string): Date {
   const [y, m, d] = iso.split('-').map((n) => Number.parseInt(n, 10));
   return new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
 }
 
-function formatShortSpanish(iso: string | null): string {
+function formatNumericDate(iso: string | null): string {
   if (!iso) return '—';
   const dt = parseLocalIso(iso);
-  return `${String(dt.getDate()).padStart(2, '0')} ${SHORT_MONTHS[dt.getMonth()]} ${dt.getFullYear()}`;
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${dt.getFullYear()}`;
+}
+
+function formatCompactDate(iso: string | null): string {
+  if (!iso) return '—';
+  const dt = parseLocalIso(iso);
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}`;
 }
 
 /**
- * Reusable Material 3 Expressive Date Range Picker Dialog.
- * Zero external dependencies; renders a native OKLCH interactive calendar with
- * continuous tonal range bands, quick presets, and Container Transform support.
+ * Material 3 Expressive Date Range Picker Dialog.
+ * Built natively on `<m3-dialog variant="expressive" [aurora]="true">` with
+ * OKLCH aurora, preset rail with active state, continuous tonal range bands,
+ * full keyboard navigation, and Container Transform support.
  */
 @Component({
   selector: 'app-m3-date-range-dialog',
   standalone: true,
-  imports: [CommonModule, M3DialogComponent, M3ButtonComponent, M3ChipComponent],
+  imports: [CommonModule, M3DialogComponent, M3ButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
       :host ::ng-deep dialog.m3-dialog.m3-date-range-dialog {
-        width: min(392px, calc(100vw - 1.5rem));
-        border: none;
+        width: min(560px, calc(100vw - 1.5rem));
       }
 
-      :host ::ng-deep dialog.m3-dialog.m3-date-range-dialog .m3-dialog-inner {
-        padding: 1.25rem;
-        gap: 0.875rem;
+      .preset-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.55rem 0.8rem;
+        border-radius: 1rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--md-sys-color-on-surface-variant);
+        white-space: nowrap;
+        cursor: pointer;
+        outline: none;
+        transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+      }
+
+      .preset-btn:focus-visible {
+        outline: 2px solid var(--md-sys-color-primary);
+        outline-offset: 2px;
+      }
+
+      .preset-btn:hover {
+        background: color-mix(in oklch, var(--md-sys-color-on-surface) 7%, transparent);
+        color: var(--md-sys-color-on-surface);
+      }
+
+      .preset-btn.is-active {
+        background: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
+      }
+
+      .preset-btn .preset-icon {
+        font-size: 17px;
+        opacity: 0.8;
+      }
+
+      .preset-btn.is-active .preset-icon {
+        opacity: 1;
       }
     `,
   ],
   template: `
     <m3-dialog
-      variant="basic"
-      size="sm"
+      variant="expressive"
+      size="md"
+      tone="primary"
+      icon="calendar_month"
+      [aurora]="false"
       [open]="isOpen()"
       [managedClose]="true"
-      [showCloseButton]="false"
       [viewTransitionName]="viewTransitionName()"
       customClass="m3-date-range-dialog"
-      [headline]="''"
+      [headline]="headerRangeLabel()"
+      [subtitle]="selectionHint()"
+      closeLabel="Cerrar selector de fechas"
       (closeRequested)="closed.emit()"
     >
-      <div class="space-y-4">
-        <!-- M3 Expressive Date Range Header -->
-        <div class="rounded-m3-xl bg-primary-box/55 px-4 py-3.5 flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-on-primary-box/75">
-              Rango personalizado
-            </p>
-            <p class="text-base font-display font-bold text-on-primary-box mt-1 tabular-nums leading-tight">
-              {{ headerRangeLabel() }}
-            </p>
-            <p class="text-[11px] text-on-primary-box/75 mt-0.5">
-              {{ selectionHint() }}
-            </p>
-          </div>
-          <m3-button
-            [iconOnly]="true"
-            variant="text"
-            size="sm"
-            icon="close"
-            ariaLabel="Cerrar selector de fechas"
-            (action)="closed.emit()"
-          />
-        </div>
+      <div class="grid grid-cols-1 sm:grid-cols-[164px_1fr] gap-4 items-stretch">
+        <!-- Quick Presets Rail (Horizontal Pills on Mobile, Expressive Vertical Rail on Desktop) -->
+        <aside
+          aria-label="Rangos rápidos"
+          class="flex sm:flex-col gap-1.5 sm:pr-4 sm:border-r border-outline-sub/45 overflow-x-auto sm:overflow-visible no-scrollbar"
+        >
+          <button
+            type="button"
+            class="preset-btn"
+            [class.is-active]="activePreset() === 'today'"
+            (click)="selectToday()"
+          >
+            <span class="material-symbols-rounded preset-icon" aria-hidden="true">today</span>
+            <span>Hoy</span>
+          </button>
 
-        <!-- Quick Accounting Presets -->
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <m3-chip type="assist" (action)="applyPreset(7)">Últimos 7 días</m3-chip>
-          <m3-chip type="assist" (action)="applyPreset(30)">Últimos 30 días</m3-chip>
-          <m3-chip type="assist" (action)="applyCurrentMonth()">Este mes</m3-chip>
-          <m3-chip type="assist" (action)="applyPreviousMonth()">Mes anterior</m3-chip>
-        </div>
+          <button
+            type="button"
+            class="preset-btn"
+            [class.is-active]="activePreset() === 'last7'"
+            (click)="applyPreset(7)"
+          >
+            <span class="material-symbols-rounded preset-icon" aria-hidden="true">date_range</span>
+            <span>Últimos 7 días</span>
+          </button>
 
-        <!-- Interactive M3 Calendar Grid -->
-        <div class="rounded-m3-xl bg-surface-lowest p-3.5 space-y-3">
-          <!-- Month Navigation -->
+          <button
+            type="button"
+            class="preset-btn"
+            [class.is-active]="activePreset() === 'last30'"
+            (click)="applyPreset(30)"
+          >
+            <span class="material-symbols-rounded preset-icon" aria-hidden="true">calendar_view_month</span>
+            <span>Últimos 30 días</span>
+          </button>
+
+          <button
+            type="button"
+            class="preset-btn"
+            [class.is-active]="activePreset() === 'thisMonth'"
+            (click)="applyCurrentMonth()"
+          >
+            <span class="material-symbols-rounded preset-icon" aria-hidden="true">event_note</span>
+            <span>Este mes</span>
+          </button>
+
+          <button
+            type="button"
+            class="preset-btn"
+            [class.is-active]="activePreset() === 'prevMonth'"
+            (click)="applyPreviousMonth()"
+          >
+            <span class="material-symbols-rounded preset-icon" aria-hidden="true">history</span>
+            <span>Mes anterior</span>
+          </button>
+        </aside>
+
+        <!-- Pure Solid M3 Tonal Calendar Surface (surface-low inside surface-high — zero glassmorphism) -->
+        <div class="rounded-[22px] bg-surface-low p-3.5 sm:p-4 space-y-3">
+          <!-- Month Stepper -->
           <div class="flex items-center justify-between gap-2">
-            <m3-button
-              [iconOnly]="true"
-              variant="text"
-              size="sm"
-              icon="chevron_left"
-              ariaLabel="Mes anterior"
-              (action)="shiftMonth(-1)"
-            />
+            <button
+              type="button"
+              (click)="shiftMonth(-1)"
+              aria-label="Mes anterior"
+              class="h-8 w-8 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high/60 focus-ring-m3 cursor-pointer"
+            >
+              <span class="material-symbols-rounded text-[19px]" aria-hidden="true">chevron_left</span>
+            </button>
+
             <span class="text-sm font-display font-bold text-main capitalize">
               {{ viewMonthLabel() }}
             </span>
-            <m3-button
-              [iconOnly]="true"
-              variant="text"
-              size="sm"
-              icon="chevron_right"
-              ariaLabel="Mes siguiente"
-              (action)="shiftMonth(1)"
-            />
+
+            <button
+              type="button"
+              (click)="shiftMonth(1)"
+              aria-label="Mes siguiente"
+              class="h-8 w-8 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high/60 focus-ring-m3 cursor-pointer"
+            >
+              <span class="material-symbols-rounded text-[19px]" aria-hidden="true">chevron_right</span>
+            </button>
           </div>
 
           <!-- Weekday Labels -->
@@ -168,7 +230,7 @@ function formatShortSpanish(iso: string | null): string {
             }
           </div>
 
-          <!-- Days Matrix with Continuous Tonal Range Band & Full Keyboard Navigation -->
+          <!-- Interactive Days Grid with Continuous Tonal Range Band -->
           <div
             #calendarGrid
             role="grid"
@@ -184,13 +246,13 @@ function formatShortSpanish(iso: string | null): string {
               <div
                 role="gridcell"
                 class="relative h-9 flex items-center justify-center"
-                [class.bg-primary-box/65]="inRange"
+                [class.bg-primary-box/55]="inRange"
               >
                 @if (hasBand && isStart && !isEnd) {
-                  <span class="absolute inset-y-0 right-0 w-1/2 bg-primary-box/65 pointer-events-none" aria-hidden="true"></span>
+                  <span class="absolute inset-y-0 right-0 w-1/2 bg-primary-box/55 pointer-events-none" aria-hidden="true"></span>
                 }
                 @if (hasBand && isEnd && !isStart) {
-                  <span class="absolute inset-y-0 left-0 w-1/2 bg-primary-box/65 pointer-events-none" aria-hidden="true"></span>
+                  <span class="absolute inset-y-0 left-0 w-1/2 bg-primary-box/55 pointer-events-none" aria-hidden="true"></span>
                 }
 
                 <button
@@ -208,7 +270,7 @@ function formatShortSpanish(iso: string | null): string {
                         ? 'text-on-primary-box hover:bg-primary/15'
                         : (cell.inCurrentMonth
                             ? 'text-main hover:bg-surface-high'
-                            : 'text-muted/45 hover:bg-surface-high/60'))"
+                            : 'text-muted/35 hover:bg-surface-high/60'))"
                   [class.ring-1]="cell.isToday && !isStart && !isEnd"
                   [class.ring-primary]="cell.isToday && !isStart && !isEnd"
                 >
@@ -220,25 +282,27 @@ function formatShortSpanish(iso: string | null): string {
         </div>
       </div>
 
-      <div dialog-actions class="flex items-center justify-between gap-2 w-full">
-        <m3-button variant="text" size="sm" icon="today" (action)="selectToday()">
-          Hoy
+      <ng-container dialog-actions-start>
+        <span class="text-xs text-muted hidden sm:inline">
+          Usa flechas o clic para elegir rango
+        </span>
+      </ng-container>
+
+      <ng-container dialog-actions>
+        <m3-button variant="text" size="sm" (action)="closed.emit()">
+          Cancelar
         </m3-button>
-        <div class="flex items-center gap-2">
-          <m3-button variant="text" size="sm" (action)="closed.emit()">
-            Cancelar
-          </m3-button>
-          <m3-button
-            variant="filled"
-            size="sm"
-            icon="check"
-            [disabled]="!draftStart()"
-            (action)="confirm()"
-          >
-            Aplicar
-          </m3-button>
-        </div>
-      </div>
+        <m3-button
+          variant="filled"
+          size="sm"
+          icon="check"
+          [morph]="true"
+          [disabled]="!draftStart()"
+          (action)="confirm()"
+        >
+          Aplicar rango
+        </m3-button>
+      </ng-container>
     </m3-dialog>
   `,
 })
@@ -269,20 +333,52 @@ export class M3DateRangeDialogComponent {
     const start = this.draftStart();
     const end = this.draftEnd();
     if (!start) return 'Selecciona una fecha';
-    if (!end || start === end) return formatShortSpanish(start);
-    return `${formatShortSpanish(start)} – ${formatShortSpanish(end)}`;
+    if (!end || start === end) return formatNumericDate(start);
+    const sameYear = start.slice(0, 4) === end.slice(0, 4);
+    return sameYear
+      ? `${formatCompactDate(start)} – ${formatNumericDate(end)}`
+      : `${formatNumericDate(start)} – ${formatNumericDate(end)}`;
   });
 
   readonly selectionHint = computed(() => {
     const start = this.draftStart();
     const end = this.draftEnd();
-    if (!start) return 'Toca el día de inicio en el calendario';
-    if (!end) return 'Ahora toca el día final (o aplica un solo día)';
+    if (!start) return 'Toca el día de inicio';
+    if (!end) return 'Toca el día final o aplica un solo día';
     const diffDays =
       Math.round(
         (parseLocalIso(end).getTime() - parseLocalIso(start).getTime()) / (1000 * 60 * 60 * 24)
       ) + 1;
     return diffDays === 1 ? '1 día seleccionado' : `${diffDays} días seleccionados`;
+  });
+
+  readonly activePreset = computed<DatePresetId>(() => {
+    const s = this.draftStart();
+    const e = this.effectiveEnd();
+    if (!s || !e) return 'custom';
+
+    const now = new Date();
+    const todayIso = toLocalDateString(now);
+    if (s === todayIso && e === todayIso) return 'today';
+
+    const last7Start = toLocalDateString(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)
+    );
+    if (s === last7Start && e === todayIso) return 'last7';
+
+    const last30Start = toLocalDateString(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)
+    );
+    if (s === last30Start && e === todayIso) return 'last30';
+
+    const thisMonthStart = toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1));
+    if (s === thisMonthStart && e === todayIso) return 'thisMonth';
+
+    const prevMonthStart = toLocalDateString(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+    const prevMonthEnd = toLocalDateString(new Date(now.getFullYear(), now.getMonth(), 0));
+    if (s === prevMonthStart && e === prevMonthEnd) return 'prevMonth';
+
+    return 'custom';
   });
 
   readonly calendarCells = computed<CalendarDayCell[]>(() => {

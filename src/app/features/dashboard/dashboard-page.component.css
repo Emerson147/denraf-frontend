@@ -1,0 +1,133 @@
+.chart-mode-toggle {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0.22rem;
+  border-radius: 9999px;
+  background: var(--md-sys-color-surface);
+  isolation: isolate;
+}
+
+.chart-mode-glider {
+  position: absolute;
+  top: 0.22rem;
+  bottom: 0.22rem;
+  left: 0.22rem;
+  width: calc(50% - 0.22rem);
+  border-radius: 9999px;
+  background: var(--md-sys-color-primary-container);
+  transform: translateX(0);
+  transition: transform 280ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.chart-mode-glider.is-area {
+  transform: translateX(100%);
+}
+
+.chart-mode-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.34rem 0.8rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+.chart-mode-btn:hover {
+  color: var(--md-sys-color-on-surface);
+}
+
+.chart-mode-btn.is-active {
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.chart-stage-bar {
+  animation: chartSlideFromLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chart-stage-area {
+  animation: chartSlideFromRight 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes chartSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes chartSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.garment-portrait {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--md-sys-color-primary-container) 55%, var(--md-sys-color-surface));
+}
+
+.garment-portrait--lg {
+  width: 3.75rem;
+  height: 4.75rem;
+  border-radius: 0.9rem;
+}
+
+.garment-portrait--sm {
+  width: 2.65rem;
+  height: 3.35rem;
+  border-radius: 0.75rem;
+}
+
+.garment-portrait--xs {
+  width: 2.35rem;
+  height: 2.95rem;
+  border-radius: 0.75rem;
+}
+
+.lookbook-lead,
+.lookbook-tile {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+}
+
+.lookbook-lead:hover,
+.lookbook-tile:hover {
+  transform: translateY(-1px);
+  background: var(--md-sys-color-surface-container-lowest, var(--md-sys-color-surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-mode-glider,
+  .chart-stage-bar,
+  .chart-stage-area,
+  .lookbook-lead,
+  .lookbook-tile {
+    animation: none;
+    transition: none;
+  }
+
+  .lookbook-lead:hover,
+  .lookbook-tile:hover {
+    transform: none;
+  }
+}

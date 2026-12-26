@@ -27,7 +27,7 @@ export class ApexChartConfigService {
         const canvas = this.document.createElement('canvas');
         canvas.width = 1;
         canvas.height = 1;
-        this.colorProbeCtx = canvas.getContext?.('2d') ?? null;
+        this.colorProbeCtx = canvas.getContext?.('2d', { willReadFrequently: true }) ?? null;
       }
       const ctx = this.colorProbeCtx;
       if (!ctx) return fallbackHex;
@@ -246,6 +246,217 @@ export class ApexChartConfigService {
           formatter: (value: number) => `S/ ${Math.round(value)}`,
         },
       },
+    };
+  }
+
+  /**
+   * Gráfico expresivo de evolución de ingresos para Dashboard Bento Boutique.
+   * Soporta Barras Cápsula M3 (día pico resaltado en primary vivo) y Curva Área,
+   * con eje X horizontal limpio y línea punteada de promedio real.
+   */
+  getDashboardEvolutionChartConfig(options: {
+    data: number[];
+    categories: string[];
+    mode: 'bar' | 'area';
+    height?: number;
+  }): ApexOptions {
+    const base = this.getBaseConfig();
+    const colors = this.getColors();
+    const isDark = this.themeService.settledDarkMode();
+    const axisLabelColor = this.resolveCssColor(
+      '--md-sys-color-on-surface-variant',
+      isDark ? '#c4c6d0' : '#64646c'
+    );
+    const surfaceLow = this.resolveCssColor(
+      '--md-sys-color-surface-container-low',
+      isDark ? '#1a1c22' : '#f4f5f8'
+    );
+    const primaryBox = this.resolveCssColor(
+      '--md-sys-color-primary-container',
+      isDark ? '#2d3659' : '#e0e7ff'
+    );
+    const onPrimaryBox = this.resolveCssColor(
+      '--md-sys-color-on-primary-container',
+      isDark ? '#dce1ff' : '#1e1b4b'
+    );
+
+    const safeData = options.data.length ? options.data : [0, 0, 0, 0, 0, 0, 0];
+    const safeCategories = options.categories.length
+      ? options.categories
+      : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+    const peakValue = Math.max(0, ...safeData);
+    const activePoints = safeData.filter((v) => v > 0);
+    const avgValue =
+      activePoints.length > 0
+        ? activePoints.reduce((acc, v) => acc + v, 0) / activePoints.length
+        : 0;
+
+    const denseSeries = safeCategories.length > 10;
+    const softBarColor = this.mixHex(surfaceLow, colors.primary, isDark ? 0.5 : 0.36);
+    const mutedZeroColor = this.mixHex(surfaceLow, axisLabelColor, isDark ? 0.16 : 0.12);
+
+    const distributedColors = safeData.map((val) => {
+      if (val <= 0) return mutedZeroColor;
+      if (peakValue > 0 && val >= peakValue) return colors.primary;
+      return softBarColor;
+    });
+
+    const formattedAvg = new Intl.NumberFormat('es-PE', {
+      maximumFractionDigits: 0,
+    }).format(Math.round(avgValue));
+
+    const annotations =
+      avgValue > 0 && activePoints.length >= 1
+        ? {
+            yaxis: [
+              {
+                y: avgValue,
+                borderColor: this.mixHex(surfaceLow, colors.primary, 0.55),
+                strokeDashArray: 5,
+                label: {
+                  borderColor: 'transparent',
+                  position: 'left' as const,
+                  textAnchor: 'start',
+                  offsetX: 6,
+                  offsetY: -4,
+                  style: {
+                    color: onPrimaryBox,
+                    background: primaryBox,
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    padding: { left: 7, right: 7, top: 2, bottom: 2 },
+                  },
+                  text: `Prom. S/ ${formattedAvg}`,
+                },
+              },
+            ],
+          }
+        : { yaxis: [] };
+
+    const shortDayMap: Record<string, string> = {
+      lunes: 'Lun',
+      martes: 'Mar',
+      miércoles: 'Mié',
+      miercoles: 'Mié',
+      jueves: 'Jue',
+      viernes: 'Vie',
+      sábado: 'Sáb',
+      sabado: 'Sáb',
+      domingo: 'Dom',
+    };
+
+    const commonXAxis = {
+      categories: safeCategories,
+      tickAmount: denseSeries ? 6 : undefined,
+      labels: {
+        rotate: 0,
+        rotateAlways: false,
+        hideOverlappingLabels: true,
+        trim: false,
+        formatter: (value: string) => {
+          if (typeof value !== 'string') return String(value ?? '');
+          return shortDayMap[value.trim().toLowerCase()] ?? value;
+        },
+        style: {
+          colors: axisLabelColor,
+          fontSize: '11px',
+          fontWeight: 500,
+        },
+      },
+      axisBorder: { show: false },
+      axisTicks: { show: false },
+    };
+
+    const commonYAxis = {
+      min: 0,
+      tickAmount: 4,
+      labels: {
+        style: {
+          colors: axisLabelColor,
+          fontSize: '11px',
+        },
+        formatter: (value: number) =>
+          value >= 1000 ? `S/ ${(value / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}k` : `S/ ${Math.round(value)}`,
+      },
+    };
+
+    if (options.mode === 'bar') {
+      return {
+        ...base,
+        series: [{ name: 'Ingresos', data: safeData }],
+        chart: {
+          ...base.chart,
+          type: 'bar',
+          height: options.height || 268,
+          zoom: { enabled: false },
+        },
+        colors: distributedColors,
+        plotOptions: {
+          bar: {
+            distributed: true,
+            borderRadius: denseSeries ? 5 : 10,
+            borderRadiusApplication: 'end',
+            columnWidth: denseSeries ? '58%' : '42%',
+          },
+        },
+        fill: {
+          type: 'solid',
+          opacity: 1,
+        },
+        stroke: {
+          show: false,
+          width: 0,
+        },
+        markers: {
+          size: 0,
+        },
+        annotations,
+        xaxis: commonXAxis,
+        yaxis: commonYAxis,
+        legend: { show: false },
+        states: {
+          hover: { filter: { type: 'darken' } },
+          active: { filter: { type: 'none' } },
+        },
+      };
+    }
+
+    return {
+      ...base,
+      series: [{ name: 'Ingresos', data: safeData }],
+      chart: {
+        ...base.chart,
+        type: 'area',
+        height: options.height || 268,
+        zoom: { enabled: false },
+      },
+      colors: [colors.primary],
+      plotOptions: {},
+      stroke: {
+        curve: 'smooth',
+        width: 3,
+      },
+      fill: {
+        type: 'gradient',
+        gradient: {
+          shadeIntensity: 1,
+          opacityFrom: isDark ? 0.42 : 0.3,
+          opacityTo: 0.01,
+          stops: [0, 92, 100],
+        },
+      },
+      markers: {
+        size: denseSeries ? 0 : 4,
+        colors: [colors.primary],
+        strokeColors: surfaceLow,
+        strokeWidth: 2,
+        hover: { size: 6 },
+      },
+      annotations,
+      xaxis: commonXAxis,
+      yaxis: commonYAxis,
+      legend: { show: false },
     };
   }
 

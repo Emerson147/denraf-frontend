@@ -16,7 +16,6 @@ import {
 } from '../../shared/ui';
 import { Period } from '../../shared/ui/period-selector/period-selector.component';
 import { M3ButtonComponent } from '../../shared/components/button/button.component';
-import { M3FabComponent } from '../../shared/components/button/fab.component';
 import { M3CardComponent } from '../../shared/components/card/card.component';
 import { M3ChipComponent } from '../../shared/components/chip/chip.component';
 import { M3TabItem, M3TabsComponent } from '../../shared/components/tabs/tabs.component';
@@ -24,20 +23,32 @@ import { M3LinearProgressComponent } from '../../shared/components/progress/line
 import { M3CircularProgressComponent } from '../../shared/components/progress/circular-progress.component';
 import { M3LoadingIndicatorComponent } from '../../shared/components/progress/loading-indicator.component';
 import { DashboardService } from '../../core/services/dashboard.service';
+import { ProductService } from '../../core/services/product.service';
 import { ApexChartConfigService } from '../../core/services/apex-chart-config.service';
 import { toLocalDateString } from '../../core/utils/date.utils';
 
-export type DashboardInsightTab = 'topProductos' | 'stockBajo' | 'proyeccion';
+export type DashboardInsightTab = 'stockBajo' | 'proyeccion';
+export type DashboardChartMode = 'bar' | 'area';
 export type TransactionStatusFilter = 'all' | 'completed' | 'pending' | 'cancelled';
 export type InsightTabDirection = 'initial' | 'forward' | 'backward';
 
-const INSIGHT_TAB_ORDER: readonly DashboardInsightTab[] = ['topProductos', 'stockBajo', 'proyeccion'];
+const INSIGHT_TAB_ORDER: readonly DashboardInsightTab[] = ['stockBajo', 'proyeccion'];
 
 export interface ConfidenceViewModel {
   readonly label: string;
   readonly percent: number;
   readonly toneClass: string;
   readonly progressColor: 'primary' | 'secondary' | 'tertiary' | 'error';
+}
+
+export interface StarGarmentViewModel {
+  readonly nombre: string;
+  readonly categoria: string;
+  readonly unidadesVendidas: number;
+  readonly ingresos: number;
+  readonly margen: number;
+  readonly image: string | null;
+  readonly sharePercent: number;
 }
 
 @Component({
@@ -51,7 +62,6 @@ export interface ConfidenceViewModel {
     UiSkeletonComponent,
     PeriodSelectorComponent,
     M3ButtonComponent,
-    M3FabComponent,
     M3CardComponent,
     M3ChipComponent,
     M3TabsComponent,
@@ -60,10 +70,12 @@ export interface ConfidenceViewModel {
     M3LoadingIndicatorComponent,
   ],
   templateUrl: './dashboard-page.component.html',
+  styleUrl: './dashboard-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPageComponent implements OnInit {
   private readonly dashboardService = inject(DashboardService);
+  private readonly productService = inject(ProductService, { optional: true });
   private readonly apexConfigService = inject(ApexChartConfigService);
   private readonly router = inject(Router);
 
@@ -73,7 +85,8 @@ export class DashboardPageComponent implements OnInit {
   readonly error = this.dashboardService.error;
 
   readonly activePeriodLabel = signal<string>('Esta semana');
-  readonly activeDashboardTab = signal<DashboardInsightTab>('topProductos');
+  readonly chartMode = signal<DashboardChartMode>('bar');
+  readonly activeDashboardTab = signal<DashboardInsightTab>('stockBajo');
   readonly tabDirection = signal<InsightTabDirection>('initial');
   readonly transactionFilter = signal<TransactionStatusFilter>('all');
 
@@ -87,6 +100,17 @@ export class DashboardPageComponent implements OnInit {
   ngOnInit(): void {
     this.dashboardService.fetchDashboardData('semana');
   }
+
+  private readonly productImageMap = computed(() => {
+    const map = new Map<string, string>();
+    const products = this.productService?.products() ?? [];
+    for (const product of products) {
+      if (product.name && product.image) {
+        map.set(product.name.trim().toLowerCase(), product.image);
+      }
+    }
+    return map;
+  });
 
   readonly growthRate = computed(() => this.dashboardData()?.crecimientoSemanal ?? 0);
 
@@ -123,6 +147,26 @@ export class DashboardPageComponent implements OnInit {
     Math.max(1, ...this.topProfitableProducts().map((p) => p.ingresos || 0))
   );
 
+  /** Enriched top 3 garments for the Boutique Lookbook Bento cell */
+  readonly starGarments = computed<StarGarmentViewModel[]>(() => {
+    const images = this.productImageMap();
+    const maxRev = this.maxTopRevenue();
+    return this.topProfitableProducts()
+      .slice(0, 3)
+      .map((item) => ({
+        nombre: item.nombre,
+        categoria: item.categoria || 'Colección',
+        unidadesVendidas: item.unidadesVendidas,
+        ingresos: item.ingresos,
+        margen: item.margen,
+        image: images.get((item.nombre || '').trim().toLowerCase()) ?? null,
+        sharePercent: Math.min(100, Math.max(8, Math.round(((item.ingresos || 0) / maxRev) * 100))),
+      }));
+  });
+
+  readonly leadGarment = computed(() => this.starGarments()[0] ?? null);
+  readonly runnerUpGarments = computed(() => this.starGarments().slice(1, 3));
+
   readonly lowStockItems = computed(() => this.dashboardData()?.productosStockBajo ?? []);
 
   readonly bestDayDisplay = computed(() => {
@@ -134,15 +178,14 @@ export class DashboardPageComponent implements OnInit {
   readonly insightTabs = computed<M3TabItem[]>(() => {
     const lowStockCount = this.lowStockItems().length;
     return [
-      { id: 'topProductos', label: 'Top', icon: 'leaderboard', panelId: 'panel-top' },
       {
         id: 'stockBajo',
-        label: 'Stock',
+        label: 'Reposición',
         icon: 'inventory_2',
         badge: lowStockCount > 0 ? lowStockCount : undefined,
         panelId: 'panel-stock',
       },
-      { id: 'proyeccion', label: 'Predicción', icon: 'auto_graph', panelId: 'panel-forecast' },
+      { id: 'proyeccion', label: 'Pronóstico', icon: 'auto_graph', panelId: 'panel-forecast' },
     ];
   });
 
@@ -167,17 +210,13 @@ export class DashboardPageComponent implements OnInit {
     const data = this.dashboardData();
     const ventasPorDia = data?.ventasPorDia || {};
     const categories = Object.keys(ventasPorDia);
-    const seriesData = Object.values(ventasPorDia);
+    const seriesData = Object.values(ventasPorDia).map((v) => Number(v) || 0);
 
-    return this.apexConfigService.getAreaChartConfig({
-      series: [
-        {
-          name: 'Ingresos',
-          data: seriesData.length ? seriesData : [0, 0, 0, 0, 0, 0, 0],
-        },
-      ],
-      categories: categories.length ? categories : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
-      height: 260,
+    return this.apexConfigService.getDashboardEvolutionChartConfig({
+      data: seriesData,
+      categories,
+      mode: this.chartMode(),
+      height: 274,
     });
   });
 
@@ -196,6 +235,10 @@ export class DashboardPageComponent implements OnInit {
       const endStr = toLocalDateString(period.endDate);
       this.dashboardService.fetchDashboardData('custom', startStr, endStr);
     }
+  }
+
+  setChartMode(mode: DashboardChartMode): void {
+    this.chartMode.set(mode);
   }
 
   refreshDashboard(): void {
@@ -218,6 +261,10 @@ export class DashboardPageComponent implements OnInit {
     this.router.navigate(['/inventario/productos']);
   }
 
+  goToRestock(): void {
+    this.router.navigate(['/inventario/compras']);
+  }
+
   onInsightTabChange(nextTab: string): void {
     const target = nextTab as DashboardInsightTab;
     const prevIdx = INSIGHT_TAB_ORDER.indexOf(this.activeDashboardTab());
@@ -234,6 +281,31 @@ export class DashboardPageComponent implements OnInit {
 
   productSharePercent(revenue: number): number {
     return Math.min(100, Math.max(8, Math.round((revenue / this.maxTopRevenue()) * 100)));
+  }
+
+  productImageFor(productName?: string | null): string | null {
+    if (!productName) return null;
+    return this.productImageMap().get(productName.trim().toLowerCase()) ?? null;
+  }
+
+  formatSaleTime(createdAt?: string | null): string {
+    if (!createdAt) return '';
+    const date = new Date(createdAt);
+    if (Number.isNaN(date.getTime())) return '';
+
+    const diffMs = Date.now() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'ahora';
+    if (diffMin < 60) return `hace ${diffMin} min`;
+
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `hace ${diffHours} h`;
+
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays === 1) return 'ayer';
+    if (diffDays < 7) return `hace ${diffDays} d`;
+
+    return date.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });
   }
 
   paymentLabel(method: string): string {

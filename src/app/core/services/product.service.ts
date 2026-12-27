@@ -3,6 +3,7 @@ import { Product, ProductVariant } from '../models';
 import { ErrorHandlerService } from './error-handler.service';
 import { BackendAuthService } from './backend-auth.service';
 import { SettingsService } from './settings.service';
+import { NotificationService } from './notification.service';
 import { ProductPort } from '../../features/inventory/domain/product.port';
 
 const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
@@ -23,6 +24,7 @@ export class ProductService {
   private productPort = inject(ProductPort);
   private authService = inject(BackendAuthService);
   private settingsService = inject(SettingsService);
+  private notificationService = inject(NotificationService, { optional: true });
   private destroyRef = inject(DestroyRef);
   private syncChannel: BroadcastChannel | null = null;
 
@@ -63,6 +65,21 @@ export class ProductService {
       } catch {
         this.syncChannel = null;
       }
+    }
+
+    // Multi-device live sync: refresh catalog stock silently when SSE pushes sales or stock events
+    if (this.notificationService?.latestRealtimeEvent) {
+      effect(() => {
+        const event = this.notificationService!.latestRealtimeEvent();
+        if (!event) return;
+        if (event.category === 'sales' || event.category === 'stock') {
+          untracked(() => {
+            if (this.authService.isAuthenticated() && !this.isSyncing()) {
+              this.forceSync().catch(() => {});
+            }
+          });
+        }
+      });
     }
   }
 
@@ -329,6 +346,35 @@ export class ProductService {
    */
   addStock(productId: string, quantity: number, variantId?: string): boolean {
     return this.updateStock(productId, quantity, variantId);
+  }
+
+  /**
+   * Crea un producto esperando la respuesta real del servidor (UUIDs de producto y variantes)
+   * para poder venderlo inmediatamente en POS sin desfasajes de IDs.
+   */
+  async createProductAsync(
+    product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<Product> {
+    if (!product.name?.trim() || !product.category?.trim() || product.price <= 0) {
+      throw new Error('Completa nombre, categoría y un precio mayor a 0.');
+    }
+
+    const payload = {
+      ...product,
+      name: product.name.trim(),
+      category: product.category.trim(),
+      cost: Math.max(0, Number.isFinite(product.cost) ? product.cost : 0),
+      stock: Math.max(0, Math.floor(product.stock || 0)),
+      minStock: Math.max(0, Math.floor(product.minStock ?? this.lowStockThreshold())),
+      status: product.status ?? 'active',
+    } as Product;
+
+    const savedProduct = await this.productPort.create(payload);
+    this.productsSignal.update((current) => [
+      savedProduct,
+      ...current.filter((p) => p.id !== savedProduct.id),
+    ]);
+    return savedProduct;
   }
 
   /**

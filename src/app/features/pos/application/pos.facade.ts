@@ -20,6 +20,7 @@ import {
   detectSaleTypeByDay,
   filterPosProducts,
   findProductByBarcode,
+  isSellableProduct,
   removeCartItem,
   resolvePaymentMethodType,
   updateCartItemQuantity,
@@ -27,6 +28,17 @@ import {
 
 export type QuickPaymentMethod = 'cash' | 'yape' | 'plin' | 'card';
 export type PosChannel = 'tienda' | 'feria' | 'envio';
+
+export interface QuickProductDraft {
+  readonly name: string;
+  readonly category: string;
+  readonly price: number;
+  readonly stock: number;
+  readonly cost?: number;
+  readonly size?: string;
+  readonly color?: string;
+  readonly barcode?: string;
+}
 
 const PAYMENT_LABELS: Record<QuickPaymentMethod, string> = {
   cash: 'Efectivo',
@@ -84,15 +96,20 @@ export class PosFacade {
 
   // Catalog & loading signals
   readonly products = this.productService.products;
+  readonly sellableProducts = computed(() => this.products().filter(isSellableProduct));
   readonly loading = computed(() => this.productService.isLoading());
+  readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent ?? 18);
+  readonly lowStockThreshold = this.productService.lowStockThreshold;
+  readonly cashierName = computed(() => this.authService.currentUser()?.nombre?.trim() || 'Caja');
+  readonly canCreateQuickProduct = computed(() => this.authService.currentUser()?.rol === 'ADMIN');
 
   readonly categories = computed(() => {
-    const cats = new Set(this.products().map((p) => p.category).filter(Boolean));
+    const cats = new Set(this.sellableProducts().map((p) => p.category).filter(Boolean));
     return Array.from(cats);
   });
 
   readonly filteredProducts = computed(() =>
-    filterPosProducts(this.products(), this.selectedCategory(), this.searchQuery())
+    filterPosProducts(this.sellableProducts(), this.selectedCategory(), this.searchQuery())
   );
 
   readonly cartQuantitiesByProduct = computed(() => {
@@ -284,7 +301,7 @@ export class PosFacade {
   }
 
   handleBarcodeScan(code: string): boolean {
-    const match = findProductByBarcode(this.products(), code);
+    const match = findProductByBarcode(this.sellableProducts(), code);
     if (!match) {
       this.toastService.warning(`No existe el código: ${code}`);
       return false;
@@ -293,10 +310,10 @@ export class PosFacade {
   }
 
   tryAutoAddBarcodeFromSearch(): boolean {
-    const query = this.searchQuery();
+    const query = this.searchQuery().trim();
     if (!/^\d{8,}$/.test(query)) return false;
 
-    const match = findProductByBarcode(this.products(), query);
+    const match = findProductByBarcode(this.sellableProducts(), query);
     if (!match) return false;
 
     const added = this.addItem(match.product, match.variant);
@@ -304,6 +321,39 @@ export class PosFacade {
       this.searchQuery.set('');
     }
     return added;
+  }
+
+  resolveSearchEnter(): { action: 'added' | 'pick-variant' | 'none'; product?: Product } {
+    const query = this.searchQuery().trim();
+    if (!query) return { action: 'none' };
+
+    const barcodeMatch = findProductByBarcode(this.sellableProducts(), query);
+    if (barcodeMatch) {
+      if (barcodeMatch.variant || !barcodeMatch.product.variants?.length) {
+        const added = this.addItem(barcodeMatch.product, barcodeMatch.variant);
+        if (added) this.searchQuery.set('');
+        return { action: added ? 'added' : 'none', product: barcodeMatch.product };
+      }
+      this.searchQuery.set('');
+      return { action: 'pick-variant', product: barcodeMatch.product };
+    }
+
+    const filtered = this.filteredProducts();
+    if (filtered.length === 1) {
+      const single = filtered[0];
+      if (single.variants && single.variants.length > 0) {
+        return { action: 'pick-variant', product: single };
+      }
+      const added = this.addItem(single);
+      if (added) this.searchQuery.set('');
+      return { action: added ? 'added' : 'none', product: single };
+    }
+
+    return { action: 'none' };
+  }
+
+  syncCatalogAfterError(): void {
+    this.productService.forceSync().catch(() => {});
   }
 
   selectClient(client: Client): void {
@@ -323,6 +373,59 @@ export class PosFacade {
     const realClient = await this.clientService.createClientAsync({ name, phone });
     this.selectClient(realClient);
     return realClient;
+  }
+
+  /**
+   * Registers a brand-new product on the fly ("venta en caliente") in PostgreSQL
+   * and immediately adds 1 unit to the active POS cart using the confirmed backend IDs.
+   */
+  async registerQuickProduct(draft: QuickProductDraft): Promise<Product> {
+    const name = draft.name.trim();
+    const category = draft.category.trim() || 'General';
+    const price = Number.isFinite(draft.price) ? Math.round(draft.price * 100) / 100 : 0;
+    const stock = Number.isFinite(draft.stock) ? Math.floor(draft.stock) : 0;
+    const cost =
+      typeof draft.cost === 'number' && Number.isFinite(draft.cost) && draft.cost >= 0
+        ? Math.round(draft.cost * 100) / 100
+        : 0;
+
+    if (!name) throw new Error('Ingresa el nombre de la prenda.');
+    if (price <= 0) throw new Error('Ingresa un precio final mayor a S/ 0.00.');
+    if (stock < 1) throw new Error('El stock inicial debe ser al menos 1 unidad.');
+
+    const size = draft.size?.trim() || '';
+    const color = draft.color?.trim() || '';
+    const barcode = draft.barcode?.trim() || undefined;
+    const hasVariant = Boolean(size || color);
+
+    const created = await this.productService.createProductAsync({
+      name,
+      category,
+      price,
+      cost,
+      stock,
+      minStock: this.lowStockThreshold(),
+      sizes: hasVariant ? [size || 'Única'] : [],
+      colors: hasVariant ? [color || 'Estándar'] : [],
+      variants: hasVariant
+        ? [
+            {
+              id: undefined as unknown as string,
+              size: size || 'Única',
+              color: color || 'Estándar',
+              stock,
+              barcode,
+            },
+          ]
+        : [],
+      image: null,
+      barcode,
+      status: 'active',
+    });
+
+    this.addItem(created, created.variants?.[0]);
+    this.searchQuery.set('');
+    return created;
   }
 
   setQuickPayment(method: QuickPaymentMethod): void {
@@ -423,10 +526,43 @@ export class PosFacade {
         })),
       };
 
-      const ventaResponse = await this.salesService.createVenta(ventaRequest);
+      const ventaResponse = await this.salesService.createVenta(ventaRequest, {
+        silentToast: true,
+      });
       this.logger.log('Venta HTTP registrada en Backend:', ventaResponse);
 
-      // Snapshot del comprobante emitido con número REAL del backend
+      const confirmedTotal =
+        typeof ventaResponse.total === 'number' && Number.isFinite(ventaResponse.total)
+          ? ventaResponse.total
+          : saleTotal;
+      const confirmedTax =
+        typeof ventaResponse.tax === 'number' && Number.isFinite(ventaResponse.tax)
+          ? ventaResponse.tax
+          : saleTax;
+      // Backend Venta.subtotal is the gross IGV-inclusive item sum before discount;
+      // the taxable base (Op. Gravada) is confirmedTotal - confirmedTax.
+      const confirmedSubtotal = Math.max(
+        0,
+        Math.round((confirmedTotal - confirmedTax) * 100) / 100
+      );
+      const confirmedDiscount =
+        typeof ventaResponse.discount === 'number' && Number.isFinite(ventaResponse.discount)
+          ? ventaResponse.discount
+          : discountAmount;
+      const confirmedGross =
+        typeof ventaResponse.subtotal === 'number' && Number.isFinite(ventaResponse.subtotal)
+          ? ventaResponse.subtotal
+          : grossTotal;
+      const confirmedTendered =
+        this.selectedPaymentMethod() === 'cash' && this.cashReceived() > 0
+          ? this.cashReceived()
+          : confirmedTotal;
+      const confirmedChange =
+        this.selectedPaymentMethod() === 'cash'
+          ? Math.max(0, Math.round((confirmedTendered - confirmedTotal) * 100) / 100)
+          : 0;
+
+      // Snapshot del comprobante emitido con número y totales REALES del backend
       this.lastCompletedSale.set({
         saleNumber:
           ventaResponse.saleNumber ||
@@ -434,23 +570,24 @@ export class PosFacade {
         createdAt: ventaResponse.createdAt ? new Date(ventaResponse.createdAt) : new Date(),
         documentType: docTypeSnap,
         channelLabel: channelLabelSnap,
+        cashierName: loggedUser.nombre?.trim() || 'Caja',
         clientName: clientNameSnap,
         clientPhone: clientPhoneSnap,
         items: cartSnapshot,
-        grossTotal,
+        grossTotal: confirmedGross,
         discountPercent,
-        discountAmount,
-        subtotal: saleSubtotal,
-        tax: saleTax,
-        total: saleTotal,
+        discountAmount: confirmedDiscount,
+        subtotal: confirmedSubtotal,
+        tax: confirmedTax,
+        total: confirmedTotal,
         paymentLabel: paymentLabelSnap,
-        amountPaid: tendered,
-        changeDue: changeSnap,
+        amountPaid: confirmedTendered,
+        changeDue: confirmedChange,
       });
 
-      // Actualizar LTV con los valores capturados antes de limpiar el estado
+      // Actualizar LTV con los valores confirmados antes de limpiar el estado
       if (customerId) {
-        this.clientService.updateClientLtvLocally(customerId, saleTotal);
+        this.clientService.updateClientLtvLocally(customerId, confirmedTotal);
       }
 
       this.cart.set([]);

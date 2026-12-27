@@ -89,14 +89,40 @@ describe('pos-cart.rules', () => {
   });
 
   it('resolves barcodes, payment methods, and catalog filters', () => {
-    const match = findProductByBarcode([sampleProduct], '775000111222');
+    const withProductBarcode: Product = { ...sampleProduct, barcode: 'BAR-132536' };
+    const inactiveProduct: Product = {
+      ...sampleProduct,
+      id: 'prod-archived',
+      name: 'Prenda Archivada',
+      barcode: 'BAR-ARCHIVED',
+      status: 'archived',
+    };
+    const soldOutProduct: Product = {
+      ...sampleProduct,
+      id: 'prod-soldout',
+      name: 'Agotada',
+      stock: 0,
+      variants: [],
+    };
+
+    const match = findProductByBarcode([withProductBarcode, inactiveProduct], '775000111222');
     expect(match?.product.id).toBe('prod-1');
     expect(match?.variant?.id).toBe('var-s');
+
+    // Case-insensitive product barcode lookup & archived exclusion
+    expect(findProductByBarcode([withProductBarcode, inactiveProduct], 'bar-132536')?.product.id).toBe('prod-1');
+    expect(findProductByBarcode([withProductBarcode, inactiveProduct], 'BAR-ARCHIVED')).toBeNull();
 
     expect(resolvePaymentMethodType('Yape QR')).toBe('yape');
     expect(resolvePaymentMethodType('Tarjeta Crédito')).toBe('card');
     expect(resolvePaymentMethodType('Efectivo')).toBe('cash');
 
+    // Search matches product.barcode, excludes inactive, and orders in-stock ahead of sold-out
+    expect(filterPosProducts([withProductBarcode, inactiveProduct], null, 'bar-132536')).toHaveLength(1);
+    expect(filterPosProducts([soldOutProduct, withProductBarcode, inactiveProduct], null, '')).toEqual([
+      withProductBarcode,
+      soldOutProduct,
+    ]);
     expect(filterPosProducts([sampleProduct], 'Casacas', 'bomber')).toHaveLength(1);
     expect(filterPosProducts([sampleProduct], 'Polos', '')).toHaveLength(0);
   });

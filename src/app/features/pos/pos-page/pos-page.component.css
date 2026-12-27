@@ -27,3 +27,48 @@
   flex: 1 1 0%;
   justify-content: center;
 }
+
+.pos-seg-glider {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  border-radius: 9999px;
+  background-color: var(--md-sys-color-primary-container);
+  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.08);
+  transition: transform 280ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.pos-seg-glider-3 {
+  width: calc((100% - 4px) / 3);
+}
+
+.pos-seg-glider-2 {
+  width: calc((100% - 4px) / 2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-seg-glider {
+    transition: none;
+  }
+}
+
+.pos-card-aurora .m3-aurora-orb-1 {
+  top: -22%;
+  right: -24%;
+  width: 126%;
+}
+
+.pos-card-aurora .m3-aurora-orb-2 {
+  bottom: -24%;
+  left: -26%;
+  width: 120%;
+}
+
+.pos-card-aurora .m3-aurora-orb-3 {
+  top: 18%;
+  left: -8%;
+  width: 112%;
+}

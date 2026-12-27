@@ -36,12 +36,14 @@
             </span>
             <div
               class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-m3-full bg-surface-low text-[11px] font-medium text-muted"
-              title="Caja sincronizada en tiempo real con el Dashboard"
+              title="Caja sincronizada en tiempo real"
             >
               <span class="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true"></span>
-              <strong class="text-main font-bold">CAJA-01</strong>
+              <strong class="text-main font-bold truncate max-w-[110px]">{{ cashierName() }}</strong>
               <span aria-hidden="true">·</span>
-              <span class="tabular-nums">{{ todaySales().length }} ventas</span>
+              <span class="tabular-nums">
+                {{ todaySales().length }} {{ todaySales().length === 1 ? 'venta' : 'ventas' }}
+              </span>
               @if (dailyRevenue() > 0) {
                 <span class="hidden sm:inline" aria-hidden="true">·</span>
                 <span class="hidden sm:inline font-semibold text-main tabular-nums">
@@ -63,9 +65,10 @@
               <input
                 #searchInput
                 type="search"
-                placeholder="Buscar prenda o SKU [F2]..."
+                placeholder="Buscar prenda, SKU o código [F2]..."
                 [ngModel]="searchQuery()"
                 (ngModelChange)="searchQuery.set($event); onSearchChange()"
+                (keydown.enter)="onSearchEnter($event)"
                 autocomplete="off"
                 aria-label="Buscar prenda, categoría o código de barras"
                 class="w-full h-10 sm:h-11 pl-10 pr-10 rounded-m3-full bg-surface-low hover:bg-surface-high/70 focus:bg-surface-low text-sm text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40 m3-transition-fast"
@@ -90,17 +93,32 @@
               }
             </div>
 
-            <m3-button
-              variant="tonal"
-              size="sm"
-              icon="keyboard"
-              [invisible]="showShortcutsDialog()"
-              [viewTransitionName]="activeVt() === 'pos-shortcuts-transform' && !showShortcutsDialog() ? 'pos-shortcuts-transform' : null"
-              customClass="shrink-0"
-              (action)="openShortcuts()"
-            >
-              <span class="hidden sm:inline">Atajos</span>
-            </m3-button>
+            @if (canCreateQuickProduct()) {
+              <m3-button
+                variant="tonal"
+                size="sm"
+                icon="bolt"
+                [invisible]="showQuickProductModal()"
+                [viewTransitionName]="activeVt() === 'pos-quick-product-transform' && !showQuickProductModal() ? 'pos-quick-product-transform' : null"
+                customClass="shrink-0"
+                (action)="openQuickProductModal()"
+              >
+                Rápida
+              </m3-button>
+            }
+
+            <div class="hidden sm:block shrink-0">
+              <m3-button
+                variant="tonal"
+                size="sm"
+                icon="keyboard"
+                [invisible]="showShortcutsDialog()"
+                [viewTransitionName]="activeVt() === 'pos-shortcuts-transform' && !showShortcutsDialog() ? 'pos-shortcuts-transform' : null"
+                (action)="openShortcuts()"
+              >
+                Atajos
+              </m3-button>
+            </div>
           </div>
         </div>
 
@@ -110,7 +128,7 @@
             type="filter"
             icon="grid_view"
             [selected]="selectedCategory() === null"
-            [count]="products().length"
+            [count]="sellableProducts().length"
             (action)="selectedCategory.set(null)"
           >
             Todas
@@ -153,9 +171,16 @@
                 No encontramos prendas con ese filtro o código.
               </p>
             </div>
-            <m3-button variant="tonal" size="sm" icon="filter_alt_off" (action)="clearFilters()">
-              Limpiar filtros
-            </m3-button>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <m3-button variant="tonal" size="sm" icon="filter_alt_off" (action)="clearFilters()">
+                Limpiar filtros
+              </m3-button>
+              @if (canCreateQuickProduct()) {
+                <m3-button variant="filled" size="sm" icon="bolt" (action)="openQuickProductModal()">
+                  {{ searchQuery().trim() ? 'Crear "' + searchQuery().trim() + '" en caliente' : 'Venta en caliente' }}
+                </m3-button>
+              }
+            </div>
           </div>
         } @else {
           <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-3.5">
@@ -184,8 +209,13 @@
                       class="h-full w-full object-cover object-top group-hover:scale-[1.03] m3-transition-emphasized"
                     />
                   } @else {
-                    <div class="h-full w-full hero-mesh-m3 grid place-items-center">
-                      <span class="material-symbols-rounded text-[44px] text-primary/40" aria-hidden="true">
+                    <div class="h-full w-full hero-mesh-m3 m3-aurora-glow pos-card-aurora grid place-items-center">
+                      <div class="m3-aurora-layer" aria-hidden="true">
+                        <span class="m3-aurora-orb m3-aurora-orb-1"></span>
+                        <span class="m3-aurora-orb m3-aurora-orb-2"></span>
+                        <span class="m3-aurora-orb m3-aurora-orb-3"></span>
+                      </div>
+                      <span class="material-symbols-rounded text-[44px] text-primary/45" aria-hidden="true">
                         checkroom
                       </span>
                     </div>
@@ -201,11 +231,11 @@
                       ? 'bg-error-box/95 text-on-error-box'
                       : (remainingQty === 0
                           ? 'bg-primary text-on-primary'
-                          : (remainingQty <= 5
+                          : (remainingQty <= lowStockThreshold()
                               ? 'bg-warning-box/95 text-on-warning-box'
                               : 'bg-surface/90 text-main'))"
                   >
-                    @if (remainingQty > 0 && remainingQty <= 5) {
+                    @if (remainingQty > 0 && remainingQty <= lowStockThreshold()) {
                       <span class="material-symbols-rounded text-[12px]" aria-hidden="true">warning</span>
                     }
                     <span>
@@ -304,8 +334,8 @@
         (mobileTab() === 'nota' ? 'flex flex-1 ' + mobileMotionClass() : 'hidden lg:flex')
       "
     >
-      <!-- Header + Channel + Receipt Type + Compact Client Strip -->
-      <div class="p-4 space-y-2.5 border-b border-outline-sub/55 shrink-0">
+      <!-- Header + Compact Channel & Document Controls + Client Strip -->
+      <div class="relative z-20 p-4 space-y-2.5 border-b border-outline-sub/55 shrink-0">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
             <div class="h-8 w-8 rounded-m3-md bg-primary-box/80 text-on-primary-box grid place-items-center shrink-0">
@@ -315,8 +345,8 @@
               <h2 class="text-sm font-display font-bold text-main leading-tight truncate">
                 Nota Comercial
               </h2>
-              <p class="text-[10px] font-mono text-muted uppercase tracking-wider">
-                TICKET #{{ currentTicketNumber }}
+              <p class="text-[11px] text-muted truncate">
+                {{ channelLabel() }} · {{ receiptType() === 'boleta' ? 'Boleta' : 'Nota de venta' }}
               </p>
             </div>
           </div>
@@ -326,29 +356,59 @@
           </span>
         </div>
 
-        <!-- Retail Sales Channel (Tienda / Feria / Envío) -->
-        <m3-button-group
-          class="block w-full"
-          variant="connected"
-          size="xs"
-          ariaLabel="Canal de venta"
-          customClass="pos-full-group"
-          [options]="channelOptions"
-          [value]="[channel()]"
-          (selectionChange)="onChannelChange($event)"
-        />
+        <!-- Unified Light-Weight Tonal Channel + Document Row with Spring Sliding Pill Gliders -->
+        <div class="flex items-center gap-1.5">
+          <div
+            role="radiogroup"
+            aria-label="Canal de venta"
+            class="relative flex-1 grid grid-cols-3 p-0.5 rounded-m3-full bg-surface border border-outline-sub/40"
+          >
+            <span
+              class="pos-seg-glider pos-seg-glider-3"
+              [style.transform]="'translateX(' + (channelIndex() * 100) + '%)'"
+              aria-hidden="true"
+            ></span>
+            @for (opt of channelOptions; track opt.id) {
+              @let active = channel() === opt.id;
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="active"
+                (click)="selectChannel(opt.id)"
+                class="relative z-10 inline-flex items-center justify-center gap-1 h-7 px-1.5 rounded-m3-full text-[11px] font-semibold cursor-pointer transition-colors duration-200 focus-ring-m3"
+                [class]="active ? 'text-on-primary-box' : 'text-muted hover:text-main'"
+              >
+                <span class="material-symbols-rounded text-[14px]" aria-hidden="true">{{ opt.icon }}</span>
+                <span class="truncate">{{ opt.label }}</span>
+              </button>
+            }
+          </div>
 
-        <!-- Receipt Document Type (Nota de Venta / Boleta) -->
-        <m3-button-group
-          class="block w-full"
-          variant="connected"
-          size="xs"
-          ariaLabel="Tipo de comprobante"
-          customClass="pos-full-group"
-          [options]="receiptOptions"
-          [value]="[receiptType()]"
-          (selectionChange)="onReceiptTypeChange($event)"
-        />
+          <div
+            role="radiogroup"
+            aria-label="Tipo de comprobante"
+            class="relative shrink-0 grid grid-cols-2 p-0.5 rounded-m3-full bg-surface border border-outline-sub/40 min-w-[116px]"
+          >
+            <span
+              class="pos-seg-glider pos-seg-glider-2"
+              [style.transform]="'translateX(' + (receiptIndex() * 100) + '%)'"
+              aria-hidden="true"
+            ></span>
+            @for (doc of receiptOptions; track doc.id) {
+              @let active = receiptType() === doc.id;
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="active"
+                (click)="selectReceiptType(doc.id)"
+                class="relative z-10 inline-flex items-center justify-center h-7 px-2.5 rounded-m3-full text-[11px] font-semibold cursor-pointer transition-colors duration-200 focus-ring-m3"
+                [class]="active ? 'text-on-primary-box' : 'text-muted hover:text-main'"
+              >
+                {{ doc.label }}
+              </button>
+            }
+          </div>
+        </div>
 
         <!-- Compact Client Strip (Clientes Varios + Editar [F4]) -->
         <div class="rounded-m3-lg bg-surface px-3 py-2 flex items-center justify-between gap-2">
@@ -381,7 +441,8 @@
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-m3-full bg-surface-low hover:bg-primary-box/75 hover:text-on-primary-box text-[11px] font-semibold text-main m3-transition-fast cursor-pointer"
             >
               <span class="material-symbols-rounded text-[14px]" aria-hidden="true">edit</span>
-              <span>Editar [F4]</span>
+              <span>Editar</span>
+              <span class="hidden sm:inline">[F4]</span>
             </button>
           </div>
         </div>
@@ -397,7 +458,7 @@
               placeholder="Buscar cliente por nombre o celular..."
               [ngModel]="clientSearchQuery()"
               (ngModelChange)="clientSearchQuery.set($event)"
-              class="w-full h-9 pl-8 pr-3 rounded-m3-md bg-surface text-xs text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+              class="w-full h-9 pl-9 pr-3 rounded-m3-md bg-surface text-xs text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
 
             @if (clientSearchQuery().trim().length > 0) {
@@ -431,16 +492,31 @@
       </div>
 
       <!-- Spacious Cart Items List -->
-      <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2 m3-scrollbar min-h-0">
+      <div class="relative z-0 flex-1 overflow-y-auto px-4 py-3 space-y-2 m3-scrollbar min-h-0">
         @for (item of cart(); track item.product.id + '-' + (item.variant?.id || 'base')) {
-          <div class="flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-m3-lg bg-surface m3-anim-item-in">
+          <div class="flex items-center justify-between gap-2.5 py-2.5 px-2.5 rounded-m3-lg bg-surface m3-anim-item-in">
+            <!-- 4:5 Boutique Garment Thumbnail -->
+            <div class="w-9 h-11 rounded-m3-sm overflow-hidden bg-surface-high shrink-0 grid place-items-center">
+              @if (item.product.image) {
+                <img
+                  [src]="item.product.image"
+                  [alt]="item.product.name"
+                  class="h-full w-full object-cover object-top"
+                />
+              } @else {
+                <span class="material-symbols-rounded text-[18px] text-primary/45" aria-hidden="true">
+                  checkroom
+                </span>
+              }
+            </div>
+
             <div class="min-w-0 flex-1">
               <p class="text-xs sm:text-[13px] font-bold text-main leading-snug truncate">
                 {{ item.product.name }}
               </p>
               <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
                 <span class="text-[11px] text-muted tabular-nums">
-                  S/ {{ item.product.price | number: '1.2-2' }} c/u
+                  S/ {{ item.product.price | number: '1.2-2' }}
                 </span>
                 @if (item.variant) {
                   <span class="px-1.5 py-0.5 rounded-m3-xs bg-primary-box/75 text-on-primary-box text-[10px] font-bold">
@@ -455,8 +531,8 @@
               }
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
-              <div class="inline-flex items-center gap-1 rounded-m3-full bg-surface-low p-0.5">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="inline-flex items-center gap-0.5 rounded-m3-full bg-surface-low p-0.5">
                 <button
                   type="button"
                   (click)="updateQuantity(item.product.id, item.variant?.id, -1)"
@@ -480,7 +556,7 @@
                 </button>
               </div>
 
-              <span class="text-xs sm:text-sm font-display font-bold text-main tabular-nums min-w-[64px] text-right">
+              <span class="text-xs sm:text-sm font-display font-bold text-main tabular-nums min-w-[58px] text-right">
                 S/ {{ item.product.price * item.quantity | number: '1.2-2' }}
               </span>
 
@@ -503,15 +579,16 @@
             <p class="text-xs text-muted max-w-[220px]">
               Selecciona una prenda del catálogo o escanea su código para empezar.
             </p>
-            <m3-button
-              variant="tonal"
-              size="sm"
-              icon="storefront"
-              customClass="lg:hidden mt-1"
-              (action)="onMobileTabChange('catalog')"
-            >
-              Ir al catálogo
-            </m3-button>
+            <div class="lg:hidden mt-1">
+              <m3-button
+                variant="tonal"
+                size="sm"
+                icon="storefront"
+                (action)="onMobileTabChange('catalog')"
+              >
+                Ir al catálogo
+              </m3-button>
+            </div>
           </div>
         }
       </div>
@@ -541,11 +618,11 @@
             </div>
           }
           <div class="flex justify-between text-muted">
-            <span>Subtotal (Base Imponible)</span>
+            <span>Base imponible</span>
             <span class="tabular-nums">S/ {{ subtotal() | number: '1.2-2' }}</span>
           </div>
           <div class="flex justify-between text-muted">
-            <span>IGV (18% Fiscal)</span>
+            <span>{{ taxPercent() > 0 ? 'IGV (' + taxPercent() + '%)' : 'Exonerado (0%)' }}</span>
             <span class="tabular-nums">S/ {{ tax() | number: '1.2-2' }}</span>
           </div>
           <div class="flex justify-between items-baseline pt-1.5">
@@ -654,6 +731,17 @@
   [errorMessage]="newClientError()"
   (saved)="saveNewClient($event)"
   (closed)="showNewClientModal.set(false)"
+/>
+
+<app-pos-quick-product-modal
+  [isOpen]="showQuickProductModal()"
+  [initialQuery]="searchQuery()"
+  [categories]="categories()"
+  [isSaving]="isSavingQuickProduct()"
+  [errorMessage]="quickProductError()"
+  [viewTransitionName]="activeVt() === 'pos-quick-product-transform' && showQuickProductModal() ? 'pos-quick-product-transform' : null"
+  (saved)="saveQuickProduct($event)"
+  (closed)="closeQuickProductModal()"
 />
 
 <m3-dialog

@@ -90,23 +90,16 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
       (closeRequested)="onDismissRequested()"
     >
       <!-- ════════════════════════════════════════════════════════════
-           PHASE 1 & 2: LIVING LOGIN AURORA BANNER (Frozen during processing)
+           PHASE 1 & 2: SOLID M3 EXPRESSIVE TONAL BANNER (Frozen during processing)
            ════════════════════════════════════════════════════════════ -->
       @if (phase() !== 'completed') {
         <div class="space-y-3.5">
-          <!-- Living Monochromatic OKLCH Tonal Aurora Banner -->
+          <!-- Crisp Solid M3 Expressive Tonal Summary Card -->
           <div
-            class="m3-aurora-glow pos-aurora-surface rounded-m3-xl p-4 flex items-center justify-between gap-3"
-            [class.pos-aurora-turbo]="phase() === 'processing'"
+            class="rounded-m3-xl bg-primary-box/45 border border-primary/15 p-4 flex items-center justify-between gap-3"
           >
-            <div class="m3-aurora-layer" aria-hidden="true">
-              <span class="m3-aurora-orb m3-aurora-orb-1"></span>
-              <span class="m3-aurora-orb m3-aurora-orb-2"></span>
-              <span class="m3-aurora-orb m3-aurora-orb-3"></span>
-            </div>
-
-            <div class="min-w-0 relative z-10">
-              <p class="text-[10px] font-bold uppercase tracking-[0.09em] text-muted">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold text-muted">
                 Monto a liquidar
               </p>
               <p class="text-3xl font-display font-bold text-primary tabular-nums leading-tight mt-0.5">
@@ -119,15 +112,15 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
               }
             </div>
 
-            <div class="text-right shrink-0 space-y-0.5 relative z-10">
+            <div class="text-right shrink-0 space-y-0.5">
               <p class="text-xs font-bold text-main truncate max-w-[148px]">
                 {{ displayClientName() }}
               </p>
-              <p class="text-[11px] text-muted font-mono tabular-nums">
+              <p class="text-[11px] text-muted tabular-nums">
                 {{ displayClientPhone() }}
               </p>
-              <p class="text-[10px] font-bold uppercase tracking-wider text-primary">
-                CANAL: {{ displayChannelLabel() }}
+              <p class="text-[11px] font-semibold text-primary">
+                {{ displayChannelLabel() }}
               </p>
             </div>
           </div>
@@ -185,6 +178,7 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
                           inputmode="decimal"
                           [value]="cashReceived() > 0 ? cashReceived() : ''"
                           (input)="onCashInput($any($event.target).value)"
+                          (keydown.enter)="onConfirm()"
                           [placeholder]="total() | number: '1.2-2'"
                           class="w-full bg-transparent text-base font-display font-bold text-main tabular-nums focus:outline-none mt-1"
                         />
@@ -192,7 +186,7 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5">
-                      @for (bill of smartCashBills(); track bill) {
+                      @for (bill of smartCashBills(); track $index) {
                         <button
                           type="button"
                           (click)="billSelected.emit(bill)"
@@ -303,16 +297,10 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
             </div>
           }
 
-          <!-- PHASE 2: TURBO MONOCHROMATIC AURORA PROCESSING -->
+          <!-- PHASE 2: SOLID M3 PROCESSING STATE -->
           @if (phase() === 'processing') {
-            <div class="m3-aurora-glow pos-aurora-surface pos-aurora-turbo rounded-m3-xl px-5 py-7 min-h-[246px] flex flex-col items-center justify-center text-center gap-3 pos-soft-fade">
-              <div class="m3-aurora-layer" aria-hidden="true">
-                <span class="m3-aurora-orb m3-aurora-orb-1"></span>
-                <span class="m3-aurora-orb m3-aurora-orb-2"></span>
-                <span class="m3-aurora-orb m3-aurora-orb-3"></span>
-              </div>
-
-              <div class="relative z-10 flex flex-col items-center gap-3">
+            <div class="rounded-m3-xl bg-surface-low border border-outline-sub/45 px-5 py-7 min-h-[246px] flex flex-col items-center justify-center text-center gap-3 pos-soft-fade">
+              <div class="flex flex-col items-center gap-3">
                 <m3-loading-indicator
                   size="lg"
                   color="primary"
@@ -323,10 +311,10 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
                     Procesando cobro y actualizando stock
                   </p>
                   <p class="text-xs text-muted max-w-[280px]">
-                    Registrando {{ documentLabel() }} y sincronizando el Dashboard en tiempo real...
+                    Registrando {{ documentLabel() }} y sincronizando en tiempo real...
                   </p>
                 </div>
-                <span class="px-3 py-1 rounded-m3-full bg-surface/90 text-xs font-bold text-main tabular-nums shadow-xs">
+                <span class="px-3 py-1 rounded-m3-full bg-surface text-xs font-bold text-main tabular-nums border border-outline-sub/40">
                   {{ displayPaymentLabel() }} · S/ {{ displayTotal() | number: '1.2-2' }}
                 </span>
               </div>
@@ -336,20 +324,14 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
       }
 
       <!-- ════════════════════════════════════════════════════════════
-           PHASE 3: MODERN BOUTIQUE RECEIPT (Same 440px visual language)
+           PHASE 3: MODERN BOUTIQUE RECEIPT (Solid M3 Expressive)
            ════════════════════════════════════════════════════════════ -->
       @if (phase() === 'completed' && completedSale(); as receipt) {
-        <div class="space-y-3.5 text-main pos-soft-fade">
-          <!-- Celebration Hero Banner (Same Monochromatic Tonal Aurora Language) -->
-          <div class="m3-aurora-glow pos-aurora-surface rounded-m3-xl p-4 text-center space-y-1.5">
-            <div class="m3-aurora-layer" aria-hidden="true">
-              <span class="m3-aurora-orb m3-aurora-orb-1"></span>
-              <span class="m3-aurora-orb m3-aurora-orb-2"></span>
-              <span class="m3-aurora-orb m3-aurora-orb-3"></span>
-            </div>
-
-            <div class="relative z-10 flex flex-col items-center">
-              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-m3-full bg-success-box/90 text-on-success-box text-[11px] font-bold uppercase tracking-wider">
+        <div class="space-y-3 text-main pos-soft-fade">
+          <!-- Solid M3 Expressive Success Banner -->
+          <div class="rounded-m3-xl bg-success-box/40 border border-success/20 p-4 text-center space-y-1.5">
+            <div class="flex flex-col items-center">
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-m3-full bg-success-box text-on-success-box text-[11px] font-bold tracking-wide">
                 <span class="material-symbols-rounded text-[15px]" aria-hidden="true">check_circle</span>
                 <span>Venta completada</span>
               </div>
@@ -357,11 +339,11 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
                 S/ {{ receipt.total | number: '1.2-2' }}
               </p>
               <div class="flex flex-wrap items-center justify-center gap-1.5 mt-2">
-                <span class="px-2.5 py-0.5 rounded-m3-full bg-surface/90 text-[11px] font-bold text-main">
+                <span class="px-2.5 py-0.5 rounded-m3-full bg-surface text-[11px] font-bold text-main border border-outline-sub/40">
                   {{ receipt.paymentLabel }}
                 </span>
                 @if (receipt.changeDue > 0) {
-                  <span class="px-2.5 py-0.5 rounded-m3-full bg-success-box/90 text-on-success-box text-[11px] font-bold tabular-nums">
+                  <span class="px-2.5 py-0.5 rounded-m3-full bg-success-box text-on-success-box text-[11px] font-bold tabular-nums">
                     Vuelto S/ {{ receipt.changeDue | number: '1.2-2' }}
                   </span>
                 }
@@ -390,6 +372,9 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
                   </p>
                   <p class="text-[10px] text-muted truncate">
                     RUC {{ settingsService.config()?.ruc || '20123456789' }}
+                    @if (settingsService.config()?.phone) {
+                      <span> · {{ settingsService.config()?.phone }}</span>
+                    }
                   </p>
                 </div>
               </div>
@@ -404,14 +389,19 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
               </div>
             </div>
 
-            <div class="px-4 py-2 bg-surface-low/60 flex flex-wrap items-center justify-between gap-2 text-[11px] border-b border-outline-sub/40">
-              <span class="inline-flex items-center gap-1.5 font-semibold text-main truncate max-w-[190px]">
+            <div class="px-4 py-2 bg-surface-low/60 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] border-b border-outline-sub/40">
+              <span class="inline-flex items-center gap-1.5 font-semibold text-main truncate max-w-[185px]">
                 <span class="material-symbols-rounded text-[15px] text-primary" aria-hidden="true">person</span>
                 <span class="truncate">{{ receipt.clientName }}</span>
               </span>
               <span class="text-muted tabular-nums">
                 {{ receipt.channelLabel }} · {{ receipt.createdAt | date: 'dd/MM HH:mm' }}
               </span>
+              @if (receipt.cashierName) {
+                <span class="w-full text-[10px] text-muted">
+                  Atendió: <strong class="font-semibold text-main">{{ receipt.cashierName }}</strong>
+                </span>
+              }
             </div>
 
             <div class="px-4 py-2.5 space-y-2 max-h-36 overflow-y-auto m3-scrollbar">
@@ -450,26 +440,36 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
                 <span class="tabular-nums">S/ {{ receipt.subtotal | number: '1.2-2' }}</span>
               </div>
               <div class="flex justify-between text-muted">
-                <span>IGV ({{ taxPercent() }}%)</span>
+                <span>{{ taxPercent() > 0 ? 'IGV (' + taxPercent() + '%)' : 'Exonerado (0%)' }}</span>
                 <span class="tabular-nums">S/ {{ receipt.tax | number: '1.2-2' }}</span>
               </div>
-              <div class="flex justify-between text-xs font-bold text-main pt-1">
+              <div class="flex justify-between text-xs font-bold text-main pt-1 border-t border-outline-sub/35">
+                <span>Total</span>
+                <span class="tabular-nums">S/ {{ receipt.total | number: '1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-muted">
                 <span>Recibido ({{ receipt.paymentLabel }})</span>
                 <span class="tabular-nums">S/ {{ receipt.amountPaid | number: '1.2-2' }}</span>
               </div>
+              @if (receipt.changeDue > 0) {
+                <div class="flex justify-between text-success font-semibold">
+                  <span>Vuelto</span>
+                  <span class="tabular-nums">S/ {{ receipt.changeDue | number: '1.2-2' }}</span>
+                </div>
+              }
             </div>
 
             @if (qrCode()) {
-              <div class="px-4 py-2.5 bg-surface-low/60 border-t border-outline-sub/40 flex items-center justify-between gap-3">
-                <div class="min-w-0">
+              <div class="px-4 py-2.5 bg-surface-low/60 border-t border-outline-sub/40 flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1 space-y-0.5">
                   <p class="text-[10px] font-bold uppercase tracking-wider text-muted">
                     Comprobante verificado
                   </p>
-                  <p class="text-[11px] text-muted truncate">
+                  <p class="text-[11px] text-muted leading-snug">
                     {{ settingsService.config()?.address || 'Jr. La Moda 123, Huancayo' }}
                   </p>
                   @if (settingsService.config()?.ticketFooterMessage) {
-                    <p class="text-[10px] text-muted/85 truncate mt-0.5">
+                    <p class="text-[10px] text-muted/90 leading-snug break-words pt-0.5">
                       {{ settingsService.config()?.ticketFooterMessage }}
                     </p>
                   }
@@ -480,6 +480,30 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
               </div>
             }
           </div>
+
+          <!-- Inline Quick WhatsApp Phone Strip for Walk-in Customers -->
+          @if (showQuickWhatsAppInput()) {
+            <div class="rounded-m3-lg bg-surface-low border border-outline-sub/55 p-2.5 flex items-center gap-2 pos-soft-fade">
+              <span class="material-symbols-rounded text-[18px] text-primary shrink-0" aria-hidden="true">chat</span>
+              <input
+                type="tel"
+                inputmode="tel"
+                placeholder="Celular del cliente (opcional)"
+                [ngModel]="quickWhatsAppPhone()"
+                (ngModelChange)="quickWhatsAppPhone.set($event)"
+                (keydown.enter)="sendReceiptWhatsApp(quickWhatsAppPhone())"
+                aria-label="Número de WhatsApp del cliente"
+                class="flex-1 min-w-0 bg-transparent text-xs font-medium text-main placeholder:text-muted focus:outline-none tabular-nums"
+              />
+              <button
+                type="button"
+                (click)="sendReceiptWhatsApp(quickWhatsAppPhone())"
+                class="px-3 py-1 rounded-m3-full bg-primary text-on-primary text-[11px] font-bold cursor-pointer hover:opacity-95 m3-transition-fast shrink-0"
+              >
+                Enviar
+              </button>
+            </div>
+          }
         </div>
       }
 
@@ -510,11 +534,9 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
           <m3-button variant="tonal" size="sm" icon="print" (action)="printReceipt()">
             Imprimir
           </m3-button>
-          @if (completedSale()?.clientPhone) {
-            <m3-button variant="tonal" size="sm" icon="chat" (action)="sendReceiptWhatsApp()">
-              WhatsApp
-            </m3-button>
-          }
+          <m3-button variant="tonal" size="sm" icon="chat" (action)="onWhatsAppAction()">
+            WhatsApp
+          </m3-button>
           <m3-button variant="filled" size="sm" icon="shopping_cart" [morph]="true" (action)="onNewSale()">
             Nueva venta
           </m3-button>
@@ -556,53 +578,6 @@ const DIGITAL_PAYMENT_DESCRIPTIONS: Record<Exclude<QuickPaymentMethod, 'cash'>, 
         animation: posSoftFade var(--md-sys-motion-duration-short4, 200ms)
           var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) both;
       }
-
-      /* Monochromatic OKLCH Tonal Aurora (Single --seed-hue with light/mid/deep tonal variants) */
-      .pos-aurora-surface {
-        background-color: var(--md-sys-color-surface-container-low);
-        background-image: linear-gradient(
-          135deg,
-          color-mix(in oklch, var(--md-sys-color-primary-container) 78%, var(--md-sys-color-surface)) 0%,
-          color-mix(in oklch, var(--md-sys-color-primary-container) 42%, var(--md-sys-color-surface-container-low)) 55%,
-          color-mix(in oklch, var(--md-sys-color-primary-container) 68%, var(--md-sys-color-surface-container)) 100%
-        );
-        --m3-aurora-opacity-low: 0.62;
-        --m3-aurora-opacity-high: 0.90;
-      }
-
-      .pos-aurora-surface .m3-aurora-layer {
-        filter: saturate(1.1);
-      }
-
-      .pos-aurora-surface .m3-aurora-orb-1 {
-        --m3-orb-color: oklch(68% 0.17 var(--seed-hue) / 0.42);
-      }
-
-      .pos-aurora-surface .m3-aurora-orb-2 {
-        --m3-orb-color: oklch(80% 0.12 var(--seed-hue) / 0.36);
-      }
-
-      .pos-aurora-surface .m3-aurora-orb-3 {
-        --m3-orb-color: oklch(54% 0.15 var(--seed-hue) / 0.28);
-      }
-
-      /* Turbo Aurora Speed during payment processing */
-      .pos-aurora-turbo {
-        --m3-aurora-opacity-low: 0.78;
-        --m3-aurora-opacity-high: 0.98;
-      }
-
-      .pos-aurora-turbo .m3-aurora-orb-1 {
-        animation-duration: 2.1s !important;
-      }
-
-      .pos-aurora-turbo .m3-aurora-orb-2 {
-        animation-duration: 2.6s !important;
-      }
-
-      .pos-aurora-turbo .m3-aurora-orb-3 {
-        animation-duration: 3.1s !important;
-      }
     `,
   ],
 })
@@ -637,6 +612,8 @@ export class PosCheckoutDialogComponent {
   readonly paymentOptions = PAYMENT_GROUP_OPTIONS;
   readonly qrCode = signal<string>('');
   readonly copiedWalletPhone = signal<boolean>(false);
+  readonly showQuickWhatsAppInput = signal<boolean>(false);
+  readonly quickWhatsAppPhone = signal<string>('');
   private readonly frozenSnapshot = signal<ProcessingSnapshot | null>(null);
   private lastAutoPrintedSaleNumber: string | null = null;
 
@@ -731,6 +708,8 @@ export class PosCheckoutDialogComponent {
       const currentPhase = this.phase();
       if (currentPhase === 'payment') {
         this.frozenSnapshot.set(null);
+        this.showQuickWhatsAppInput.set(false);
+        this.quickWhatsAppPhone.set('');
       }
       const receipt = this.completedSale();
       if (currentPhase === 'completed' && receipt) {
@@ -819,6 +798,7 @@ export class PosCheckoutDialogComponent {
         clientName: receipt.clientName,
         clientPhone: receipt.clientPhone || undefined,
         channelLabel: receipt.channelLabel,
+        cashierName: receipt.cashierName || undefined,
         items: receipt.items.map((item) => ({
           name: item.product.name,
           quantity: item.quantity,
@@ -841,9 +821,19 @@ export class PosCheckoutDialogComponent {
     );
   }
 
-  sendReceiptWhatsApp(): void {
+  onWhatsAppAction(): void {
     const receipt = this.completedSale();
-    if (!receipt?.clientPhone) return;
+    if (!receipt) return;
+    if (receipt.clientPhone) {
+      this.sendReceiptWhatsApp(receipt.clientPhone);
+    } else {
+      this.showQuickWhatsAppInput.update((open) => !open);
+    }
+  }
+
+  sendReceiptWhatsApp(overridePhone?: string): void {
+    const receipt = this.completedSale();
+    if (!receipt) return;
 
     const businessName = this.settingsService.config()?.businessName || 'DENRAF';
     const address = this.settingsService.config()?.address || 'Jr. La Moda 123, Huancayo';
@@ -876,8 +866,12 @@ export class PosCheckoutDialogComponent {
     }
     message += `\n_${address}_`;
 
-    const cleanPhone = receipt.clientPhone.replace(/\D/g, '');
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
+    const rawPhone = (overridePhone ?? receipt.clientPhone ?? '').replace(/\D/g, '');
+    const waUrl = rawPhone
+      ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank');
+    this.showQuickWhatsAppInput.set(false);
     this.whatsappSent.emit();
   }
 

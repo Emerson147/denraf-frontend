@@ -31,32 +31,46 @@ function createMemoryStorage(): Storage {
 
 class InMemorySalesPort extends SalesPort {
   createdRequests: VentaRequest[] = [];
+  nextResponseOverride: Partial<VentaResponse> | null = null;
   async fetchAllByFilter(): Promise<SaleDto[]> {
     return [];
   }
   async create(request: VentaRequest): Promise<VentaResponse> {
     this.createdRequests.push(request);
+    const override = this.nextResponseOverride;
+    this.nextResponseOverride = null;
     return {
       id: 'sale-1',
       saleNumber: 'VENTA-0001',
       total: 118,
       subtotal: 100,
-      discount: 0,
-      tax: 18,
+      discount: request.discount ?? 0,
+      tax: request.tax ?? 18,
       paymentMethod: request.paymentMethod,
       status: 'completed',
       createdAt: new Date().toISOString(),
+      ...override,
     };
   }
   async cancel(): Promise<void> {}
 }
 
 class InMemoryProductPort extends ProductPort {
+  createdProducts: Product[] = [];
   async fetchAll(): Promise<Product[]> {
     return [];
   }
   async create(product: Product): Promise<Product> {
-    return product;
+    const saved: Product = {
+      ...product,
+      id: `prod-db-${this.createdProducts.length + 1}`,
+      variants: product.variants?.map((v, idx) => ({
+        ...v,
+        id: `var-db-${this.createdProducts.length + 1}-${idx + 1}`,
+      })),
+    };
+    this.createdProducts.push(saved);
+    return saved;
   }
   async update(): Promise<void> {}
   async remove(): Promise<void> {}
@@ -287,16 +301,60 @@ describe('PosFacade (Hexagonal integration with in-memory ports)', () => {
     expect(facade.total()).toBe(180);
     expect(facade.subtotal() + facade.tax()).toBeCloseTo(180, 2);
 
+    salesPort.nextResponseOverride = {
+      saleNumber: 'VENTA-0099',
+      subtotal: 200, // Backend Venta.subtotal is gross IGV-inclusive before discount
+      tax: 27.46,
+      discount: 20,
+      total: 180,
+    };
+
     facade.setQuickPayment('cash');
     facade.setCashReceived(200);
     await facade.finalizeCheckout();
 
     expect(salesPort.createdRequests[0].discount).toBe(20);
     expect(salesPort.createdRequests[0].notes).toContain('Empaque regalo');
-    expect(facade.lastCompletedSale()?.saleNumber).toBe('VENTA-0001');
+    expect(facade.lastCompletedSale()?.saleNumber).toBe('VENTA-0099');
+    expect(facade.lastCompletedSale()?.grossTotal).toBe(200);
+    expect(facade.lastCompletedSale()?.subtotal).toBe(152.54); // Op. Gravada = 180 - 27.46
+    expect(facade.lastCompletedSale()?.tax).toBe(27.46);
+    expect(facade.lastCompletedSale()?.total).toBe(180);
+    expect(facade.lastCompletedSale()?.cashierName).toBe('Emerson');
     expect(facade.lastCompletedSale()?.documentType).toBe('boleta');
     expect(facade.lastCompletedSale()?.channelLabel).toBe('Envío');
     expect(facade.lastCompletedSale()?.changeDue).toBe(20);
     expect(facade.discountPercent()).toBe(0);
+  });
+
+  it('registers a quick product on the fly (venta en caliente) and adds it immediately to the cart', async () => {
+    authService.currentUser.set({
+      token: 'opaque-token',
+      id: 'admin-uuid-1',
+      email: 'admin@denraf.com',
+      nombre: 'Emerson',
+      rol: 'ADMIN',
+      expiresIn: 3600,
+    });
+    expect(facade.canCreateQuickProduct()).toBe(true);
+
+    facade.searchQuery.set('Polera Nueva');
+    const created = await facade.registerQuickProduct({
+      name: 'Polera Nueva',
+      category: 'Poleras',
+      price: 95,
+      stock: 4,
+      cost: 0,
+      size: 'L',
+      color: 'Negro',
+    });
+
+    expect(created.id).toBe('prod-db-1');
+    expect(created.variants?.[0].id).toBe('var-db-1-1');
+    expect(facade.searchQuery()).toBe('');
+    expect(facade.cart()).toHaveLength(1);
+    expect(facade.cart()[0].product.id).toBe('prod-db-1');
+    expect(facade.cart()[0].variant?.id).toBe('var-db-1-1');
+    expect(facade.total()).toBe(95);
   });
 });

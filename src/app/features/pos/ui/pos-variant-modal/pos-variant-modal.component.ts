@@ -102,8 +102,13 @@ export function compareGarmentSizes(a: string, b: string): number {
               />
               <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/25 pointer-events-none"></div>
             } @else {
-              <div class="absolute inset-0 hero-mesh-m3 grid place-items-center">
-                <span class="material-symbols-rounded text-[56px] text-primary/40" aria-hidden="true">
+              <div class="absolute inset-0 hero-mesh-m3 m3-aurora-glow grid place-items-center">
+                <div class="m3-aurora-layer" aria-hidden="true">
+                  <span class="m3-aurora-orb m3-aurora-orb-1"></span>
+                  <span class="m3-aurora-orb m3-aurora-orb-2"></span>
+                  <span class="m3-aurora-orb m3-aurora-orb-3"></span>
+                </div>
+                <span class="material-symbols-rounded text-[56px] text-primary/45" aria-hidden="true">
                   checkroom
                 </span>
               </div>

@@ -19,6 +19,7 @@ export interface ThermalReceiptData {
   readonly clientName: string;
   readonly clientPhone?: string;
   readonly channelLabel: string;
+  readonly cashierName?: string;
   readonly items: readonly ThermalReceiptItem[];
   readonly discountAmount?: number;
   readonly discountLabel?: string;
@@ -173,7 +174,7 @@ export function printThermalReceipt(receipt: ThermalReceiptData, onAfterInvoke?:
     ${statusBlock}
   </div>
   <div class="divider"></div>
-  <div class="row"><span>Fecha: ${escapeHtml(dateStr)}</span><span>Caja: 01</span></div>
+  <div class="row"><span>Fecha: ${escapeHtml(dateStr)}</span><span>${receipt.cashierName ? 'Atendió: ' + escapeHtml(receipt.cashierName) : 'Caja: 01'}</span></div>
   <div class="row"><span>Cliente: ${escapeHtml(receipt.clientName)}</span><span>Canal: ${escapeHtml(receipt.channelLabel)}</span></div>
   ${receipt.clientPhone ? `<div class="muted">Tel: ${escapeHtml(receipt.clientPhone)}</div>` : ''}
   <div class="divider"></div>

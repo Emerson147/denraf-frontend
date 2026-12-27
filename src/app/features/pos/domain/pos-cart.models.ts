@@ -15,6 +15,7 @@ export interface CompletedSaleReceipt {
   readonly createdAt: Date;
   readonly documentType: ReceiptDocumentType;
   readonly channelLabel: string;
+  readonly cashierName?: string;
   readonly clientName: string;
   readonly clientPhone: string;
   readonly items: readonly CartItem[];

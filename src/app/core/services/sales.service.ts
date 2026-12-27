@@ -8,6 +8,7 @@ import { GamificationService } from './gamification.service';
 import { BackendAuthService } from './backend-auth.service';
 import { SettingsService } from './settings.service';
 import { DashboardService } from './dashboard.service';
+import { NotificationService } from './notification.service';
 import { SalesPort } from '../../features/sales/domain/sales.port';
 import { SaleDto, SalesFilter } from '../../features/sales/domain/sales.models';
 import {
@@ -45,6 +46,7 @@ export class SalesService {
   private authService = inject(BackendAuthService);
   private settingsService = inject(SettingsService);
   private dashboardService = inject(DashboardService);
+  private notificationService = inject(NotificationService, { optional: true });
   private destroyRef = inject(DestroyRef);
 
   // Estado reactivo: dataset completo sin filtro de periodo (para analítica) y dataset filtrado actual
@@ -126,6 +128,18 @@ export class SalesService {
       } catch {
         this.syncChannel = null;
       }
+    }
+
+    if (this.notificationService?.latestRealtimeEvent) {
+      effect(() => {
+        const event = this.notificationService!.latestRealtimeEvent();
+        if (!event || event.category !== 'sales') return;
+        untracked(() => {
+          if (this.authService.isAuthenticated() && !this.isLoading()) {
+            this.forceSync().catch(() => {});
+          }
+        });
+      });
     }
   }
 
@@ -282,7 +296,10 @@ export class SalesService {
     return Array.from(itemMap.values()).sort((a, b) => b.quantity - a.quantity);
   });
 
-  async createVenta(request: VentaRequest): Promise<VentaResponse> {
+  async createVenta(
+    request: VentaRequest,
+    options?: { silentToast?: boolean }
+  ): Promise<VentaResponse> {
     this.isLoading.set(true);
     try {
       const rawResponse = await this.salesPort.create(request);
@@ -291,11 +308,13 @@ export class SalesService {
         .forceSync()
         .catch((err) => console.error('Error auto-sync tras venta:', err));
 
-      this.checkAndNotify({
-        ...rawResponse,
-        date: rawResponse.createdAt,
-        saleType: 'tienda',
-      } as unknown as Sale);
+      if (!options?.silentToast) {
+        this.checkAndNotify({
+          ...rawResponse,
+          date: rawResponse.createdAt,
+          saleType: 'tienda',
+        } as unknown as Sale);
+      }
 
       this.forceSync().catch((err) => console.error('Error auto-sync ventas:', err));
       this.gamificationService.loadData();
@@ -304,7 +323,9 @@ export class SalesService {
       return rawResponse;
     } catch (error) {
       console.error('Error registrando venta HTTP en backend:', error);
-      this.toastService.error('Error registrando venta HTTP en backend');
+      if (!options?.silentToast) {
+        this.toastService.error('Error registrando venta HTTP en backend');
+      }
       throw error;
     } finally {
       this.isLoading.set(false);

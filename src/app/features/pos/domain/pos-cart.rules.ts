@@ -122,6 +122,10 @@ export function resolvePaymentMethodType(label: string): Sale['paymentMethod'] {
   return 'cash';
 }
 
+export function isSellableProduct(product: Product): boolean {
+  return product.status !== 'archived';
+}
+
 /**
  * Finds a product (and matching variant if applicable) by scanned barcode or exact product ID.
  */
@@ -129,15 +133,21 @@ export function findProductByBarcode(
   products: readonly Product[],
   rawCode: string
 ): BarcodeMatch | null {
-  const code = rawCode.trim();
+  const code = rawCode.trim().toLowerCase();
   if (!code) return null;
 
   for (const product of products) {
-    const matchedVariant = product.variants?.find((v) => v.barcode === code);
+    if (!isSellableProduct(product)) continue;
+    const matchedVariant = product.variants?.find(
+      (v) => v.barcode?.trim().toLowerCase() === code
+    );
     if (matchedVariant) {
       return { product, variant: matchedVariant };
     }
-    if (product.barcode === code || product.id === code) {
+    if (
+      product.barcode?.trim().toLowerCase() === code ||
+      product.id.trim().toLowerCase() === code
+    ) {
       return { product };
     }
   }
@@ -145,7 +155,8 @@ export function findProductByBarcode(
 }
 
 /**
- * Filters POS catalog by category and search query, capping unfiltered initial view for responsiveness.
+ * Filters POS catalog by active status, category, and search query (including product & variant barcodes),
+ * ordering available garments ahead of sold-out items and capping unfiltered initial view for responsiveness.
  */
 export function filterPosProducts(
   products: readonly Product[],
@@ -153,7 +164,7 @@ export function filterPosProducts(
   rawQuery: string,
   initialCap: number = 50
 ): Product[] {
-  let result = products;
+  let result = products.filter(isSellableProduct);
 
   if (category) {
     result = result.filter((p) => p.category === category);
@@ -166,11 +177,18 @@ export function filterPosProducts(
         p.name.toLowerCase().includes(query) ||
         p.category.toLowerCase().includes(query) ||
         p.brand?.toLowerCase().includes(query) ||
+        p.barcode?.toLowerCase().includes(query) ||
         p.id.toLowerCase().includes(query) ||
         p.variants?.some((v) => v.barcode?.toLowerCase().includes(query))
     );
   }
 
+  const sorted = [...result].sort((a, b) => {
+    const aAvail = a.stock > 0 ? 0 : 1;
+    const bAvail = b.stock > 0 ? 0 : 1;
+    return aAvail - bAvail;
+  });
+
   const hasFilters = Boolean(query || category);
-  return hasFilters ? [...result] : result.slice(0, initialCap);
+  return hasFilters ? sorted : sorted.slice(0, initialCap);
 }

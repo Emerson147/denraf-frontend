@@ -45,6 +45,7 @@ export interface ParsedSaleMetadata {
   readonly documentLabel?: string;
   readonly amountPaid?: number;
   readonly changeDue?: number;
+  readonly cancellationReason?: string;
   readonly cleanNote: string;
 }
 
@@ -131,9 +132,16 @@ export function parseSaleNotesMetadata(
   let documentLabel: string | undefined;
   let amountPaid: number | undefined;
   let changeDue: number | undefined;
+  let cancellationReason: string | undefined;
   const remainingNotes: string[] = [];
 
   for (const seg of segments) {
+    const cancelMatch = /^anulaci[oó]n\s*:\s*(.+)$/i.exec(seg);
+    if (cancelMatch) {
+      cancellationReason = cancelMatch[1].trim();
+      continue;
+    }
+
     const channelMatch = /^canal\s*:\s*(.+)$/i.exec(seg);
     if (channelMatch) {
       parsedChannelLabel = channelMatch[1].trim();
@@ -193,6 +201,7 @@ export function parseSaleNotesMetadata(
     documentLabel,
     amountPaid,
     changeDue,
+    cancellationReason,
     cleanNote: remainingNotes.join(' · '),
   };
 }

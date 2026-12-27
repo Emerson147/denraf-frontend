@@ -33,6 +33,8 @@ export interface SaleDto {
   id: string;
   saleNumber: string;
   createdAt?: string;
+  subtotal?: number;
+  tax?: number;
   total?: number;
   discount?: number;
   paymentMethod?: string;

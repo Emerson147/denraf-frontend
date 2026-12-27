@@ -1,77 +1,49 @@
 <div class="w-full p-3.5 sm:p-6 lg:p-7 pb-24 lg:pb-7 space-y-5">
   <!-- Compact M3 Expressive Header + Contextual Persistence Controls -->
   <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-    <app-ui-page-header
-      [compact]="true"
-      title="Ajustes"
-      [subtitle]="headerSubtitle()"
-      materialIcon="tune"
-    />
+    <app-ui-page-header [compact]="true" title="Ajustes" [subtitle]="headerSubtitle()" materialIcon="tune" />
 
     <div class="flex flex-wrap items-center gap-2">
       @if (isPersistentTab()) {
-        @if (hasUnsavedChanges()) {
-          <span class="dirty-pill" role="status">
-            <span class="status-dot"></span>
-            Cambios sin guardar
-          </span>
+      @if (hasUnsavedChanges()) {
+      <span class="dirty-pill" role="status">
+        <span class="status-dot"></span>
+        Cambios sin guardar
+      </span>
 
-          <m3-button
-            variant="text"
-            size="sm"
-            [disabled]="isSaving()"
-            (action)="discardChanges()"
-          >
-            Descartar
-          </m3-button>
+      <m3-button variant="text" size="sm" [disabled]="isSaving()" (action)="discardChanges()">
+        Descartar
+      </m3-button>
 
-          <m3-button
-            variant="filled"
-            size="sm"
-            icon="check"
-            [loading]="isSaving()"
-            (action)="saveSettings()"
-          >
-            Guardar cambios
-          </m3-button>
-        } @else {
-          <span class="synced-pill">
-            <span class="status-dot"></span>
-            Sincronizado
-          </span>
-
-          <m3-button
-            variant="tonal"
-            size="sm"
-            icon="refresh"
-            [iconOnly]="true"
-            [loading]="isReloading()"
-            ariaLabel="Recargar ajustes"
-            (action)="reloadFromServer()"
-          />
-        }
+      <m3-button variant="filled" size="sm" icon="check" [loading]="isSaving()" (action)="saveSettings()">
+        Guardar cambios
+      </m3-button>
       } @else {
-        <span class="synced-pill">
-          <span class="material-symbols-rounded text-[15px]">bolt</span>
-          Aplicación inmediata
-        </span>
+      <span class="synced-pill">
+        <span class="status-dot"></span>
+        Sincronizado
+      </span>
+
+      <m3-button variant="tonal" size="sm" icon="refresh" [iconOnly]="true" [loading]="isReloading()"
+        ariaLabel="Recargar ajustes" (action)="reloadFromServer()" />
+      }
+      } @else {
+      <span class="synced-pill">
+        <span class="material-symbols-rounded text-[15px]">bolt</span>
+        Aplicación inmediata
+      </span>
       }
     </div>
   </header>
 
   <!-- 2 Balanced Tabs (Zero overlap on mobile 375-443px, Zero sparse tabs on desktop) -->
-  <m3-tabs
-    variant="secondary"
-    [tabs]="tabs"
-    [value]="activeTab()"
-    (tabChange)="onTabChange($event)"
-  />
+  <m3-tabs variant="secondary" [tabs]="tabs" [value]="activeTab()" (tabChange)="onTabChange($event)" />
 
   @if (saveError()) {
-    <div role="alert" class="error-banner">
-      <span class="material-symbols-rounded text-[18px]">error</span>
-      <span>{{ saveError() }}</span>
-    </div>
+  <div role="alert" class="error-banner">
+    <span class="material-symbols-rounded text-[18px]">error</span>
+    <span>{{ saveError() }}</span>
+  </div>
   }
 
   <!-- Stage Wrapper for Smooth View Transitions -->
@@ -80,504 +52,380 @@
     <!-- TAB 1: TIENDA Y CAJA (FULL-HEIGHT BALANCED 7/5 WORKSPACE)          -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
     @if (activeTab() === 'business') {
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <!-- LEFT COLUMN (7/12): Identity + Branding + Yape/Plin QR Wallets -->
-        <div class="xl:col-span-7 space-y-5">
-          <!-- Business Identity -->
-          <section class="settings-card space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-sm font-display font-bold text-main">Identidad de la tienda</h2>
-                <p class="text-xs text-muted mt-0.5">
-                  Aparece automáticamente en tickets térmicos, comprobantes POS y reportes.
-                </p>
-              </div>
-              <span class="preview-chip">Soles (PEN · S/)</span>
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <!-- LEFT COLUMN (7/12): Identity + Branding + Yape/Plin QR Wallets -->
+      <div class="xl:col-span-7 space-y-5">
+        <!-- Business Identity -->
+        <section class="settings-card space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-display font-bold text-main">Identidad de la tienda</h2>
+              <p class="text-xs text-muted mt-0.5">
+                Aparece automáticamente en tickets térmicos, comprobantes POS y reportes.
+              </p>
             </div>
+            <span class="preview-chip">Soles (PEN · S/)</span>
+          </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <m3-text-field
-                label="Nombre comercial *"
-                placeholder="Ej. Importaciones DenRaf"
-                icon="store"
-                [value]="form().businessName"
-                [errorText]="validation().errors.businessName || null"
-                (valueChange)="updateField('businessName', $event)"
-              />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <m3-text-field label="Nombre comercial *" placeholder="Ej. Importaciones DenRaf" icon="store"
+              [value]="form().businessName" [errorText]="validation().errors.businessName || null"
+              (valueChange)="updateField('businessName', $event)" />
 
-              <m3-text-field
-                label="RUC"
-                placeholder="20123456789"
-                icon="badge"
-                [value]="form().ruc"
-                [errorText]="validation().errors.ruc || null"
-                (valueChange)="updateField('ruc', $event)"
-              />
+            <m3-text-field label="RUC" placeholder="20123456789" icon="badge" [value]="form().ruc"
+              [errorText]="validation().errors.ruc || null" (valueChange)="updateField('ruc', $event)" />
 
-              <m3-text-field
-                label="Teléfono de atención"
-                placeholder="+51 987 654 321"
-                icon="call"
-                [value]="form().phone"
-                [errorText]="validation().errors.phone || null"
-                (valueChange)="updateField('phone', $event)"
-              />
+            <m3-text-field label="Teléfono de atención" placeholder="+51 987 654 321" icon="call" [value]="form().phone"
+              [errorText]="validation().errors.phone || null" (valueChange)="updateField('phone', $event)" />
 
-              <m3-text-field
-                label="Dirección fiscal"
-                placeholder="Jr. La Moda 123, Huancayo"
-                icon="location_on"
-                [value]="form().address"
-                [errorText]="validation().errors.address || null"
-                (valueChange)="updateField('address', $event)"
-              />
+            <m3-text-field label="Dirección fiscal" placeholder="Jr. La Moda 123, Huancayo" icon="location_on"
+              [value]="form().address" [errorText]="validation().errors.address || null"
+              (valueChange)="updateField('address', $event)" />
+          </div>
+
+          <div class="space-y-3.5 pt-1">
+            <m3-text-field label="URL pública del logo (https://...)"
+              placeholder="https://res.cloudinary.com/.../logo.png" icon="image" [value]="form().logoUrl"
+              [errorText]="validation().errors.logoUrl || null" (valueChange)="updateField('logoUrl', $event)" />
+
+            <m3-text-field label="Mensaje al pie del ticket"
+              placeholder="¡Gracias por su preferencia! Cambios dentro de 7 días." icon="chat_bubble"
+              [value]="form().ticketFooterMessage" [errorText]="validation().errors.ticketFooterMessage || null"
+              (valueChange)="updateField('ticketFooterMessage', $event)" />
+          </div>
+        </section>
+
+        <!-- Yape & Plin QR Wallets -->
+        <section class="settings-card space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-display font-bold text-main">Billeteras QR en Punto de Venta</h2>
+              <p class="text-xs text-muted mt-0.5">
+                Se muestran directo en el cobro del POS al seleccionar Yape o Plin (ideal para ferias o dictar tu
+                número).
+              </p>
             </div>
+            <span class="preview-chip">{{ configuredQrCount() }}/2 activas</span>
+          </div>
 
-            <div class="space-y-3.5 pt-1">
-              <m3-text-field
-                label="URL pública del logo (https://...)"
-                placeholder="https://res.cloudinary.com/.../logo.png"
-                icon="image"
-                [value]="form().logoUrl"
-                [errorText]="validation().errors.logoUrl || null"
-                (valueChange)="updateField('logoUrl', $event)"
-              />
-
-              <m3-text-field
-                label="Mensaje al pie del ticket"
-                placeholder="¡Gracias por su preferencia! Cambios dentro de 7 días."
-                icon="chat_bubble"
-                [value]="form().ticketFooterMessage"
-                [errorText]="validation().errors.ticketFooterMessage || null"
-                (valueChange)="updateField('ticketFooterMessage', $event)"
-              />
-            </div>
-          </section>
-
-          <!-- Yape & Plin QR Wallets -->
-          <section class="settings-card space-y-4">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <h2 class="text-sm font-display font-bold text-main">Billeteras QR en Punto de Venta</h2>
-                <p class="text-xs text-muted mt-0.5">
-                  Se muestran directo en el cobro del POS al seleccionar Yape o Plin (ideal para ferias o dictar tu número).
-                </p>
-              </div>
-              <span class="preview-chip">{{ configuredQrCount() }}/2 activas</span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <!-- Yape -->
-              <div class="wallet-tile space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5">
-                    <span class="wallet-badge wallet-badge--yape">Y</span>
-                    <div>
-                      <p class="text-xs font-display font-bold text-main">Yape</p>
-                      <p class="text-[11px] text-muted">BCP y afiliados</p>
-                    </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- Yape -->
+            <div class="wallet-tile space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="wallet-badge wallet-badge--yape">Y</span>
+                  <div>
+                    <p class="text-xs font-display font-bold text-main">Yape</p>
+                    <p class="text-[11px] text-muted">BCP y afiliados</p>
                   </div>
-                  @if (form().yapeQrUrl && !validation().errors.yapeQrUrl) {
-                    <img
-                      [src]="form().yapeQrUrl"
-                      alt="QR Yape"
-                      class="w-10 h-10 rounded-lg object-contain bg-white p-0.5 border border-outline-sub/40"
-                    />
-                  }
                 </div>
-
-                <m3-text-field
-                  label="Número Yape"
-                  placeholder="+51 987 654 321"
-                  icon="call"
-                  [value]="form().yapePhone"
-                  (valueChange)="updateField('yapePhone', $event)"
-                />
-
-                <m3-text-field
-                  label="URL de imagen QR"
-                  placeholder="https://.../qr-yape.png"
-                  icon="qr_code_2"
-                  [value]="form().yapeQrUrl"
-                  [errorText]="validation().errors.yapeQrUrl || null"
-                  (valueChange)="updateField('yapeQrUrl', $event)"
-                />
+                @if (form().yapeQrUrl && !validation().errors.yapeQrUrl) {
+                <img [src]="form().yapeQrUrl" alt="QR Yape"
+                  class="w-10 h-10 rounded-lg object-contain bg-white p-0.5 border border-outline-sub/40" />
+                }
               </div>
 
-              <!-- Plin -->
-              <div class="wallet-tile space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5">
-                    <span class="wallet-badge wallet-badge--plin">P</span>
-                    <div>
-                      <p class="text-xs font-display font-bold text-main">Plin</p>
-                      <p class="text-[11px] text-muted">Interbank · BBVA · Scotiabank</p>
-                    </div>
+              <m3-text-field label="Número Yape" placeholder="+51 987 654 321" icon="call" [value]="form().yapePhone"
+                (valueChange)="updateField('yapePhone', $event)" />
+
+              <m3-text-field label="URL de imagen QR" placeholder="https://.../qr-yape.png" icon="qr_code_2"
+                [value]="form().yapeQrUrl" [errorText]="validation().errors.yapeQrUrl || null"
+                (valueChange)="updateField('yapeQrUrl', $event)" />
+            </div>
+
+            <!-- Plin -->
+            <div class="wallet-tile space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="wallet-badge wallet-badge--plin">P</span>
+                  <div>
+                    <p class="text-xs font-display font-bold text-main">Plin</p>
+                    <p class="text-[11px] text-muted">Interbank · BBVA · Scotiabank</p>
                   </div>
-                  @if (form().plinQrUrl && !validation().errors.plinQrUrl) {
-                    <img
-                      [src]="form().plinQrUrl"
-                      alt="QR Plin"
-                      class="w-10 h-10 rounded-lg object-contain bg-white p-0.5 border border-outline-sub/40"
-                    />
-                  }
                 </div>
+                @if (form().plinQrUrl && !validation().errors.plinQrUrl) {
+                <img [src]="form().plinQrUrl" alt="QR Plin"
+                  class="w-10 h-10 rounded-lg object-contain bg-white p-0.5 border border-outline-sub/40" />
+                }
+              </div>
 
-                <m3-text-field
-                  label="Número Plin"
-                  placeholder="+51 987 654 321"
-                  icon="call"
-                  [value]="form().plinPhone"
-                  (valueChange)="updateField('plinPhone', $event)"
-                />
+              <m3-text-field label="Número Plin" placeholder="+51 987 654 321" icon="call" [value]="form().plinPhone"
+                (valueChange)="updateField('plinPhone', $event)" />
 
-                <m3-text-field
-                  label="URL de imagen QR"
-                  placeholder="https://.../qr-plin.png"
-                  icon="qr_code_2"
-                  [value]="form().plinQrUrl"
-                  [errorText]="validation().errors.plinQrUrl || null"
-                  (valueChange)="updateField('plinQrUrl', $event)"
-                />
+              <m3-text-field label="URL de imagen QR" placeholder="https://.../qr-plin.png" icon="qr_code_2"
+                [value]="form().plinQrUrl" [errorText]="validation().errors.plinQrUrl || null"
+                (valueChange)="updateField('plinQrUrl', $event)" />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN (5/12): Live 80mm Ticket Preview + Tax + POS/Stock Automation -->
+      <aside class="xl:col-span-5 space-y-5">
+        <!-- Live Ticket Preview -->
+        <div class="settings-card space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-display font-bold text-main">Vista previa del ticket</h2>
+              <p class="text-xs text-muted mt-0.5">Se refleja al guardar en POS e Historial</p>
+            </div>
+            <span class="preview-chip">80 mm</span>
+          </div>
+
+          <div class="receipt-sheet">
+            <div class="text-center pb-3 border-b border-dashed border-outline-sub/60">
+              @if (form().logoUrl && !validation().errors.logoUrl) {
+              <img [src]="form().logoUrl" alt="Logo en ticket"
+                class="mx-auto w-11 h-11 rounded-lg object-contain mb-1.5" />
+              } @else {
+              <span class="receipt-monogram">
+                {{ ((form().businessName || '').trim() || 'D').charAt(0).toUpperCase() }}
+              </span>
+              }
+              <p class="text-xs font-display font-extrabold uppercase tracking-wider text-main">
+                {{ (form().businessName || '').trim() || 'IMPORTACIONES DENRAF' }}
+              </p>
+              <p class="text-[11px] text-muted mt-0.5">
+                RUC {{ (form().ruc || '').trim() || '20123456789' }}
+              </p>
+              <p class="text-[11px] text-muted">
+                {{ (form().address || '').trim() || 'Jr. La Moda 123, Huancayo' }}
+              </p>
+              @if ((form().phone || '').trim()) {
+              <p class="text-[11px] text-muted">Tel: {{ (form().phone || '').trim() }}</p>
+              }
+            </div>
+
+            <div class="py-2.5 space-y-1 border-b border-dashed border-outline-sub/60 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="font-semibold text-main">1× Casaca Bomber Minimalista</span>
+                <span class="font-bold tabular-nums text-main">S/ 149.00</span>
+              </div>
+              <p class="text-[10px] text-muted">Talla M · Negro · Canal Tienda</p>
+            </div>
+
+            <div class="py-2.5 space-y-1 text-[11px]">
+              <div class="flex justify-between text-muted">
+                <span>Op. Gravada</span>
+                <span class="tabular-nums">S/ {{ ticketPreviewSubtotal().subtotal | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-muted">
+                <span>IGV ({{ ticketPreviewSubtotal().taxPercent }}%)</span>
+                <span class="tabular-nums">S/ {{ ticketPreviewSubtotal().tax | number:'1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-sm font-display font-extrabold text-main pt-1">
+                <span>TOTAL</span>
+                <span class="tabular-nums">S/ 149.00</span>
               </div>
             </div>
-          </section>
+
+            <p class="pt-2.5 border-t border-dashed border-outline-sub/60 text-center text-[11px] text-muted italic">
+              {{ (form().ticketFooterMessage || '').trim() || '¡Gracias por su preferencia!' }}
+            </p>
+          </div>
         </div>
 
-        <!-- RIGHT COLUMN (5/12): Live 80mm Ticket Preview + Tax + POS/Stock Automation -->
-        <aside class="xl:col-span-5 space-y-5">
-          <!-- Live Ticket Preview -->
-          <div class="settings-card space-y-3.5">
+        <!-- POS Automation, IGV & Low Stock Threshold -->
+        <div class="settings-card space-y-3.5">
+          <div>
+            <h2 class="text-sm font-display font-bold text-main">Impuesto, caja y alertas</h2>
+            <p class="text-xs text-muted mt-0.5">
+              Reglas aplicadas en tiempo real en el POS e Inventario.
+            </p>
+          </div>
+
+          <!-- IGV Inline Block -->
+          <div class="inner-panel space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <div>
-                <h2 class="text-sm font-display font-bold text-main">Vista previa del ticket</h2>
-                <p class="text-xs text-muted mt-0.5">Se refleja al guardar en POS e Historial</p>
-              </div>
-              <span class="preview-chip">80 mm</span>
+              <span class="text-xs font-bold text-main">IGV en ventas</span>
+              <span class="text-[11px] text-muted tabular-nums">
+                S/ 100 = S/ {{ fiscalPreview().subtotal | number:'1.2-2' }} + S/ {{ fiscalPreview().tax | number:'1.2-2'
+                }} IGV
+              </span>
             </div>
 
-            <div class="receipt-sheet">
-              <div class="text-center pb-3 border-b border-dashed border-outline-sub/60">
-                @if (form().logoUrl && !validation().errors.logoUrl) {
-                  <img
-                    [src]="form().logoUrl"
-                    alt="Logo en ticket"
-                    class="mx-auto w-11 h-11 rounded-lg object-contain mb-1.5"
-                  />
-                } @else {
-                  <span class="receipt-monogram">
-                    {{ ((form().businessName || '').trim() || 'D').charAt(0).toUpperCase() }}
-                  </span>
-                }
-                <p class="text-xs font-display font-extrabold uppercase tracking-wider text-main">
-                  {{ (form().businessName || '').trim() || 'IMPORTACIONES DENRAF' }}
-                </p>
-                <p class="text-[11px] text-muted mt-0.5">
-                  RUC {{ (form().ruc || '').trim() || '20123456789' }}
-                </p>
-                <p class="text-[11px] text-muted">
-                  {{ (form().address || '').trim() || 'Jr. La Moda 123, Huancayo' }}
-                </p>
-                @if ((form().phone || '').trim()) {
-                  <p class="text-[11px] text-muted">Tel: {{ (form().phone || '').trim() }}</p>
-                }
-              </div>
-
-              <div class="py-2.5 space-y-1 border-b border-dashed border-outline-sub/60 text-xs">
-                <div class="flex justify-between gap-2">
-                  <span class="font-semibold text-main">1× Casaca Bomber Minimalista</span>
-                  <span class="font-bold tabular-nums text-main">S/ 149.00</span>
-                </div>
-                <p class="text-[10px] text-muted">Talla M · Negro · Canal Tienda</p>
-              </div>
-
-              <div class="py-2.5 space-y-1 text-[11px]">
-                <div class="flex justify-between text-muted">
-                  <span>Op. Gravada</span>
-                  <span class="tabular-nums">S/ {{ ticketPreviewSubtotal().subtotal | number:'1.2-2' }}</span>
-                </div>
-                <div class="flex justify-between text-muted">
-                  <span>IGV ({{ ticketPreviewSubtotal().taxPercent }}%)</span>
-                  <span class="tabular-nums">S/ {{ ticketPreviewSubtotal().tax | number:'1.2-2' }}</span>
-                </div>
-                <div class="flex justify-between text-sm font-display font-extrabold text-main pt-1">
-                  <span>TOTAL</span>
-                  <span class="tabular-nums">S/ 149.00</span>
-                </div>
-              </div>
-
-              <p class="pt-2.5 border-t border-dashed border-outline-sub/60 text-center text-[11px] text-muted italic">
-                {{ (form().ticketFooterMessage || '').trim() || '¡Gracias por su preferencia!' }}
-              </p>
+            <div class="flex flex-wrap items-center gap-1.5">
+              @for (preset of taxPresets; track preset.value) {
+              <button type="button" class="preset-pill" [class.preset-pill--active]="form().taxPercent === preset.value"
+                (click)="updateField('taxPercent', preset.value)">
+                {{ preset.label }}
+              </button>
+              }
             </div>
           </div>
 
-          <!-- POS Automation, IGV & Low Stock Threshold -->
-          <div class="settings-card space-y-3.5">
-            <div>
-              <h2 class="text-sm font-display font-bold text-main">Impuesto, caja y alertas</h2>
-              <p class="text-xs text-muted mt-0.5">
-                Reglas aplicadas en tiempo real en el POS e Inventario.
-              </p>
+          <!-- Accessible M3 Switches -->
+          <div class="switch-row">
+            <m3-switch [checked]="form().autoPrint" label="Impresión automática al cobrar"
+              description="Abre el ticket térmico apenas se confirma una venta"
+              (changed)="updateField('autoPrint', $event)" />
+          </div>
+
+          <div class="switch-row">
+            <m3-switch [checked]="form().lowStockAlerts" label="Alertas automáticas de stock bajo"
+              description="Notifica cuando una prenda baja del umbral mínimo"
+              (changed)="updateField('lowStockAlerts', $event)" />
+          </div>
+
+          <!-- Low Stock Threshold -->
+          <div class="inner-panel space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-main">Umbral de reposición</span>
+              <span class="text-xs font-bold text-primary tabular-nums">≤ {{ form().lowStockThreshold }} unid.</span>
             </div>
 
-            <!-- IGV Inline Block -->
-            <div class="inner-panel space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-main">IGV en ventas</span>
-                <span class="text-[11px] text-muted tabular-nums">
-                  S/ 100 = S/ {{ fiscalPreview().subtotal | number:'1.2-2' }} + S/ {{ fiscalPreview().tax | number:'1.2-2' }} IGV
-                </span>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-1.5">
-                @for (preset of taxPresets; track preset.value) {
-                  <button
-                    type="button"
-                    class="preset-pill"
-                    [class.preset-pill--active]="form().taxPercent === preset.value"
-                    (click)="updateField('taxPercent', preset.value)"
-                  >
-                    {{ preset.label }}
-                  </button>
-                }
-              </div>
-            </div>
-
-            <!-- Accessible M3 Switches -->
-            <div class="switch-row">
-              <m3-switch
-                [checked]="form().autoPrint"
-                label="Impresión automática al cobrar"
-                description="Abre el ticket térmico apenas se confirma una venta"
-                (changed)="updateField('autoPrint', $event)"
-              />
-            </div>
-
-            <div class="switch-row">
-              <m3-switch
-                [checked]="form().lowStockAlerts"
-                label="Alertas automáticas de stock bajo"
-                description="Notifica cuando una prenda baja del umbral mínimo"
-                (changed)="updateField('lowStockAlerts', $event)"
-              />
-            </div>
-
-            <!-- Low Stock Threshold -->
-            <div class="inner-panel space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-main">Umbral de reposición</span>
-                <span class="text-xs font-bold text-primary tabular-nums">≤ {{ form().lowStockThreshold }} unid.</span>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-1.5">
-                @for (preset of stockPresets; track preset) {
-                  <button
-                    type="button"
-                    class="preset-pill"
-                    [class.preset-pill--active]="form().lowStockThreshold === preset"
-                    (click)="updateField('lowStockThreshold', preset)"
-                  >
-                    {{ preset }} u.
-                  </button>
-                }
-              </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              @for (preset of stockPresets; track preset) {
+              <button type="button" class="preset-pill"
+                [class.preset-pill--active]="form().lowStockThreshold === preset"
+                (click)="updateField('lowStockThreshold', preset)">
+                {{ preset }} u.
+              </button>
+              }
             </div>
           </div>
-        </aside>
-      </div>
+        </div>
+      </aside>
+    </div>
     }
 
     <!-- ══════════════════════════════════════════════════════════════════ -->
     <!-- TAB 2: APARIENCIA (M3 EXPRESSIVE STUDIO + OKLCH SPECTRUM BAR)      -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
     @if (activeTab() === 'appearance') {
-      <div class="space-y-5">
-        <!-- Studio Banner -->
-        <section class="settings-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="flex items-center gap-3.5">
-            <m3-loading-indicator
-              size="sm"
-              [contained]="true"
-              color="primary"
-              ariaLabel="Motor de formas M3 Expressive activo"
-            />
-            <div>
-              <h2 class="text-base font-display font-bold text-main">Material 3 Expressive Studio</h2>
-              <p class="text-xs text-muted mt-0.5">
-                Semillas OKLCH, contraste WCAG, física de resortes y transiciones circulares en vivo.
-              </p>
-            </div>
+    <div class="space-y-5">
+      <!-- Studio Banner -->
+      <section class="settings-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <m3-loading-indicator size="sm" [contained]="true" color="primary"
+            ariaLabel="Motor de formas M3 Expressive activo" />
+          <div>
+            <h2 class="text-base font-display font-bold text-main">Material 3 Expressive Studio</h2>
+            <p class="text-xs text-muted mt-0.5">
+              Semillas OKLCH, contraste WCAG, física de resortes y transiciones circulares en vivo.
+            </p>
           </div>
-          <span class="preview-chip font-mono self-start sm:self-auto">
-            H {{ themeService.currentHue() }}° · C {{ themeService.seedChroma() }}
-          </span>
+        </div>
+        <span class="preview-chip font-mono self-start sm:self-auto">
+          H {{ themeService.currentHue() }}° · C {{ themeService.seedChroma() }}
+        </span>
+      </section>
+
+      <!-- Luminosity & Accessibility Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <section class="lg:col-span-6 settings-card space-y-3.5" aria-label="Modo de luminosidad">
+          <div>
+            <h3 class="text-sm font-display font-bold text-main">Modo de luminosidad</h3>
+            <p class="text-xs text-muted mt-0.5">Cambia entre claro y oscuro con transición circular</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" class="mode-tile" [class.mode-tile--active]="!themeService.darkMode()"
+              (click)="selectDarkMode(false, $event)">
+              <span class="mode-tile__icon bg-primary-box text-on-primary-box">
+                <span class="material-symbols-rounded text-[22px]">light_mode</span>
+              </span>
+              <div class="min-w-0 flex-1 text-left">
+                <p class="text-sm font-bold text-main">Modo Claro</p>
+                <p class="text-[11px] text-muted">Superficies luminosas de día</p>
+              </div>
+              @if (!themeService.darkMode()) {
+              <span class="material-symbols-rounded text-[18px] text-primary">check_circle</span>
+              }
+            </button>
+
+            <button type="button" class="mode-tile" [class.mode-tile--active]="themeService.darkMode()"
+              (click)="selectDarkMode(true, $event)">
+              <span class="mode-tile__icon bg-sec-box text-on-sec-box">
+                <span class="material-symbols-rounded text-[22px]">dark_mode</span>
+              </span>
+              <div class="min-w-0 flex-1 text-left">
+                <p class="text-sm font-bold text-main">Modo Oscuro</p>
+                <p class="text-[11px] text-muted">Descanso visual nocturno</p>
+              </div>
+              @if (themeService.darkMode()) {
+              <span class="material-symbols-rounded text-[18px] text-primary">check_circle</span>
+              }
+            </button>
+          </div>
         </section>
 
-        <!-- Luminosity & Accessibility Controls -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <section class="lg:col-span-6 settings-card space-y-3.5" aria-label="Modo de luminosidad">
-            <div>
-              <h3 class="text-sm font-display font-bold text-main">Modo de luminosidad</h3>
-              <p class="text-xs text-muted mt-0.5">Cambia entre claro y oscuro con transición circular</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                class="mode-tile"
-                [class.mode-tile--active]="!themeService.darkMode()"
-                (click)="selectDarkMode(false, $event)"
-              >
-                <span class="mode-tile__icon bg-primary-box text-on-primary-box">
-                  <span class="material-symbols-rounded text-[22px]">light_mode</span>
-                </span>
-                <div class="min-w-0 flex-1 text-left">
-                  <p class="text-sm font-bold text-main">Modo Claro</p>
-                  <p class="text-[11px] text-muted">Superficies luminosas de día</p>
-                </div>
-                @if (!themeService.darkMode()) {
-                  <span class="material-symbols-rounded text-[18px] text-primary">check_circle</span>
-                }
-              </button>
-
-              <button
-                type="button"
-                class="mode-tile"
-                [class.mode-tile--active]="themeService.darkMode()"
-                (click)="selectDarkMode(true, $event)"
-              >
-                <span class="mode-tile__icon bg-sec-box text-on-sec-box">
-                  <span class="material-symbols-rounded text-[22px]">dark_mode</span>
-                </span>
-                <div class="min-w-0 flex-1 text-left">
-                  <p class="text-sm font-bold text-main">Modo Oscuro</p>
-                  <p class="text-[11px] text-muted">Descanso visual nocturno</p>
-                </div>
-                @if (themeService.darkMode()) {
-                  <span class="material-symbols-rounded text-[18px] text-primary">check_circle</span>
-                }
-              </button>
-            </div>
-          </section>
-
-          <section class="lg:col-span-6 settings-card space-y-4">
-            <div class="space-y-2">
-              <h3 class="text-sm font-display font-bold text-main">Nivel de contraste WCAG</h3>
-              <m3-button-group
-                variant="connected"
-                selectionMode="single"
-                size="sm"
-                ariaLabel="Nivel de contraste"
-                [options]="contrastGroupOptions"
-                [value]="[themeService.contrastLevel()]"
-                (selectionChange)="onContrastChange($event)"
-              />
-            </div>
-
-            <div class="space-y-2 pt-2 border-t border-outline-sub/35">
-              <h3 class="text-sm font-display font-bold text-main">Esquema de movimiento</h3>
-              <m3-button-group
-                variant="connected"
-                selectionMode="single"
-                size="sm"
-                ariaLabel="Esquema de movimiento"
-                [options]="motionGroupOptions"
-                [value]="[themeService.motionScheme()]"
-                (selectionChange)="onMotionChange($event)"
-              />
-            </div>
-          </section>
-        </div>
-
-        <!-- OKLCH 9 Curated Presets + Live Custom Spectrum Bar -->
-        <section class="settings-card space-y-4" aria-label="Paleta de color OKLCH">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-display font-bold text-main">Paleta de acento (OKLCH)</h3>
-              <p class="text-xs text-muted mt-0.5">
-                Elige un preset curado o ajusta cualquier tono libremente con la barra de espectro.
-              </p>
-            </div>
-
-            <m3-button
-              variant="tonal"
-              size="sm"
-              [toggle]="true"
-              [morph]="true"
-              [icon]="morphPreviewActive() ? 'check_box' : 'auto_awesome'"
-              [(selected)]="morphPreviewActive"
-            >
-              {{ morphPreviewActive() ? 'Squircle (12px)' : 'Probar Morph' }}
-            </m3-button>
+        <section class="lg:col-span-6 settings-card space-y-4">
+          <div class="space-y-2">
+            <h3 class="text-sm font-display font-bold text-main">Nivel de contraste WCAG</h3>
+            <m3-button-group variant="connected" selectionMode="single" size="sm" ariaLabel="Nivel de contraste"
+              [options]="contrastGroupOptions" [value]="[themeService.contrastLevel()]"
+              (selectionChange)="onContrastChange($event)" />
           </div>
 
-          <!-- 9 Curated Presets (3x3 Desktop / 2-col Tablet / 1-col Mobile) -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            @for (preset of themeService.themes; track preset.name) {
-              <button
-                type="button"
-                class="preset-card"
-                [class.preset-card--active]="isActivePreset(preset)"
-                (click)="themeService.applyThemePreset(preset)"
-              >
-                <span
-                  class="w-9 h-9 rounded-full shrink-0 flex items-center justify-center"
-                  [style.background-color]="preset.preview"
-                >
-                  @if (isActivePreset(preset)) {
-                    <span class="material-symbols-rounded text-white text-[17px]">check</span>
-                  }
-                </span>
-                <div class="min-w-0 flex-1 text-left">
-                  <p class="text-sm font-semibold text-main truncate">{{ preset.name }}</p>
-                  <p class="text-[11px] font-mono text-muted">H {{ preset.hue }}° · C {{ preset.chroma }}</p>
-                </div>
-              </button>
-            }
-          </div>
-
-          <!-- Live Custom OKLCH M3 Expressive Sliders (Disjoint Gap + Stop Dots) -->
-          <div class="inner-panel grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-            <div class="md:col-span-7 space-y-2">
-              <m3-slider
-                size="sm"
-                label="Matiz personalizado (Hue)"
-                unit="°"
-                [min]="0"
-                [max]="360"
-                [step]="1"
-                [value]="themeService.currentHue()"
-                (valueChange)="onHueChange($event)"
-              />
-              <div class="oklch-spectrum-guide" aria-hidden="true"></div>
-            </div>
-
-            <div class="md:col-span-5">
-              <m3-slider
-                size="sm"
-                label="Intensidad de color (Croma)"
-                unit="%"
-                [min]="2"
-                [max]="22"
-                [step]="2"
-                [showStops]="true"
-                [value]="chromaPercent()"
-                (valueChange)="onChromaPercentChange($event)"
-              />
-            </div>
-          </div>
-
-          <!-- Live 5-Role Tonal Bar -->
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-semibold pt-1">
-            <div class="px-3 py-2.5 rounded-xl bg-primary text-on-primary text-center">Primary</div>
-            <div class="px-3 py-2.5 rounded-xl bg-primary-box text-on-primary-box text-center">Primary Box</div>
-            <div class="px-3 py-2.5 rounded-xl bg-sec-box text-on-sec-box text-center">Secondary</div>
-            <div class="px-3 py-2.5 rounded-xl bg-tertiary-box text-on-tertiary-box text-center">Tertiary</div>
-            <div class="px-3 py-2.5 rounded-xl bg-surface text-main text-center">Surface</div>
+          <div class="space-y-2 pt-2 border-t border-outline-sub/35">
+            <h3 class="text-sm font-display font-bold text-main">Esquema de movimiento</h3>
+            <m3-button-group variant="connected" selectionMode="single" size="sm" ariaLabel="Esquema de movimiento"
+              [options]="motionGroupOptions" [value]="[themeService.motionScheme()]"
+              (selectionChange)="onMotionChange($event)" />
           </div>
         </section>
       </div>
+
+      <!-- OKLCH 9 Curated Presets + Live Custom Spectrum Bar -->
+      <section class="settings-card space-y-4" aria-label="Paleta de color OKLCH">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-display font-bold text-main">Paleta de acento (OKLCH)</h3>
+            <p class="text-xs text-muted mt-0.5">
+              Elige un preset curado o ajusta cualquier tono libremente con la barra de espectro.
+            </p>
+          </div>
+
+          <m3-button variant="tonal" size="sm" [toggle]="true" [morph]="true"
+            [icon]="morphPreviewActive() ? 'check_box' : 'auto_awesome'" [(selected)]="morphPreviewActive">
+            {{ morphPreviewActive() ? 'Squircle (12px)' : 'Probar Morph' }}
+          </m3-button>
+        </div>
+
+        <!-- 9 Curated Presets (3x3 Desktop / 2-col Tablet / 1-col Mobile) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          @for (preset of themeService.themes; track preset.name) {
+          <button type="button" class="preset-card" [class.preset-card--active]="isActivePreset(preset)"
+            (click)="themeService.applyThemePreset(preset)">
+            <span class="w-9 h-9 rounded-full shrink-0 flex items-center justify-center"
+              [style.background-color]="preset.preview">
+              @if (isActivePreset(preset)) {
+              <span class="material-symbols-rounded text-white text-[17px]">check</span>
+              }
+            </span>
+            <div class="min-w-0 flex-1 text-left">
+              <p class="text-sm font-semibold text-main truncate">{{ preset.name }}</p>
+              <p class="text-[11px] font-mono text-muted">H {{ preset.hue }}° · C {{ preset.chroma }}</p>
+            </div>
+          </button>
+          }
+        </div>
+
+        <!-- Live Custom OKLCH M3 Expressive Sliders (Disjoint Gap + Stop Dots) -->
+        <div class="inner-panel grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+          <div class="md:col-span-7 space-y-2">
+            <m3-slider size="sm" label="Matiz personalizado (Hue)" unit="°" [min]="0" [max]="360" [step]="1"
+              [value]="themeService.currentHue()" (valueChange)="onHueChange($event)" />
+            <div class="oklch-spectrum-guide" aria-hidden="true"></div>
+          </div>
+
+          <div class="md:col-span-5">
+            <m3-slider size="sm" label="Intensidad de color (Croma)" unit="%" [min]="2" [max]="22" [step]="2"
+              [showStops]="true" [value]="chromaPercent()" (valueChange)="onChromaPercentChange($event)" />
+          </div>
+        </div>
+
+        <!-- Live 5-Role Tonal Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-semibold pt-1">
+          <div class="px-3 py-2.5 rounded-xl bg-primary text-on-primary text-center">Primary</div>
+          <div class="px-3 py-2.5 rounded-xl bg-primary-box text-on-primary-box text-center">Primary Box</div>
+          <div class="px-3 py-2.5 rounded-xl bg-sec-box text-on-sec-box text-center">Secondary</div>
+          <div class="px-3 py-2.5 rounded-xl bg-tertiary-box text-on-tertiary-box text-center">Tertiary</div>
+          <div class="px-3 py-2.5 rounded-xl bg-surface text-main text-center">Surface</div>
+        </div>
+      </section>
+    </div>
     }
   </div>
 </div>

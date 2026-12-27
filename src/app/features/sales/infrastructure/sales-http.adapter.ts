@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { SpringPage, VentaRequest, VentaResponse } from '../../../core/models';
-import { SalesPort } from '../domain/sales.port';
+import { CancelSaleOptions, SalesPort } from '../domain/sales.port';
 import { SaleDto, SalesFilter } from '../domain/sales.models';
 
 /**
@@ -38,7 +38,12 @@ export class SalesHttpAdapter extends SalesPort {
     return firstValueFrom(this.api.post<VentaResponse>('ventas', request));
   }
 
-  async cancel(saleId: string): Promise<void> {
-    await firstValueFrom(this.api.post<void>(`ventas/${saleId}/cancelar`, {}));
+  async cancel(saleId: string, options?: CancelSaleOptions): Promise<void> {
+    await firstValueFrom(
+      this.api.post<void>(`ventas/${saleId}/cancelar`, {
+        reason: options?.reason?.trim() || undefined,
+        restoreStock: options?.restoreStock ?? true,
+      })
+    );
   }
 }

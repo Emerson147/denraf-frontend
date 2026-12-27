@@ -786,13 +786,15 @@ html.vt-notif-popover:not(.theme-transition) {
   }
 }
 
-::view-transition-group(notif-popover-transform) {
+::view-transition-group(notif-popover-transform),
+::view-transition-group(sales-filters-transform) {
   animation-duration: var(--md-sys-motion-duration-medium2, 300ms);
   animation-timing-function: var(--md-sys-motion-easing-emphasized-decelerate);
   overflow: visible;
 }
 
-::view-transition-image-pair(notif-popover-transform) {
+::view-transition-image-pair(notif-popover-transform),
+::view-transition-image-pair(sales-filters-transform) {
   overflow: clip;
   animation-name: m3NotifSurfaceIn;
   animation-duration: inherit;
@@ -800,7 +802,8 @@ html.vt-notif-popover:not(.theme-transition) {
   animation-fill-mode: both;
 }
 
-::view-transition-old(notif-popover-transform) {
+::view-transition-old(notif-popover-transform),
+::view-transition-old(sales-filters-transform) {
   animation: 80ms linear both m3VtBlurOut;
   object-fit: none;
   object-position: center;
@@ -808,7 +811,8 @@ html.vt-notif-popover:not(.theme-transition) {
   height: 100%;
 }
 
-::view-transition-new(notif-popover-transform) {
+::view-transition-new(notif-popover-transform),
+::view-transition-new(sales-filters-transform) {
   animation: 210ms var(--md-sys-motion-easing-emphasized-decelerate) 35ms both m3VtBlurIn;
   object-fit: none;
   object-position: top left;
@@ -816,17 +820,20 @@ html.vt-notif-popover:not(.theme-transition) {
   height: 100%;
 }
 
-html.vt-exiting::view-transition-group(notif-popover-transform) {
+html.vt-exiting::view-transition-group(notif-popover-transform),
+html.vt-exiting::view-transition-group(sales-filters-transform) {
   animation-duration: var(--md-sys-motion-duration-short4, 210ms);
   animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
 }
 
-html.vt-exiting::view-transition-image-pair(notif-popover-transform) {
+html.vt-exiting::view-transition-image-pair(notif-popover-transform),
+html.vt-exiting::view-transition-image-pair(sales-filters-transform) {
   animation-name: m3NotifSurfaceOut;
   animation-timing-function: var(--md-sys-motion-easing-emphasized-accelerate);
 }
 
-html.vt-exiting::view-transition-old(notif-popover-transform) {
+html.vt-exiting::view-transition-old(notif-popover-transform),
+html.vt-exiting::view-transition-old(sales-filters-transform) {
   animation: 120ms var(--md-sys-motion-easing-emphasized-accelerate) both m3VtBlurOut;
   object-fit: none;
   object-position: top left;
@@ -834,7 +841,8 @@ html.vt-exiting::view-transition-old(notif-popover-transform) {
   height: 100%;
 }
 
-html.vt-exiting::view-transition-new(notif-popover-transform) {
+html.vt-exiting::view-transition-new(notif-popover-transform),
+html.vt-exiting::view-transition-new(sales-filters-transform) {
   animation: 130ms var(--md-sys-motion-easing-emphasized-accelerate) 65ms both m3VtBlurIn;
   object-fit: none;
   object-position: center;

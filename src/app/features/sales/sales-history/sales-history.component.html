@@ -1,12 +1,12 @@
-<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-4 sm:space-y-5 pb-6 sm:pb-7">
+<div class="w-full lg:h-full lg:min-h-0 lg:overflow-hidden flex flex-col gap-3 sm:gap-3.5 p-3.5 sm:p-5 lg:px-6 lg:py-4 pb-24 lg:pb-4">
   <!-- ════════════════════════════════════════════════════════════
-       TOP COMMAND HEADER (Compact M3, Full Width like Dashboard)
+       TOP COMMAND HEADER (Compact M3 Ledger Console)
        ════════════════════════════════════════════════════════════ -->
-  <header class="relative z-20 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+  <header class="relative z-20 shrink-0 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
     <app-ui-page-header
       [compact]="true"
       title="Historial de Ventas"
-      [subtitle]="'CAJA-01 · ' + periodLabel() + ' · ' + summary().count + ' comprobantes válidos'"
+      [subtitle]="cashierLabel() + ' · ' + periodLabel() + ' · ' + summary().count + ' comprobantes válidos'"
       materialIcon="receipt_long"
     />
 
@@ -39,247 +39,372 @@
         (pdfExport)="exportToZenPDF()"
       />
 
-      <m3-button
-        variant="filled"
-        size="sm"
-        icon="point_of_sale"
-        routerLink="/pos"
-      >
-        Ir al POS
-      </m3-button>
+      <div class="hidden sm:block">
+        <m3-button
+          variant="filled"
+          size="sm"
+          icon="point_of_sale"
+          routerLink="/pos"
+        >
+          Ir al POS
+        </m3-button>
+      </div>
     </div>
   </header>
 
   <!-- ════════════════════════════════════════════════════════════
-       4 ACCOUNTING KPI CARDS (2x2 Bento on Mobile, 4-col on Desktop)
+       UNIFIED ACCOUNTING BALANCE STRIP (Responsive Mobile Stack -> Desktop Rail)
        ════════════════════════════════════════════════════════════ -->
-  <section aria-label="Indicadores contables" class="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
-    <!-- KPI 1: Venta Neta Activa -->
-    <m3-card variant="filled" surface="low" shape="xl" padding="sm" customClass="sm:p-4">
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted truncate">
-            Venta neta
-          </p>
-          <p class="text-lg sm:text-[26px] font-display font-bold text-primary tabular-nums tracking-tight mt-1 leading-none truncate">
-            S/ {{ summary().total | number: '1.2-2' }}
-          </p>
-          <p class="text-[10px] sm:text-[11px] text-muted mt-1.5 sm:mt-2 tabular-nums truncate">
-            {{ summary().count }} comp. · Prom. S/ {{ summary().average | number: '1.0-0' }}
-          </p>
-        </div>
-        <div class="h-8 w-8 sm:h-11 sm:w-11 rounded-m3-md sm:rounded-m3-lg bg-primary-box text-on-primary-box grid place-items-center shrink-0">
-          <span class="material-symbols-rounded text-[18px] sm:text-[22px]" aria-hidden="true">payments</span>
-        </div>
+  <section
+    aria-label="Indicadores contables"
+    class="shrink-0 rounded-m3-xl bg-surface-low grid grid-cols-2 xl:grid-cols-4 divide-y xl:divide-y-0 xl:divide-x divide-outline-sub/35 overflow-hidden"
+  >
+    <!-- Col 1: Venta Neta Activa -->
+    <div class="px-3.5 py-3 sm:px-4 min-w-0">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2">
+        <p class="text-[11px] font-semibold text-muted">Venta neta</p>
+        <span class="hidden sm:inline text-[11px] text-muted tabular-nums truncate">
+          Prom. S/ {{ summary().average | number: '1.0-0' }}
+        </span>
       </div>
-    </m3-card>
+      <p class="text-lg sm:text-2xl font-display font-bold text-primary tabular-nums tracking-tight leading-tight mt-0.5 truncate">
+        S/ {{ summary().total | number: '1.2-2' }}
+      </p>
+      <p class="sm:hidden text-[10px] text-muted tabular-nums mt-0.5">
+        Prom. S/ {{ summary().average | number: '1.0-0' }}
+      </p>
+    </div>
 
-    <!-- KPI 2: IGV Declarado -->
-    <m3-card variant="filled" surface="low" shape="xl" padding="sm" customClass="sm:p-4">
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted truncate">
-            IGV {{ taxPercent() }}%
-          </p>
-          <p class="text-lg sm:text-[26px] font-display font-bold text-main tabular-nums tracking-tight mt-1 leading-none truncate">
-            S/ {{ summary().tax | number: '1.2-2' }}
-          </p>
-          <p class="text-[10px] sm:text-[11px] text-muted mt-1.5 sm:mt-2 tabular-nums truncate">
-            Base S/ {{ summary().subtotal | number: '1.2-2' }}
-            @if (summary().discount > 0) {
-              <span class="hidden sm:inline"> · Dcto S/ {{ summary().discount | number: '1.2-2' }}</span>
-            }
-          </p>
-        </div>
-        <div class="h-8 w-8 sm:h-11 sm:w-11 rounded-m3-md sm:rounded-m3-lg bg-tertiary-box text-on-tertiary-box grid place-items-center shrink-0">
-          <span class="material-symbols-rounded text-[18px] sm:text-[22px]" aria-hidden="true">account_balance</span>
-        </div>
+    <!-- Col 2: IGV Declarado -->
+    <div class="px-3.5 py-3 sm:px-4 min-w-0 border-l border-outline-sub/35 xl:border-l-0">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2">
+        <p class="text-[11px] font-semibold text-muted">IGV {{ taxPercent() }}%</p>
+        <span class="hidden sm:inline text-[11px] text-muted tabular-nums truncate">
+          Base S/ {{ summary().subtotal | number: '1.2-2' }}
+        </span>
       </div>
-    </m3-card>
+      <p class="text-lg sm:text-2xl font-display font-bold text-main tabular-nums tracking-tight leading-tight mt-0.5 truncate">
+        S/ {{ summary().tax | number: '1.2-2' }}
+      </p>
+      <p class="sm:hidden text-[10px] text-muted tabular-nums mt-0.5 truncate">
+        Base S/ {{ summary().subtotal | number: '1.2-2' }}
+      </p>
+    </div>
 
-    <!-- KPI 3: Cuadre de Caja (Efectivo vs Digital) -->
-    <m3-card variant="filled" surface="low" shape="xl" padding="sm" customClass="sm:p-4">
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0 flex-1">
-          <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted truncate">
-            Cuadre caja
-          </p>
-          <div class="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2 mt-1">
-            <span class="text-xs sm:text-sm font-display font-bold text-main tabular-nums truncate">
-              Efec. S/ {{ summary().cashTotal | number: '1.0-0' }}
-            </span>
-            <span class="text-[11px] sm:text-xs font-semibold text-primary tabular-nums truncate">
-              Dig. S/ {{ summary().digitalTotal | number: '1.0-0' }}
-            </span>
-          </div>
-          <!-- Ratio bar Cash vs Digital -->
-          <div class="mt-1.5 sm:mt-2 h-1.5 w-full rounded-full bg-primary-box/75 overflow-hidden" aria-hidden="true">
-            <div
-              class="h-full rounded-full bg-success m3-transition-emphasized"
-              [style.width.%]="cashSharePercent()"
-            ></div>
-          </div>
-          <p class="text-[10px] text-muted mt-1 tabular-nums truncate">
-            {{ cashSharePercent() }}% efec. · {{ summary().total > 0 ? (100 - cashSharePercent()) : 0 }}% digital
-          </p>
-        </div>
-        <div class="hidden sm:grid h-11 w-11 rounded-m3-lg bg-success-box text-on-success-box place-items-center shrink-0">
-          <span class="material-symbols-rounded text-[22px]" aria-hidden="true">point_of_sale</span>
-        </div>
+    <!-- Col 3: Cuadre de Caja (Efectivo vs Digital) -->
+    <div class="px-3.5 py-3 sm:px-4 min-w-0 flex flex-col justify-center">
+      <div class="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2 text-xs">
+        <span class="font-display font-bold text-main tabular-nums truncate">
+          Efec. S/ {{ summary().cashTotal | number: '1.0-0' }}
+        </span>
+        <span class="text-[11px] sm:text-xs font-semibold text-primary tabular-nums truncate">
+          Dig. S/ {{ summary().digitalTotal | number: '1.0-0' }}
+        </span>
       </div>
-    </m3-card>
-
-    <!-- KPI 4: Anulaciones -->
-    <m3-card variant="filled" surface="low" shape="xl" padding="sm" customClass="sm:p-4">
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted truncate">
-            Anulaciones
-          </p>
-          <p class="text-lg sm:text-[26px] font-display font-bold tabular-nums tracking-tight mt-1 leading-none"
-             [class]="summary().cancelledCount > 0 ? 'text-error' : 'text-main'">
-            {{ summary().cancelledCount }}
-          </p>
-          <p class="text-[10px] sm:text-[11px] text-muted mt-1.5 sm:mt-2 tabular-nums truncate">
-            @if (summary().cancelledCount > 0) {
-              S/ {{ summary().cancelledTotal | number: '1.2-2' }} rev.
-            } @else {
-              {{ summary().totalUnits }} {{ summary().totalUnits === 1 ? 'prenda' : 'prendas' }}
-            }
-          </p>
-        </div>
+      <div class="mt-1.5 h-1.5 w-full rounded-full bg-primary-box/75 overflow-hidden" aria-hidden="true">
         <div
-          class="h-8 w-8 sm:h-11 sm:w-11 rounded-m3-md sm:rounded-m3-lg grid place-items-center shrink-0"
-          [class]="summary().cancelledCount > 0 ? 'bg-error-box text-on-error-box' : 'bg-sec-box text-on-sec-box'"
-        >
-          <span class="material-symbols-rounded text-[18px] sm:text-[22px]" aria-hidden="true">
-            {{ summary().cancelledCount > 0 ? 'receipt_long_off' : 'verified' }}
-          </span>
-        </div>
+          class="h-full rounded-full bg-success m3-transition-emphasized"
+          [style.width.%]="cashSharePercent()"
+        ></div>
       </div>
-    </m3-card>
+      <p class="text-[10px] text-muted mt-1 tabular-nums truncate">
+        {{ cashSharePercent() }}% efec. · {{ summary().total > 0 ? (100 - cashSharePercent()) : 0 }}% dig.
+      </p>
+    </div>
+
+    <!-- Col 4: Anulaciones -->
+    <div class="px-3.5 py-3 sm:px-4 min-w-0 border-l border-outline-sub/35 xl:border-l-0">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2">
+        <p class="text-[11px] font-semibold text-muted">Anulaciones</p>
+        <span class="hidden sm:inline text-[11px] text-muted tabular-nums truncate">
+          @if (summary().cancelledCount > 0) {
+            S/ {{ summary().cancelledTotal | number: '1.2-2' }} rev.
+          } @else {
+            {{ summary().totalUnits }} {{ summary().totalUnits === 1 ? 'prenda' : 'prendas' }}
+          }
+        </span>
+      </div>
+      <p
+        class="text-lg sm:text-2xl font-display font-bold tabular-nums tracking-tight leading-tight mt-0.5"
+        [class]="summary().cancelledCount > 0 ? 'text-error' : 'text-main'"
+      >
+        {{ summary().cancelledCount }}
+      </p>
+      <p class="sm:hidden text-[10px] text-muted tabular-nums mt-0.5 truncate">
+        @if (summary().cancelledCount > 0) {
+          S/ {{ summary().cancelledTotal | number: '1.2-2' }} rev.
+        } @else {
+          {{ summary().totalUnits }} {{ summary().totalUnits === 1 ? 'prenda' : 'prendas' }}
+        }
+      </p>
+    </div>
   </section>
 
   <!-- ════════════════════════════════════════════════════════════
-       MASTER-DETAIL SPLIT PANE (Table Ledger + Side Audit Inspector)
+       VIEWPORT-LOCKED MASTER-DETAIL WORKSPACE (Zero Outer Scroll on Desktop)
        ════════════════════════════════════════════════════════════ -->
-  <div class="flex flex-col xl:flex-row gap-5 items-start">
+  <div class="flex-1 min-h-0 flex flex-col xl:flex-row gap-4">
     <span class="sr-only-m3" role="status" aria-live="polite">
       Mostrando {{ salesService.totalElements() }} comprobantes para {{ periodLabel() }}.
     </span>
 
-    <!-- LEFT MASTER: FILTERABLE & SORTABLE ACCOUNTING LEDGER -->
+    <!-- LEFT MASTER: ACCOUNTING LEDGER (Header + Scrollable Rows + Pinned Totals & Pagination) -->
     <m3-card
       variant="filled"
       surface="low"
       shape="xl"
       padding="none"
-      customClass="flex-1 min-w-0 w-full overflow-hidden"
+      customClass="flex-1 min-w-0 w-full flex flex-col lg:h-full lg:min-h-0 overflow-visible"
     >
-      <!-- Integrated Search + Multi-Facet Filter Bar -->
-      <div class="p-4 sm:p-5 space-y-3 border-b border-outline-sub/30">
-        <div class="flex flex-col md:flex-row gap-2.5 md:items-center md:justify-between">
-          <!-- Soft Pill Search -->
-          <div class="relative flex-1 max-w-md group">
-            <span
-              class="absolute left-3.5 top-1/2 -translate-y-1/2 material-symbols-rounded text-[19px] text-muted group-focus-within:text-primary m3-transition-fast pointer-events-none"
-              aria-hidden="true"
-            >
-              search
-            </span>
-            <input
-              #searchInput
-              type="search"
-              placeholder="Buscar #venta, cliente, teléfono o prenda [F2]..."
-              [value]="searchQuery()"
-              (input)="onSearchInput($any($event.target).value)"
-              aria-label="Buscar comprobante, cliente, teléfono o prenda"
-              class="w-full h-10 pl-10 pr-10 rounded-m3-full bg-surface-lowest hover:bg-surface-high/60 focus:bg-surface-lowest text-sm text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40 m3-transition-fast"
-            />
-            @if (searchQuery()) {
+      <!-- Modern Ledger Filter Bar: Search + Primary Status Glider + M3 Filters Popover -->
+      <div class="relative z-30 p-3 sm:px-4 sm:py-2.5 border-b border-outline-sub/30 rounded-t-m3-xl shrink-0 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Row 1 (Mobile): Search + Filters Trigger | Desktop: Inline with Status Glider -->
+          <div class="flex items-center gap-2 w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
+            <div class="relative flex-1 min-w-0 group">
+              <span
+                class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-rounded text-[18px] text-muted group-focus-within:text-primary m3-transition-fast pointer-events-none"
+                aria-hidden="true"
+              >
+                search
+              </span>
+              <input
+                #searchInput
+                type="search"
+                placeholder="Buscar #venta, cliente o prenda..."
+                [value]="searchQuery()"
+                (input)="onSearchInput($any($event.target).value)"
+                aria-label="Buscar comprobante, cliente, teléfono o prenda"
+                class="w-full h-9 pl-9 pr-8 rounded-m3-full bg-surface-lowest hover:bg-surface-high/60 focus:bg-surface-lowest text-xs sm:text-sm text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40 m3-transition-fast"
+              />
+              @if (searchQuery()) {
+                <button
+                  type="button"
+                  (click)="onSearchInput('')"
+                  aria-label="Limpiar búsqueda"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high m3-transition-fast cursor-pointer"
+                >
+                  <span class="material-symbols-rounded text-[16px]" aria-hidden="true">close</span>
+                </button>
+              }
+            </div>
+
+            <!-- Mobile-Positioned Filters Trigger (Inline with Search on < sm) -->
+            <div class="sm:hidden shrink-0">
               <button
                 type="button"
-                (click)="onSearchInput('')"
-                aria-label="Limpiar búsqueda"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high m3-transition-fast cursor-pointer"
+                data-filters-trigger
+                (click)="toggleFiltersPopover('mobile')"
+                [attr.aria-expanded]="filtersPopoverOpen()"
+                aria-haspopup="dialog"
+                [class.invisible]="filtersPopoverOpen() && filtersTriggerSource() === 'mobile'"
+                [style.view-transition-name]="activeVt() === 'sales-filters-transform' && !filtersPopoverOpen() && filtersTriggerSource() === 'mobile' ? 'sales-filters-transform' : null"
+                class="inline-flex items-center gap-1.5 h-9 px-3 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                [class]="secondaryFilterCount() > 0 || filtersPopoverOpen()
+                  ? 'bg-primary-box text-on-primary-box'
+                  : 'bg-surface-lowest text-main border border-outline-sub/40 hover:bg-surface-high'"
               >
-                <span class="material-symbols-rounded text-[18px]" aria-hidden="true">close</span>
+                <span class="material-symbols-rounded text-[17px]" aria-hidden="true">tune</span>
+                <span>Filtros</span>
+                @if (secondaryFilterCount() > 0) {
+                  <span class="h-4 min-w-4 px-1 rounded-full bg-primary text-on-primary text-[10px] font-bold grid place-items-center tabular-nums">
+                    {{ secondaryFilterCount() }}
+                  </span>
+                }
+              </button>
+            </div>
+          </div>
+
+          <!-- Primary Status Glider Pill (Single Clean Glider — Zero Competition) -->
+          <div
+            role="radiogroup"
+            aria-label="Filtrar por estado"
+            class="relative w-full sm:w-auto sm:min-w-[276px] grid grid-cols-3 p-0.5 rounded-m3-full bg-surface-lowest border border-outline-sub/35 shrink-0"
+          >
+            <span
+              class="sales-glider"
+              [style.transform]="'translateX(' + (statusFilterIndex() * 100) + '%)'"
+              aria-hidden="true"
+            ></span>
+            @for (opt of statusFilterOptions; track opt.id) {
+              @let active = statusFilter() === opt.id;
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="active"
+                (click)="setStatusFilter(opt.id)"
+                class="relative z-10 inline-flex items-center justify-center gap-1 h-7 px-2 rounded-m3-full text-[11px] font-semibold cursor-pointer transition-colors duration-200 focus-ring-m3 min-w-0"
+                [class]="active ? 'text-on-primary-box' : 'text-muted hover:text-main'"
+              >
+                <span class="truncate">{{ opt.label }}</span>
+                <span class="text-[10px] opacity-75 tabular-nums shrink-0">{{ statusCount(opt.id) }}</span>
               </button>
             }
           </div>
 
-          <!-- Channel Filter Chips -->
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Filtrar por canal de venta">
-            @for (channel of channelFilterOptions; track channel.id) {
-              <m3-chip
-                type="filter"
-                [icon]="channel.icon"
-                [selected]="channelFilter() === channel.id"
-                [count]="distribution().byChannel[channel.id]"
-                (action)="toggleChannelFilter(channel.id)"
-              >
-                {{ channel.label }}
-              </m3-chip>
-            }
+          <!-- Desktop Filters Trigger + Anchored M3 Popover -->
+          <div #filtersAnchor class="w-full sm:w-auto sm:relative sm:ml-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              (click)="toggleFiltersPopover('desktop')"
+              [attr.aria-expanded]="filtersPopoverOpen()"
+              aria-haspopup="dialog"
+              [class.invisible]="filtersPopoverOpen() && filtersTriggerSource() === 'desktop'"
+              [style.view-transition-name]="activeVt() === 'sales-filters-transform' && !filtersPopoverOpen() && filtersTriggerSource() === 'desktop' ? 'sales-filters-transform' : null"
+              class="hidden sm:inline-flex items-center gap-1.5 h-8 px-3.5 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+              [class]="secondaryFilterCount() > 0 || filtersPopoverOpen()
+                ? 'bg-primary-box text-on-primary-box'
+                : 'bg-surface-lowest text-main border border-outline-sub/40 hover:bg-surface-high'"
+            >
+              <span class="material-symbols-rounded text-[16px]" aria-hidden="true">tune</span>
+              <span>Filtros</span>
+              @if (secondaryFilterCount() > 0) {
+                <span class="h-4 min-w-4 px-1 rounded-full bg-primary text-on-primary text-[10px] font-bold grid place-items-center tabular-nums">
+                  {{ secondaryFilterCount() }}
+                </span>
+              }
+            </button>
 
             @if (hasActiveFilters()) {
-              <m3-button
-                variant="text"
-                size="sm"
-                icon="filter_alt_off"
-                customClass="shrink-0"
-                (action)="clearAllFilters()"
+              <div class="hidden sm:block shrink-0">
+                <m3-button
+                  variant="text"
+                  size="sm"
+                  icon="filter_alt_off"
+                  (action)="clearAllFilters()"
+                >
+                  Limpiar
+                </m3-button>
+              </div>
+            }
+
+            <!-- Anchored M3 Expressive Secondary Filters Popover (Container Transform Expand) -->
+            @if (filtersPopoverOpen()) {
+              <div
+                role="dialog"
+                aria-label="Filtros avanzados de ventas"
+                [style.view-transition-name]="activeVt() === 'sales-filters-transform' ? 'sales-filters-transform' : null"
+                class="absolute left-0 right-0 sm:left-auto sm:right-0 top-[calc(100%+8px)] z-50 sm:w-[336px] rounded-m3-xl bg-surface-high border border-outline-sub/55 shadow-xl p-4 space-y-4"
               >
-                Limpiar
-              </m3-button>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-rounded text-[18px] text-primary" aria-hidden="true">tune</span>
+                    <h3 class="text-xs font-display font-bold text-main">Filtrar comprobantes</h3>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="closeFiltersPopover()"
+                    aria-label="Cerrar filtros"
+                    class="h-7 w-7 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-low cursor-pointer m3-transition-fast"
+                  >
+                    <span class="material-symbols-rounded text-[17px]" aria-hidden="true">close</span>
+                  </button>
+                </div>
+
+                <!-- Facet 1: Payment Method (Full Spanish Labels) -->
+                <div class="space-y-1.5">
+                  <p class="text-[11px] font-semibold text-muted">Método de pago</p>
+                  <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Método de pago">
+                    @for (method of paymentFilterOptions; track method.id) {
+                      @let active = paymentFilter() === method.id;
+                      <button
+                        type="button"
+                        role="radio"
+                        [attr.aria-checked]="active"
+                        (click)="setPaymentFilter(method.id)"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                        [class]="active
+                          ? 'bg-primary text-on-primary shadow-2xs'
+                          : 'bg-surface text-main hover:bg-surface-low border border-outline-sub/40'"
+                      >
+                        <span>{{ method.label }}</span>
+                        @if (method.id !== 'all') {
+                          <span class="text-[10px] opacity-80 tabular-nums">{{ paymentCount(method.id) }}</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Facet 2: Sales Channel -->
+                <div class="space-y-1.5">
+                  <p class="text-[11px] font-semibold text-muted">Canal de venta</p>
+                  <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Canal de venta">
+                    @for (channel of channelFilterOptions; track channel.id) {
+                      @let active = channelFilter() === channel.id;
+                      <button
+                        type="button"
+                        role="radio"
+                        [attr.aria-checked]="active"
+                        (click)="setChannelFilter(channel.id)"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                        [class]="active
+                          ? 'bg-primary text-on-primary shadow-2xs'
+                          : 'bg-surface text-main hover:bg-surface-low border border-outline-sub/40'"
+                      >
+                        <span>{{ channel.label }}</span>
+                        @if (channel.id !== 'all') {
+                          <span class="text-[10px] opacity-80 tabular-nums">{{ channelCount(channel.id) }}</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <div class="pt-2.5 border-t border-outline-sub/40 flex items-center justify-between gap-2">
+                  <m3-button
+                    variant="text"
+                    size="sm"
+                    [disabled]="secondaryFilterCount() === 0"
+                    (action)="clearSecondaryFilters()"
+                  >
+                    Restablecer
+                  </m3-button>
+                  <m3-button
+                    variant="filled"
+                    size="sm"
+                    (action)="closeFiltersPopover()"
+                  >
+                    Listo
+                  </m3-button>
+                </div>
+              </div>
             }
           </div>
         </div>
 
-        <!-- Status + Payment Method Filter Chips -->
-        <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar" role="group" aria-label="Filtrar por estado y método de pago">
-          <m3-chip
-            type="filter"
-            icon="list_alt"
-            [selected]="statusFilter() === 'all'"
-            [count]="distribution().total"
-            (action)="setStatusFilter('all')"
-          >
-            Todas
-          </m3-chip>
-          <m3-chip
-            type="filter"
-            icon="check_circle"
-            [selected]="statusFilter() === 'completed'"
-            [count]="distribution().completed"
-            (action)="setStatusFilter('completed')"
-          >
-            Completadas
-          </m3-chip>
-          <m3-chip
-            type="filter"
-            icon="block"
-            [selected]="statusFilter() === 'cancelled'"
-            [count]="distribution().cancelled"
-            (action)="setStatusFilter('cancelled')"
-          >
-            Anuladas
-          </m3-chip>
-
-          <span class="h-5 w-px bg-outline-sub/50 mx-1 shrink-0" aria-hidden="true"></span>
-
-          @for (method of paymentFilterOptions; track method.id) {
-            <m3-chip
-              type="filter"
-              [icon]="method.icon"
-              [selected]="paymentFilter() === method.id"
-              [count]="distribution().byPayment[method.id]"
-              (action)="togglePaymentFilter(method.id)"
+        <!-- Active Secondary Filter Removable Pills (Only Shown When Applied) -->
+        @if (secondaryFilterCount() > 0) {
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            @if (paymentFilter() !== 'all') {
+              <button
+                type="button"
+                (click)="setPaymentFilter('all')"
+                class="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-0.5 rounded-m3-full bg-primary-box/75 text-on-primary-box hover:bg-primary-box text-[11px] font-semibold cursor-pointer m3-transition-fast"
+              >
+                <span>Pago: {{ activePaymentFilterLabel() }}</span>
+                <span class="material-symbols-rounded text-[14px]" aria-hidden="true">close</span>
+              </button>
+            }
+            @if (channelFilter() !== 'all') {
+              <button
+                type="button"
+                (click)="setChannelFilter('all')"
+                class="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-0.5 rounded-m3-full bg-primary-box/75 text-on-primary-box hover:bg-primary-box text-[11px] font-semibold cursor-pointer m3-transition-fast"
+              >
+                <span>Canal: {{ activeChannelFilterLabel() }}</span>
+                <span class="material-symbols-rounded text-[14px]" aria-hidden="true">close</span>
+              </button>
+            }
+            <button
+              type="button"
+              (click)="clearAllFilters()"
+              class="sm:hidden text-[11px] font-semibold text-primary hover:underline px-1.5 cursor-pointer"
             >
-              {{ method.label }}
-            </m3-chip>
-          }
-        </div>
+              Limpiar todo
+            </button>
+          </div>
+        }
       </div>
 
       <!-- Wavy Reload Indicator over Existing Data -->
@@ -288,28 +413,30 @@
       }
 
       @if (salesService.isLoading() && filteredSales().length === 0) {
-        <div class="py-20 px-6 flex flex-col items-center justify-center gap-3.5 text-center">
+        <div class="flex-1 py-16 px-6 flex flex-col items-center justify-center gap-3.5 text-center">
           <m3-loading-indicator size="md" [contained]="true" color="primary" ariaLabel="Cargando historial de ventas" />
           <p class="text-sm font-medium text-muted">Cargando historial de ventas...</p>
         </div>
       } @else if (filteredSales().length === 0) {
-        <app-ui-empty-state
-          icon="receipt_long"
-          title="Sin comprobantes en esta vista"
-          [description]="hasActiveFilters()
-            ? 'No encontramos ventas que coincidan con los filtros activos.'
-            : 'Todavía no hay ventas registradas en el período seleccionado.'"
-          [actionLabel]="hasActiveFilters() ? 'Limpiar filtros' : undefined"
-          actionIcon="filter_alt_off"
-          (actionClick)="clearAllFilters()"
-        />
+        <div class="flex-1 flex items-center justify-center">
+          <app-ui-empty-state
+            icon="receipt_long"
+            title="Sin comprobantes en esta vista"
+            [description]="hasActiveFilters()
+              ? 'No encontramos ventas que coincidan con los filtros activos.'
+              : 'Todavía no hay ventas registradas en el período seleccionado.'"
+            [actionLabel]="hasActiveFilters() ? 'Limpiar filtros' : undefined"
+            actionIcon="filter_alt_off"
+            (actionClick)="clearAllFilters()"
+          />
+        </div>
       } @else {
-        <!-- DESKTOP SORTABLE LEDGER TABLE -->
-        <div class="hidden lg:block overflow-x-auto">
+        <!-- DESKTOP FLEX-FILL SORTABLE LEDGER TABLE (Sticky Header + Zero Outer Scroll) -->
+        <div class="hidden lg:block flex-1 min-h-0 overflow-y-auto m3-scrollbar">
           <table class="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr class="bg-surface-high/45 text-muted text-[11px] font-bold uppercase tracking-wider">
-                <th class="px-4 py-3" [attr.aria-sort]="ariaSort('saleNumber')">
+            <thead class="sticky top-0 z-10 bg-surface-high/95 backdrop-blur-xs">
+              <tr class="text-muted text-[11px] font-bold uppercase tracking-wider border-b border-outline-sub/35">
+                <th class="px-4 py-2.5" [attr.aria-sort]="ariaSort('saleNumber')">
                   <button
                     type="button"
                     (click)="toggleSort('saleNumber')"
@@ -321,7 +448,7 @@
                     </span>
                   </button>
                 </th>
-                <th class="px-4 py-3" [attr.aria-sort]="ariaSort('date')">
+                <th class="px-4 py-2.5" [attr.aria-sort]="ariaSort('date')">
                   <button
                     type="button"
                     (click)="toggleSort('date')"
@@ -333,9 +460,9 @@
                     </span>
                   </button>
                 </th>
-                <th class="px-4 py-3">Cliente</th>
-                <th class="px-4 py-3">Prendas</th>
-                <th class="px-4 py-3 text-right" [attr.aria-sort]="ariaSort('total')">
+                <th class="px-4 py-2.5">Cliente</th>
+                <th class="px-4 py-2.5">Prendas</th>
+                <th class="px-4 py-2.5 text-right" [attr.aria-sort]="ariaSort('total')">
                   <button
                     type="button"
                     (click)="toggleSort('total')"
@@ -347,7 +474,7 @@
                     </span>
                   </button>
                 </th>
-                <th class="px-4 py-3 text-center" [attr.aria-sort]="ariaSort('status')">
+                <th class="px-4 py-2.5 text-center" [attr.aria-sort]="ariaSort('status')">
                   <button
                     type="button"
                     (click)="toggleSort('status')"
@@ -359,7 +486,7 @@
                     </span>
                   </button>
                 </th>
-                <th class="px-4 py-3 text-right xl:hidden">Acciones</th>
+                <th class="px-4 py-2.5 text-right xl:hidden">Acciones</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-outline-sub/30">
@@ -381,8 +508,15 @@
                     : 'hover:bg-surface-high/55'"
                   [class.opacity-70]="isCancelled(sale.status)"
                 >
-                  <!-- Comprobante + Real Parsed Channel -->
-                  <td class="px-4 py-3.5">
+                  <!-- Comprobante + Real Parsed Channel + Inspected 3px Left Rail -->
+                  <td class="relative px-4 py-3">
+                    @if (isInspected) {
+                      <span
+                        class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full"
+                        [class]="isCancelled(sale.status) ? 'bg-error' : 'bg-primary'"
+                        aria-hidden="true"
+                      ></span>
+                    }
                     <div class="flex items-center gap-2.5">
                       <div
                         class="h-8 w-8 rounded-m3-md grid place-items-center shrink-0 m3-transition-fast"
@@ -402,17 +536,17 @@
                   </td>
 
                   <!-- Fecha en español -->
-                  <td class="px-4 py-3.5 whitespace-nowrap">
+                  <td class="px-4 py-3 whitespace-nowrap">
                     <p class="text-xs font-semibold text-main tabular-nums leading-tight">
                       {{ formatDate(sale.date) }}
                     </p>
                     <p class="text-[11px] text-muted tabular-nums mt-0.5">
-                      {{ formatTime(sale.date) }} · {{ getVendorName(sale.vendedorId) }}
+                      {{ formatTime(sale.date) }} · {{ getSaleVendorName(sale) }}
                     </p>
                   </td>
 
                   <!-- Cliente -->
-                  <td class="px-4 py-3.5 max-w-[190px]">
+                  <td class="px-4 py-3 max-w-[180px]">
                     <div class="flex items-center gap-2 min-w-0">
                       <div class="h-7 w-7 rounded-full bg-surface-high text-muted font-display font-bold text-[11px] grid place-items-center shrink-0">
                         {{ (sale.customer?.name || 'C')[0] | uppercase }}
@@ -429,7 +563,7 @@
                   </td>
 
                   <!-- Prendas -->
-                  <td class="px-4 py-3.5 max-w-[195px]">
+                  <td class="px-4 py-3 max-w-[190px]">
                     <p class="text-xs font-medium text-main truncate leading-tight">
                       {{ getGarmentSummary(sale) }}
                     </p>
@@ -439,7 +573,7 @@
                   </td>
 
                   <!-- Pago y Total -->
-                  <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
                     <p
                       class="text-sm font-display font-bold tabular-nums leading-tight"
                       [class]="isCancelled(sale.status) ? 'text-muted line-through' : 'text-main'"
@@ -455,7 +589,7 @@
                   </td>
 
                   <!-- Estado -->
-                  <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                  <td class="px-4 py-3 text-center whitespace-nowrap">
                     <span
                       class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full text-[11px] font-bold"
                       [class]="badge.class"
@@ -467,8 +601,8 @@
                     </span>
                   </td>
 
-                  <!-- Acciones solo en lg..xl (en >= xl se operan desde el Inspector Lateral sin redundancia) -->
-                  <td class="px-4 py-3.5 text-right whitespace-nowrap xl:hidden" (click)="$event.stopPropagation()">
+                  <!-- Acciones solo en lg..xl (en >= xl se operan desde el Inspector Lateral) -->
+                  <td class="px-4 py-3 text-right whitespace-nowrap xl:hidden" (click)="$event.stopPropagation()">
                     <div class="inline-flex items-center justify-end gap-0.5">
                       <m3-button
                         variant="text"
@@ -488,7 +622,7 @@
                         [ariaLabel]="'Imprimir ticket ' + sale.saleNumber"
                         (action)="printTicket(sale)"
                       />
-                      @if (sale.status === 'completed') {
+                      @if (canCancelSale(sale)) {
                         <m3-button
                           variant="text"
                           size="sm"
@@ -506,25 +640,10 @@
                 </tr>
               }
             </tbody>
-            <!-- Accounting Ledger Totals Row -->
-            <tfoot>
-              <tr class="bg-surface-high/45 border-t border-outline-sub/40 text-xs font-semibold text-main">
-                <td colspan="3" class="px-4 py-3 text-muted">
-                  Sumatoria contable filtrada ({{ summary().count }} válidas · excluye anulaciones)
-                </td>
-                <td colspan="4" class="px-4 py-3 text-right tabular-nums whitespace-nowrap">
-                  <span class="text-muted font-medium">Op. Gravada:</span> S/ {{ summary().subtotal | number: '1.2-2' }}
-                  <span class="mx-2 text-outline-sub" aria-hidden="true">·</span>
-                  <span class="text-muted font-medium">IGV:</span> S/ {{ summary().tax | number: '1.2-2' }}
-                  <span class="mx-2 text-outline-sub" aria-hidden="true">·</span>
-                  <span class="text-primary font-display font-bold">Total: S/ {{ summary().total | number: '1.2-2' }}</span>
-                </td>
-              </tr>
-            </tfoot>
           </table>
         </div>
 
-        <!-- MOBILE / TABLET LIST -->
+        <!-- MOBILE / TABLET LIST (Airy Tap-to-Inspect Cards — No Cramped 3-Button Wall) -->
         <div class="lg:hidden divide-y divide-outline-sub/35">
           @for (sale of filteredSales(); track sale.id) {
             @let badge = getStatusBadge(sale.status);
@@ -533,19 +652,21 @@
             @let isRowCancelTarget = activeSaleTriggerId() === sale.id && activeVt() === 'sale-cancel-transform';
             <div
               (click)="viewDetails(sale)"
-              class="p-4 hover:bg-surface-high/50 m3-transition-fast cursor-pointer space-y-3"
+              [class.invisible]="selectedSale()?.id === sale.id && isRowDetailTarget"
+              [style.view-transition-name]="isRowDetailTarget && !selectedSale() ? 'sale-detail-transform' : null"
+              class="px-3.5 py-3.5 hover:bg-surface-high/50 m3-transition-fast cursor-pointer space-y-2"
               [class.opacity-75]="isCancelled(sale.status)"
             >
-              <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start justify-between gap-2.5">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="h-10 w-10 rounded-m3-md bg-primary-box/65 text-on-primary-box font-display font-bold text-sm grid place-items-center shrink-0">
+                  <div class="h-9 w-9 rounded-m3-md bg-primary-box/65 text-on-primary-box font-display font-bold text-xs grid place-items-center shrink-0">
                     {{ (sale.customer?.name || 'C')[0] | uppercase }}
                   </div>
                   <div class="min-w-0">
-                    <p class="text-sm font-semibold text-main truncate">
+                    <p class="text-sm font-semibold text-main truncate leading-tight">
                       {{ sale.customer?.name || 'Clientes Varios' }}
                     </p>
-                    <p class="text-[11px] text-muted font-mono truncate">
+                    <p class="text-[11px] text-muted font-mono truncate mt-0.5">
                       {{ sale.saleNumber }} · {{ getResolvedChannelLabel(sale) }}
                     </p>
                   </div>
@@ -553,124 +674,153 @@
 
                 <div class="text-right shrink-0">
                   <p
-                    class="text-base font-display font-bold tabular-nums"
+                    class="text-sm font-display font-bold tabular-nums leading-tight"
                     [class]="isCancelled(sale.status) ? 'text-muted line-through' : 'text-main'"
                   >
                     S/ {{ sale.total | number: '1.2-2' }}
                   </p>
-                  <p class="text-[11px] text-muted">
+                  <p class="text-[11px] text-muted mt-0.5">
                     {{ getPaymentMethodLabel(sale.paymentMethod) }}
                   </p>
                 </div>
               </div>
 
-              <div class="flex items-center justify-between gap-2 text-[11px] text-muted">
-                <span class="truncate">
-                  {{ formatDate(sale.date) }} · {{ formatTime(sale.date) }} · {{ units }} {{ units === 1 ? 'ud.' : 'uds.' }}
-                </span>
-                <span
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-m3-full text-[10px] font-bold shrink-0"
-                  [class]="badge.class"
-                >
-                  {{ badge.label }}
-                </span>
-              </div>
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <div class="flex items-center gap-1.5 min-w-0 text-[11px] text-muted">
+                  <span
+                    class="inline-flex items-center px-2 py-0.5 rounded-m3-full text-[10px] font-bold shrink-0"
+                    [class]="badge.class"
+                  >
+                    {{ badge.label }}
+                  </span>
+                  <span class="truncate tabular-nums">
+                    {{ formatDate(sale.date) }} · {{ formatTime(sale.date) }} · {{ units }} {{ units === 1 ? 'ud.' : 'uds.' }}
+                  </span>
+                </div>
 
-              <div class="flex items-center gap-2 pt-1" (click)="$event.stopPropagation()">
-                <m3-button
-                  variant="tonal"
-                  size="sm"
-                  icon="visibility"
-                  customClass="flex-1"
-                  [invisible]="selectedSale()?.id === sale.id"
-                  [viewTransitionName]="isRowDetailTarget && !selectedSale() ? 'sale-detail-transform' : null"
-                  (action)="viewDetails(sale)"
-                >
-                  Comprobante
-                </m3-button>
-                <m3-button
-                  variant="tonal"
-                  size="sm"
-                  icon="print"
-                  customClass="flex-1"
-                  (action)="printTicket(sale)"
-                >
-                  Ticket
-                </m3-button>
-                @if (sale.status === 'completed') {
+                <div class="inline-flex items-center gap-0.5 shrink-0" (click)="$event.stopPropagation()">
                   <m3-button
                     variant="text"
                     size="sm"
                     [iconOnly]="true"
-                    icon="block"
-                    customClass="!text-error shrink-0"
-                    [invisible]="cancelModalOpen() && saleToCancel()?.id === sale.id"
-                    [viewTransitionName]="isRowCancelTarget && !cancelModalOpen() ? 'sale-cancel-transform' : null"
-                    [ariaLabel]="'Anular venta ' + sale.saleNumber"
-                    (action)="openCancelModal(sale)"
+                    icon="print"
+                    [ariaLabel]="'Imprimir ticket ' + sale.saleNumber"
+                    (action)="printTicket(sale)"
                   />
-                }
+                  @if (canCancelSale(sale)) {
+                    <m3-button
+                      variant="text"
+                      size="sm"
+                      [iconOnly]="true"
+                      icon="block"
+                      customClass="!text-error"
+                      [invisible]="cancelModalOpen() && saleToCancel()?.id === sale.id"
+                      [viewTransitionName]="isRowCancelTarget && !cancelModalOpen() ? 'sale-cancel-transform' : null"
+                      [ariaLabel]="'Anular venta ' + sale.saleNumber"
+                      (action)="openCancelModal(sale)"
+                    />
+                  }
+                </div>
               </div>
             </div>
           }
         </div>
 
-        <!-- M3 PAGINATION FOOTER -->
-        <div class="px-4 sm:px-5 py-3.5 border-t border-outline-sub/35 bg-surface-high/25 flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3">
-            <span class="text-xs font-medium text-muted tabular-nums">
-              Mostrando <strong class="text-main">{{ pageRangeLabel() }}</strong> ventas
+        <!-- PINNED ACCOUNTING TOTALS + PAGINATION FOOTER (Always Visible on Desktop) -->
+        <div class="shrink-0 border-t border-outline-sub/35 bg-surface-high/25 rounded-b-m3-xl overflow-hidden">
+          <div class="hidden lg:flex items-center justify-between gap-4 px-4 py-2 bg-surface-high/35 border-b border-outline-sub/30 text-xs font-semibold text-main">
+            <span class="text-muted truncate">
+              Sumatoria filtrada ({{ summary().count }} válidas · excluye anulaciones)
             </span>
-            <m3-button-group
-              variant="connected"
-              size="sm"
-              selectionMode="single"
-              ariaLabel="Registros por página"
-              [options]="pageSizeOptions"
-              [value]="[salesService.pageSize().toString()]"
-              (selectionChange)="onPageSizeSelection($event)"
-            />
+            <div class="text-right tabular-nums whitespace-nowrap shrink-0">
+              <span class="text-muted font-medium">Op. Gravada:</span> S/ {{ summary().subtotal | number: '1.2-2' }}
+              <span class="mx-2 text-outline-sub" aria-hidden="true">·</span>
+              <span class="text-muted font-medium">IGV:</span> S/ {{ summary().tax | number: '1.2-2' }}
+              <span class="mx-2 text-outline-sub" aria-hidden="true">·</span>
+              <span class="text-primary font-display font-bold">Total: S/ {{ summary().total | number: '1.2-2' }}</span>
+            </div>
           </div>
 
-          <div class="flex items-center gap-2">
-            <m3-button
-              variant="tonal"
-              size="sm"
-              [iconOnly]="true"
-              icon="chevron_left"
-              ariaLabel="Página anterior"
-              [disabled]="salesService.currentPage() === 0"
-              (action)="prevPage()"
-            />
-            <span class="text-xs font-semibold text-main tabular-nums px-2">
-              Página {{ salesService.currentPage() + 1 }} de {{ salesService.totalPages() }}
-            </span>
-            <m3-button
-              variant="tonal"
-              size="sm"
-              [iconOnly]="true"
-              icon="chevron_right"
-              ariaLabel="Página siguiente"
-              [disabled]="salesService.currentPage() >= salesService.totalPages() - 1"
-              (action)="nextPage()"
-            />
+          <div class="px-4 py-2.5 flex flex-col sm:flex-row gap-2.5 items-center justify-between">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+              <span class="text-xs font-medium text-muted tabular-nums">
+                Mostrando <strong class="text-main">{{ pageRangeLabel() }}</strong> ventas
+              </span>
+              <m3-button-group
+                variant="connected"
+                size="xs"
+                selectionMode="single"
+                ariaLabel="Registros por página"
+                [options]="pageSizeOptions"
+                [value]="[salesService.pageSize().toString()]"
+                (selectionChange)="onPageSizeSelection($event)"
+              />
+            </div>
+
+            <div class="flex items-center gap-1">
+              <m3-button
+                variant="text"
+                size="sm"
+                [iconOnly]="true"
+                icon="first_page"
+                ariaLabel="Primera página"
+                [disabled]="salesService.currentPage() === 0"
+                (action)="firstPage()"
+              />
+              <m3-button
+                variant="tonal"
+                size="sm"
+                [iconOnly]="true"
+                icon="chevron_left"
+                ariaLabel="Página anterior"
+                [disabled]="salesService.currentPage() === 0"
+                (action)="prevPage()"
+              />
+              <span class="text-xs font-semibold text-main tabular-nums px-2">
+                Página {{ salesService.currentPage() + 1 }} de {{ salesService.totalPages() }}
+              </span>
+              <m3-button
+                variant="tonal"
+                size="sm"
+                [iconOnly]="true"
+                icon="chevron_right"
+                ariaLabel="Página siguiente"
+                [disabled]="salesService.currentPage() >= salesService.totalPages() - 1"
+                (action)="nextPage()"
+              />
+              <m3-button
+                variant="text"
+                size="sm"
+                [iconOnly]="true"
+                icon="last_page"
+                ariaLabel="Última página"
+                [disabled]="salesService.currentPage() >= salesService.totalPages() - 1"
+                (action)="lastPage()"
+              />
+            </div>
           </div>
         </div>
       }
     </m3-card>
 
-    <!-- RIGHT DETAIL: LIVE ACCOUNTING INSPECTOR (Desktop >= xl) -->
+    <!-- RIGHT DETAIL: FULL-HEIGHT ACCOUNTING INSPECTOR (Desktop >= xl) -->
     @if (inspectedSale(); as current) {
       @let badge = getStatusBadge(current.status);
       @let meta = inspectedMeta();
       <aside
         aria-label="Inspector contable de comprobante"
-        class="hidden xl:block w-[360px] 2xl:w-[392px] shrink-0 sticky top-5"
+        class="hidden xl:flex xl:flex-col w-[356px] 2xl:w-[388px] shrink-0 lg:h-full lg:min-h-0"
       >
-        <m3-card variant="filled" surface="low" shape="xl" padding="md" customClass="space-y-4">
-          <!-- Inspector Top: Clickable Code + Doc Type + Status + Copy Full Summary -->
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0 space-y-1.5">
+        <m3-card
+          variant="filled"
+          surface="low"
+          shape="xl"
+          padding="none"
+          customClass="flex flex-col h-full min-h-0 overflow-hidden"
+        >
+          <!-- Inspector Header -->
+          <div class="p-4 pb-3 border-b border-outline-sub/35 shrink-0 flex items-start justify-between gap-2">
+            <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -711,104 +861,129 @@
             </m3-button>
           </div>
 
-          <!-- Itemized Garment Detail -->
-          <div class="space-y-2">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-muted">
-              Detalle de prendas ({{ getSaleUnits(current) }})
-            </p>
-            <div class="rounded-m3-lg bg-surface-lowest p-3 space-y-2.5 max-h-52 overflow-y-auto m3-scrollbar">
-              @for (item of current.items; track item.productId + (item.variantId || '') + $index) {
-                <div class="flex items-start justify-between gap-2 text-xs">
-                  <div class="min-w-0">
-                    <p class="font-semibold text-main leading-snug truncate">
-                      <span class="text-primary tabular-nums mr-1">{{ item.quantity }}×</span>{{ item.productName }}
-                    </p>
-                    <p class="text-[10px] text-muted truncate">
-                      S/ {{ item.unitPrice | number: '1.2-2' }} c/u
-                      @if (item.size) {
-                        <span> · Talla {{ item.size }}</span>
-                      }
-                      @if (item.color) {
-                        <span> · {{ item.color }}</span>
-                      }
-                    </p>
+          <!-- Scrollable Inspector Body -->
+          <div class="flex-1 min-h-0 overflow-y-auto m3-scrollbar p-4 space-y-3.5">
+            <!-- Itemized Garment Detail -->
+            <div class="space-y-1.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-muted">
+                Detalle de prendas ({{ getSaleUnits(current) }})
+              </p>
+              <div class="rounded-m3-lg bg-surface-lowest p-3 space-y-2.5">
+                @for (item of current.items; track item.productId + (item.variantId || '') + $index) {
+                  @let thumb = getProductImage(item.productId);
+                  <div class="flex items-center justify-between gap-2.5 text-xs">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-8 h-10 rounded-m3-sm overflow-hidden bg-surface-high shrink-0 grid place-items-center">
+                        @if (thumb) {
+                          <img
+                            [src]="thumb"
+                            [alt]="item.productName"
+                            class="h-full w-full object-cover object-top"
+                          />
+                        } @else {
+                          <span class="material-symbols-rounded text-[16px] text-primary/45" aria-hidden="true">
+                            checkroom
+                          </span>
+                        }
+                      </div>
+                      <div class="min-w-0">
+                        <p class="font-semibold text-main leading-snug truncate">
+                          <span class="text-primary tabular-nums mr-1">{{ item.quantity }}×</span>{{ item.productName }}
+                        </p>
+                        <p class="text-[10px] text-muted truncate">
+                          S/ {{ item.unitPrice | number: '1.2-2' }} c/u
+                          @if (item.size) {
+                            <span> · Talla {{ item.size }}</span>
+                          }
+                          @if (item.color) {
+                            <span> · {{ item.color }}</span>
+                          }
+                        </p>
+                      </div>
+                    </div>
+                    <span class="font-semibold text-main tabular-nums shrink-0">
+                      S/ {{ (item.subtotal || item.unitPrice * item.quantity) | number: '1.2-2' }}
+                    </span>
                   </div>
-                  <span class="font-semibold text-main tabular-nums shrink-0">
-                    S/ {{ (item.subtotal || item.unitPrice * item.quantity) | number: '1.2-2' }}
-                  </span>
+                }
+              </div>
+            </div>
+
+            <!-- Fiscal Breakdown Card -->
+            <div class="rounded-m3-lg bg-surface-lowest p-3.5 space-y-1.5 text-xs">
+              @if (current.discount > 0) {
+                <div class="flex justify-between text-success font-semibold">
+                  <span>Descuento aplicado</span>
+                  <span class="tabular-nums">-S/ {{ current.discount | number: '1.2-2' }}</span>
+                </div>
+              }
+              <div class="flex justify-between text-muted">
+                <span>Op. Gravada</span>
+                <span class="tabular-nums">S/ {{ current.subtotal | number: '1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between text-muted">
+                <span>IGV ({{ taxPercent() }}%)</span>
+                <span class="tabular-nums">S/ {{ current.tax | number: '1.2-2' }}</span>
+              </div>
+              <div class="flex justify-between items-baseline text-main font-bold pt-2 border-t border-outline-sub/35">
+                <span>Total comprobante</span>
+                <span
+                  class="text-base font-display tabular-nums"
+                  [class.line-through]="isCancelled(current.status)"
+                  [class.text-error]="isCancelled(current.status)"
+                >
+                  S/ {{ current.total | number: '1.2-2' }}
+                </span>
+              </div>
+
+              @if (meta.amountPaid !== undefined) {
+                <div class="flex justify-between text-[11px] text-muted pt-1.5 border-t border-dashed border-outline-sub/40">
+                  <span>Recibido ({{ getPaymentMethodLabel(current.paymentMethod) }})</span>
+                  <span class="tabular-nums">S/ {{ meta.amountPaid | number: '1.2-2' }}</span>
+                </div>
+              }
+              @if (meta.changeDue && meta.changeDue > 0) {
+                <div class="flex justify-between text-[11px] text-success font-semibold">
+                  <span>Vuelto entregado</span>
+                  <span class="tabular-nums">S/ {{ meta.changeDue | number: '1.2-2' }}</span>
                 </div>
               }
             </div>
-          </div>
 
-          <!-- Fiscal Breakdown Card -->
-          <div class="rounded-m3-lg bg-surface-lowest p-3.5 space-y-1.5 text-xs">
-            @if (current.discount > 0) {
-              <div class="flex justify-between text-success font-semibold">
-                <span>Descuento aplicado</span>
-                <span class="tabular-nums">-S/ {{ current.discount | number: '1.2-2' }}</span>
+            @if (meta.cancellationReason) {
+              <div class="rounded-m3-md bg-error-box/45 text-on-error-box px-3 py-2 text-[11px]">
+                <span class="font-bold">Motivo anulación:</span> {{ meta.cancellationReason }}
               </div>
             }
-            <div class="flex justify-between text-muted">
-              <span>Op. Gravada</span>
-              <span class="tabular-nums">S/ {{ current.subtotal | number: '1.2-2' }}</span>
-            </div>
-            <div class="flex justify-between text-muted">
-              <span>IGV ({{ taxPercent() }}%)</span>
-              <span class="tabular-nums">S/ {{ current.tax | number: '1.2-2' }}</span>
-            </div>
-            <div class="flex justify-between items-baseline text-main font-bold pt-2 border-t border-outline-sub/35">
-              <span>Total comprobante</span>
-              <span
-                class="text-base font-display tabular-nums"
-                [class.line-through]="isCancelled(current.status)"
-                [class.text-error]="isCancelled(current.status)"
-              >
-                S/ {{ current.total | number: '1.2-2' }}
-              </span>
-            </div>
 
-            @if (meta.amountPaid !== undefined) {
-              <div class="flex justify-between text-[11px] text-muted pt-1.5 border-t border-dashed border-outline-sub/40">
-                <span>Recibido ({{ getPaymentMethodLabel(current.paymentMethod) }})</span>
-                <span class="tabular-nums">S/ {{ meta.amountPaid | number: '1.2-2' }}</span>
+            @if (meta.cleanNote) {
+              <div class="rounded-m3-md bg-surface-high/60 px-3 py-2 text-[11px] text-muted">
+                <span class="font-semibold text-main">Nota:</span> {{ meta.cleanNote }}
               </div>
             }
-            @if (meta.changeDue && meta.changeDue > 0) {
-              <div class="flex justify-between text-[11px] text-success font-semibold">
-                <span>Vuelto entregado</span>
-                <span class="tabular-nums">S/ {{ meta.changeDue | number: '1.2-2' }}</span>
+
+            <!-- Audit Context Grid (Channel + Vendor + Method) -->
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-m3-md bg-surface-lowest px-3 py-2">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Canal · Cajero</p>
+                <p class="text-xs font-semibold text-main truncate mt-0.5">{{ meta.channelLabel }}</p>
+                <p class="text-[10px] text-muted truncate">{{ getSaleVendorName(current) }}</p>
               </div>
-            }
-          </div>
-
-          @if (meta.cleanNote) {
-            <div class="rounded-m3-md bg-surface-high/60 px-3 py-2 text-[11px] text-muted">
-              <span class="font-semibold text-main">Nota:</span> {{ meta.cleanNote }}
-            </div>
-          }
-
-          <!-- Audit Context Grid (Channel + Vendor + Method) -->
-          <div class="grid grid-cols-2 gap-2">
-            <div class="rounded-m3-md bg-surface-lowest px-3 py-2">
-              <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Canal · Cajero</p>
-              <p class="text-xs font-semibold text-main truncate mt-0.5">{{ meta.channelLabel }}</p>
-              <p class="text-[10px] text-muted truncate">{{ getVendorName(current.vendedorId) }}</p>
-            </div>
-            <div class="rounded-m3-md bg-surface-lowest px-3 py-2">
-              <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Medio de pago</p>
-              <p class="inline-flex items-center gap-1 text-xs font-semibold text-main mt-0.5">
-                <span class="material-symbols-rounded text-[15px] text-primary" aria-hidden="true">
-                  {{ getPaymentMethodIcon(current.paymentMethod) }}
-                </span>
-                <span>{{ getPaymentMethodLabel(current.paymentMethod) }}</span>
-              </p>
-              <p class="text-[10px] text-muted">Caja activa POS</p>
+              <div class="rounded-m3-md bg-surface-lowest px-3 py-2">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Medio de pago</p>
+                <p class="inline-flex items-center gap-1 text-xs font-semibold text-main mt-0.5">
+                  <span class="material-symbols-rounded text-[15px] text-primary" aria-hidden="true">
+                    {{ getPaymentMethodIcon(current.paymentMethod) }}
+                  </span>
+                  <span>{{ getPaymentMethodLabel(current.paymentMethod) }}</span>
+                </p>
+                <p class="text-[10px] text-muted truncate">{{ meta.documentLabel || 'Nota de Venta' }}</p>
+              </div>
             </div>
           </div>
 
-          <!-- Direct Audit Actions (Single Source of Truth on >= xl with Container Transform) -->
-          <div class="space-y-2 pt-1">
+          <!-- Pinned Bottom Audit Actions -->
+          <div class="p-4 pt-3 border-t border-outline-sub/35 shrink-0 space-y-2 bg-surface-high/15">
             <div class="flex items-center gap-2">
               <m3-button
                 variant="tonal"
@@ -832,40 +1007,59 @@
               </m3-button>
             </div>
 
-            @if (current.customer?.phone || current.status === 'completed') {
-              <div class="flex items-center gap-2">
-                @if (current.customer?.phone) {
-                  <m3-button
-                    variant="tonal"
-                    size="sm"
-                    icon="chat"
-                    customClass="flex-1"
-                    (action)="sendInspectorWhatsApp(current)"
-                  >
-                    WhatsApp
-                  </m3-button>
-                }
-                @if (current.status === 'completed') {
-                  <m3-button
-                    variant="text"
-                    size="sm"
-                    icon="block"
-                    customClass="flex-1 !text-error"
-                    [invisible]="cancelModalOpen() && saleToCancel()?.id === current.id"
-                    [viewTransitionName]="activeVt() === 'sale-cancel-transform' && !cancelModalOpen() ? 'sale-cancel-transform' : null"
-                    (action)="openCancelModal(current)"
-                  >
-                    Anular venta
-                  </m3-button>
-                }
+            <div class="flex items-center gap-2">
+              <m3-button
+                variant="tonal"
+                size="sm"
+                icon="chat"
+                customClass="flex-1"
+                (action)="onInspectorWhatsAppAction(current)"
+              >
+                WhatsApp
+              </m3-button>
+              @if (canCancelSale(current)) {
+                <m3-button
+                  variant="text"
+                  size="sm"
+                  icon="block"
+                  customClass="flex-1 !text-error"
+                  [invisible]="cancelModalOpen() && saleToCancel()?.id === current.id"
+                  [viewTransitionName]="activeVt() === 'sale-cancel-transform' && !cancelModalOpen() ? 'sale-cancel-transform' : null"
+                  (action)="openCancelModal(current)"
+                >
+                  Anular venta
+                </m3-button>
+              }
+            </div>
+
+            @if (showInspectorWhatsAppInput()) {
+              <div class="rounded-m3-lg bg-surface-lowest border border-outline-sub/55 p-2 flex items-center gap-2">
+                <span class="material-symbols-rounded text-[17px] text-primary shrink-0" aria-hidden="true">chat</span>
+                <input
+                  type="tel"
+                  inputmode="tel"
+                  placeholder="Celular WhatsApp (opcional)"
+                  [ngModel]="inspectorWhatsAppPhone()"
+                  (ngModelChange)="inspectorWhatsAppPhone.set($event)"
+                  (keydown.enter)="sendInspectorWhatsApp(current, inspectorWhatsAppPhone())"
+                  aria-label="Número de WhatsApp del cliente"
+                  class="flex-1 min-w-0 bg-transparent text-xs text-main placeholder:text-muted focus:outline-none tabular-nums"
+                />
+                <button
+                  type="button"
+                  (click)="sendInspectorWhatsApp(current, inspectorWhatsAppPhone())"
+                  class="px-2.5 py-1 rounded-m3-full bg-primary text-on-primary text-[11px] font-bold cursor-pointer hover:opacity-95 m3-transition-fast shrink-0"
+                >
+                  Enviar
+                </button>
               </div>
             }
-          </div>
 
-          <p class="text-[10px] text-muted text-center">
-            Usa <kbd class="px-1 py-0.5 rounded bg-surface-high font-mono text-[9px]">↑</kbd> /
-            <kbd class="px-1 py-0.5 rounded bg-surface-high font-mono text-[9px]">↓</kbd> para auditar comprobantes
-          </p>
+            <p class="text-[10px] text-muted text-center">
+              Usa <kbd class="px-1 py-0.5 rounded bg-surface-high font-mono text-[9px]">↑</kbd> /
+              <kbd class="px-1 py-0.5 rounded bg-surface-high font-mono text-[9px]">↓</kbd> para auditar comprobantes
+            </p>
+          </div>
         </m3-card>
       </aside>
     }
@@ -877,7 +1071,8 @@
      ════════════════════════════════════════════════════════════ -->
 <app-sale-detail-modal
   [sale]="selectedSale()"
-  [vendorName]="selectedSale() ? getVendorName(selectedSale()!.vendedorId) : 'Sistema'"
+  [vendorName]="selectedSale() ? getSaleVendorName(selectedSale()!) : 'Sistema'"
+  [canCancel]="selectedSale() ? canCancelSale(selectedSale()!) : false"
   [viewTransitionName]="activeVt() === 'sale-detail-transform' && !!selectedSale() ? 'sale-detail-transform' : null"
   (closed)="closeDetails()"
   (printRequested)="onDetailPrinted($event)"

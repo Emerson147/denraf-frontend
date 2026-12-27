@@ -68,7 +68,8 @@ const QUICK_REASONS = ['Devolución', 'Error de cobro', 'Cambio de talla'] as co
           <div class="flex flex-wrap items-center gap-1.5">
             @for (preset of quickReasons; track preset) {
               <m3-chip
-                type="assist"
+                type="filter"
+                [selected]="reason() === preset"
                 (action)="reason.set(preset)"
               >
                 {{ preset }}
@@ -80,7 +81,7 @@ const QUICK_REASONS = ['Devolución', 'Error de cobro', 'Cambio de talla'] as co
             variant="outlined"
             label="Motivo de anulación"
             placeholder="Ej: Devolución, error en método de pago..."
-            leadingIcon="edit_note"
+            icon="edit_note"
             [value]="reason()"
             (valueChange)="reason.set($event)"
           />

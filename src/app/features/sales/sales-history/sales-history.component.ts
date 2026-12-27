@@ -13,6 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { UiPageHeaderComponent } from '../../../shared/ui/ui-page-header/ui-page-header.component';
@@ -28,10 +29,10 @@ import {
   M3ButtonGroupComponent,
   M3ButtonGroupOption,
 } from '../../../shared/components/button/button-group.component';
-import { M3ChipComponent } from '../../../shared/components/chip/chip.component';
 import { M3LoadingIndicatorComponent } from '../../../shared/components/progress/loading-indicator.component';
 import { M3LinearProgressComponent } from '../../../shared/components/progress/linear-progress.component';
 import { SalesService } from '../../../core/services/sales.service';
+import { ProductService } from '../../../core/services/product.service';
 import { BackendAuthService, UserDTO } from '../../../core/services/backend-auth.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -68,7 +69,8 @@ import {
 export type SalesVtName =
   | 'sale-detail-transform'
   | 'sale-cancel-transform'
-  | 'sales-range-transform';
+  | 'sales-range-transform'
+  | 'sales-filters-transform';
 export type SalesPeriodMode = DatePeriod | 'custom';
 
 const PERIOD_OPTIONS: M3ButtonGroupOption[] = [
@@ -84,25 +86,34 @@ const PAGE_SIZE_OPTIONS: M3ButtonGroupOption[] = [
   { id: '50', label: '50' },
 ];
 
-const PAYMENT_FILTER_OPTIONS: readonly {
-  readonly id: Exclude<SalePaymentFilter, 'all'>;
+const STATUS_FILTER_OPTIONS: readonly {
+  readonly id: SaleStatusFilter;
   readonly label: string;
-  readonly icon: string;
 }[] = [
-  { id: 'cash', label: 'Efectivo', icon: 'payments' },
-  { id: 'yape', label: 'Yape', icon: 'qr_code_2' },
-  { id: 'plin', label: 'Plin', icon: 'qr_code' },
-  { id: 'card', label: 'Tarjeta', icon: 'credit_card' },
+  { id: 'all', label: 'Todas' },
+  { id: 'completed', label: 'Completadas' },
+  { id: 'cancelled', label: 'Anuladas' },
+];
+
+const PAYMENT_FILTER_OPTIONS: readonly {
+  readonly id: SalePaymentFilter;
+  readonly label: string;
+}[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'cash', label: 'Efectivo' },
+  { id: 'yape', label: 'Yape' },
+  { id: 'plin', label: 'Plin' },
+  { id: 'card', label: 'Tarjeta' },
 ];
 
 const CHANNEL_FILTER_OPTIONS: readonly {
-  readonly id: Exclude<SaleChannelFilter, 'all'>;
+  readonly id: SaleChannelFilter;
   readonly label: string;
-  readonly icon: string;
 }[] = [
-  { id: 'tienda', label: 'Tienda', icon: 'storefront' },
-  { id: 'feria', label: 'Feria', icon: 'festival' },
-  { id: 'envio', label: 'Envío', icon: 'local_shipping' },
+  { id: 'all', label: 'Todos' },
+  { id: 'tienda', label: 'Tienda' },
+  { id: 'feria', label: 'Feria' },
+  { id: 'envio', label: 'Envío' },
 ];
 
 /**
@@ -115,6 +126,7 @@ const CHANNEL_FILTER_OPTIONS: readonly {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     RouterLink,
     UiPageHeaderComponent,
     UiEmptyStateComponent,
@@ -123,17 +135,70 @@ const CHANNEL_FILTER_OPTIONS: readonly {
     M3CardComponent,
     M3ButtonComponent,
     M3ButtonGroupComponent,
-    M3ChipComponent,
     M3LoadingIndicatorComponent,
     M3LinearProgressComponent,
     SaleDetailModalComponent,
     SaleCancelModalComponent,
   ],
   templateUrl: './sales-history.component.html',
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+
+      @media (min-width: 1024px) {
+        :host {
+          height: 100%;
+          min-height: 0;
+        }
+      }
+
+      .sales-glider {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        left: 2px;
+        width: calc((100% - 4px) / 3);
+        border-radius: 9999px;
+        background-color: var(--md-sys-color-primary-container);
+        box-shadow: 0 1px 2px oklch(0% 0 0 / 0.08);
+        transition: transform 280ms cubic-bezier(0.34, 1.32, 0.64, 1);
+        pointer-events: none;
+        will-change: transform;
+      }
+
+      @keyframes salesFilterPopIn {
+        from {
+          opacity: 0;
+          transform: translateY(-6px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .sales-filter-popover {
+        animation: salesFilterPopIn 180ms var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)) both;
+        transform-origin: top right;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .sales-glider {
+          transition: none;
+        }
+        .sales-filter-popover {
+          animation: none;
+        }
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SalesHistoryComponent {
   readonly salesService = inject(SalesService);
+  private readonly productService = inject(ProductService, { optional: true });
   private readonly authService = inject(BackendAuthService);
   private readonly settingsService = inject(SettingsService);
   private readonly toastService = inject(ToastService);
@@ -144,12 +209,27 @@ export class SalesHistoryComponent {
 
   readonly periodOptions = PERIOD_OPTIONS;
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  readonly statusFilterOptions = STATUS_FILTER_OPTIONS;
   readonly paymentFilterOptions = PAYMENT_FILTER_OPTIONS;
   readonly channelFilterOptions = CHANNEL_FILTER_OPTIONS;
 
   readonly availableUsers = signal<UserDTO[]>([]);
 
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('filtersAnchor') filtersAnchor?: ElementRef<HTMLElement>;
+
+  @HostListener('document:pointerdown', ['$event'])
+  onDocumentPointerDown(event: PointerEvent): void {
+    if (!this.filtersPopoverOpen()) return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      !this.filtersAnchor?.nativeElement.contains(target) &&
+      !target.closest('[data-filters-trigger]')
+    ) {
+      this.closeFiltersPopover();
+    }
+  }
 
   @HostListener('window:keydown.f2', ['$event'])
   onF2Key(event: Event): void {
@@ -184,8 +264,23 @@ export class SalesHistoryComponent {
   // Reactive filters & sorting
   readonly searchQuery = this.salesService.searchQuery;
   readonly statusFilter = this.salesService.statusFilter;
+  readonly statusFilterIndex = computed(() => {
+    const idx = this.statusFilterOptions.findIndex((o) => o.id === this.statusFilter());
+    return idx >= 0 ? idx : 0;
+  });
   readonly paymentFilter = this.salesService.paymentMethodFilter;
   readonly channelFilter = this.salesService.channelFilter;
+  readonly filtersPopoverOpen = signal(false);
+  readonly filtersTriggerSource = signal<'mobile' | 'desktop'>('desktop');
+  readonly secondaryFilterCount = computed(
+    () => (this.paymentFilter() !== 'all' ? 1 : 0) + (this.channelFilter() !== 'all' ? 1 : 0)
+  );
+  readonly activePaymentFilterLabel = computed(
+    () => this.paymentFilterOptions.find((o) => o.id === this.paymentFilter())?.label ?? ''
+  );
+  readonly activeChannelFilterLabel = computed(
+    () => this.channelFilterOptions.find((o) => o.id === this.channelFilter())?.label ?? ''
+  );
   readonly sortField = this.salesService.sortField;
   readonly sortDirection = this.salesService.sortDirection;
 
@@ -199,6 +294,8 @@ export class SalesHistoryComponent {
   // Master-Detail Inspector + Dialog Container Transform state
   readonly inspectedSaleId = signal<string | null>(null);
   readonly copiedInspectorNumber = signal(false);
+  readonly showInspectorWhatsAppInput = signal(false);
+  readonly inspectorWhatsAppPhone = signal('');
   readonly activeVt = signal<SalesVtName | null>(null);
   readonly activeSaleTriggerId = signal<string | null>(null);
   readonly selectedSale = signal<Sale | null>(null);
@@ -208,8 +305,20 @@ export class SalesHistoryComponent {
   // Filtered page slice, counts & accounting metrics
   readonly filteredSales = this.salesService.sales;
   readonly distribution = this.salesService.distribution;
+  readonly statusCounts = computed(() =>
+    this.salesService.statusFacetCounts ? this.salesService.statusFacetCounts() : this.distribution()
+  );
+  readonly paymentCounts = computed(() =>
+    this.salesService.paymentFacetCounts ? this.salesService.paymentFacetCounts() : this.distribution()
+  );
+  readonly channelCounts = computed(() =>
+    this.salesService.channelFacetCounts ? this.salesService.channelFacetCounts() : this.distribution()
+  );
   readonly summary = this.salesService.accountingSummary;
   readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent ?? 18);
+  readonly cashierLabel = computed(
+    () => this.authService.currentUser?.()?.nombre?.trim() || 'Registro contable'
+  );
 
   readonly cashSharePercent = computed(() => {
     const s = this.summary();
@@ -286,10 +395,22 @@ export class SalesHistoryComponent {
   );
 
   constructor() {
-    this.authService
-      .getUsers()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((users) => this.availableUsers.set(users));
+    const user = this.authService.currentUser?.();
+    if (!user || user.rol === 'ADMIN') {
+      this.authService
+        .getUsers()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (users) => this.availableUsers.set(users),
+          error: () => {},
+        });
+    }
+
+    effect(() => {
+      this.inspectedSaleId();
+      this.showInspectorWhatsAppInput.set(false);
+      this.inspectorWhatsAppPhone.set('');
+    });
 
     effect(() => {
       const mode = this.selectedPeriod();
@@ -312,7 +433,8 @@ export class SalesHistoryComponent {
     vtName: SalesVtName,
     mutate: () => void,
     onDone?: () => void,
-    isExiting = false
+    isExiting = false,
+    rootClass?: string
   ): void {
     this.activeVt.set(vtName);
     this.appRef.tick();
@@ -323,7 +445,7 @@ export class SalesHistoryComponent {
         this.activeVt.set(null);
         onDone?.();
       },
-      { isExiting }
+      { isExiting, rootClass }
     );
   }
 
@@ -333,6 +455,11 @@ export class SalesHistoryComponent {
 
   @HostListener('window:keydown.escape', ['$event'])
   onEscapeKey(event: Event): void {
+    if (this.filtersPopoverOpen()) {
+      event.preventDefault();
+      this.closeFiltersPopover();
+      return;
+    }
     if (this.selectedSale() || this.cancelModalOpen() || this.customRangeOpen()) return;
     if (this.searchQuery().trim().length > 0) {
       event.preventDefault();
@@ -422,6 +549,14 @@ export class SalesHistoryComponent {
     this.salesService.setStatusFilter(status);
   }
 
+  setPaymentFilter(method: SalePaymentFilter): void {
+    this.salesService.setPaymentMethodFilter(method);
+  }
+
+  setChannelFilter(channel: SaleChannelFilter): void {
+    this.salesService.setChannelFilter(channel);
+  }
+
   togglePaymentFilter(method: Exclude<SalePaymentFilter, 'all'>): void {
     const next = this.paymentFilter() === method ? 'all' : method;
     this.salesService.setPaymentMethodFilter(next);
@@ -441,8 +576,40 @@ export class SalesHistoryComponent {
     return this.sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
 
+  toggleFiltersPopover(source: 'mobile' | 'desktop' = 'desktop'): void {
+    if (this.filtersPopoverOpen()) {
+      this.closeFiltersPopover();
+      return;
+    }
+    this.filtersTriggerSource.set(source);
+    this.runContainerTransform(
+      'sales-filters-transform',
+      () => this.filtersPopoverOpen.set(true),
+      undefined,
+      false,
+      'vt-notif-popover'
+    );
+  }
+
+  closeFiltersPopover(): void {
+    if (!this.filtersPopoverOpen()) return;
+    this.runContainerTransform(
+      'sales-filters-transform',
+      () => this.filtersPopoverOpen.set(false),
+      undefined,
+      true,
+      'vt-notif-popover'
+    );
+  }
+
+  clearSecondaryFilters(): void {
+    this.salesService.setPaymentMethodFilter('all');
+    this.salesService.setChannelFilter('all');
+  }
+
   clearAllFilters(): void {
     this.salesService.clearClientFilters();
+    this.filtersPopoverOpen.set(false);
     this.customRangeOpen.set(false);
     this.appliedCustomRange.set(null);
     if (this.selectedPeriod() !== 'all') {
@@ -465,7 +632,7 @@ export class SalesHistoryComponent {
   }
 
   copyInspectorSummary(sale: Sale): void {
-    const text = formatSaleAuditClipboard(sale, this.getVendorName(sale.vendedorId), this.taxPercent());
+    const text = formatSaleAuditClipboard(sale, this.getSaleVendorName(sale), this.taxPercent());
     navigator?.clipboard?.writeText(text).catch(() => {});
     this.copiedInspectorNumber.set(true);
     this.toastService.success('Resumen contable copiado al portapapeles');
@@ -534,6 +701,7 @@ export class SalesHistoryComponent {
   printTicket(sale: Sale): void {
     const config = this.settingsService.config();
     const meta = parseSaleNotesMetadata(sale);
+    const isBoleta = meta.documentLabel?.toLowerCase().includes('boleta');
     printThermalReceipt(
       {
         businessName: config?.businessName || 'DENRAF',
@@ -542,12 +710,13 @@ export class SalesHistoryComponent {
         businessPhone: config?.phone || undefined,
         logoUrl: config?.logoUrl || undefined,
         footerMessage: config?.ticketFooterMessage || undefined,
-        documentTitle: 'COMPROBANTE DE VENTA',
+        documentTitle: isBoleta ? 'BOLETA DE VENTA ELECTRÓNICA' : 'NOTA DE VENTA COMERCIAL',
         saleNumber: sale.saleNumber,
         createdAt: new Date(sale.date),
         clientName: sale.customer?.name || 'Clientes Varios',
         clientPhone: sale.customer?.phone || undefined,
         channelLabel: meta.channelLabel,
+        cashierName: this.getSaleVendorName(sale),
         items: sale.items.map((item) => ({
           name: item.productName,
           quantity: item.quantity,
@@ -568,9 +737,15 @@ export class SalesHistoryComponent {
     );
   }
 
-  sendInspectorWhatsApp(sale: Sale): void {
-    const phone = sale.customer?.phone;
-    if (!phone) return;
+  onInspectorWhatsAppAction(sale: Sale): void {
+    if (sale.customer?.phone) {
+      this.sendInspectorWhatsApp(sale, sale.customer.phone);
+    } else {
+      this.showInspectorWhatsAppInput.update((open) => !open);
+    }
+  }
+
+  sendInspectorWhatsApp(sale: Sale, overridePhone?: string): void {
     const businessName = this.settingsService.config()?.businessName || 'DENRAF';
     const address = this.settingsService.config()?.address || 'Jr. La Moda 123, Huancayo';
     const dateStr = `${formatSpanishDate(sale.date)} ${formatSpanishTime(sale.date)}`;
@@ -591,18 +766,51 @@ export class SalesHistoryComponent {
     message += `*TOTAL: S/ ${sale.total.toFixed(2)}*\n`;
     message += `Pago: ${formatPaymentMethodLabel(sale.paymentMethod)}\n\n_${address}_`;
 
-    const cleanPhone = phone.replace(/\D/g, '');
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
+    const cleanPhone = (overridePhone ?? sale.customer?.phone ?? '').replace(/\D/g, '');
+    const waUrl = cleanPhone
+      ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank');
+    this.showInspectorWhatsAppInput.set(false);
   }
 
   onDetailPrinted(sale: Sale): void {
     this.toastService.info(`Imprimiendo ${sale.saleNumber}...`);
   }
 
+  canCancelSale(sale: Sale): boolean {
+    if (sale.status !== 'completed') return false;
+    const currentUser = this.authService.currentUser?.();
+    if (!currentUser) return true;
+    return currentUser.rol === 'ADMIN' || currentUser.id === sale.vendedorId;
+  }
+
+  getSaleVendorName(sale: Sale): string {
+    const byId = sale.vendedorId
+      ? this.availableUsers().find((u) => u.id === sale.vendedorId)?.nombre
+      : undefined;
+    if (byId) return byId;
+
+    const createdBy = sale.createdBy?.trim();
+    if (
+      createdBy &&
+      createdBy.toLowerCase() !== 'sistema' &&
+      createdBy !== sale.vendedorId &&
+      !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(createdBy)
+    ) {
+      return createdBy;
+    }
+
+    return this.getVendorName(sale.vendedorId);
+  }
+
   getVendorName(id?: string): string {
     if (!id) return 'Sistema';
     const user = this.availableUsers().find((u) => u.id === id);
-    return user ? user.nombre : `Vendedor ${id.substring(0, 4)}`;
+    if (user) return user.nombre;
+    const currentUser = this.authService.currentUser?.();
+    if (currentUser?.id === id && currentUser.nombre) return currentUser.nombre;
+    return `Vendedor ${id.substring(0, 4)}`;
   }
 
   formatDate(date: Date | string): string {
@@ -642,6 +850,42 @@ export class SalesHistoryComponent {
     if (!first) return 'Sin prendas';
     const extra = sale.items.length - 1;
     return extra > 0 ? `${first.productName} +${extra}` : first.productName;
+  }
+
+  getProductImage(productId: string): string | null {
+    return this.productService?.getProductById(productId)?.image ?? null;
+  }
+
+  statusCount(status: SaleStatusFilter): number {
+    const dist = this.statusCounts();
+    if (status === 'completed') return dist.completed;
+    if (status === 'cancelled') return dist.cancelled;
+    return dist.total;
+  }
+
+  paymentCount(method: SalePaymentFilter): number {
+    const dist = this.paymentCounts();
+    if (method === 'all') return dist.total;
+    return dist.byPayment[method];
+  }
+
+  channelCount(channel: SaleChannelFilter): number {
+    const dist = this.channelCounts();
+    if (channel === 'all') return dist.total;
+    return dist.byChannel[channel];
+  }
+
+  firstPage(): void {
+    if (this.salesService.currentPage() > 0) {
+      this.salesService.fetchPaginatedSales(0, this.salesService.pageSize());
+    }
+  }
+
+  lastPage(): void {
+    const last = Math.max(0, this.salesService.totalPages() - 1);
+    if (this.salesService.currentPage() < last) {
+      this.salesService.fetchPaginatedSales(last, this.salesService.pageSize());
+    }
   }
 
   nextPage(): void {

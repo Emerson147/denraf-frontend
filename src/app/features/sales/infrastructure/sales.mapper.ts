@@ -10,7 +10,15 @@ export function mapSaleDtoToDomain(
   taxRate: number,
   resolveClient: (id: string) => Client | undefined
 ): Sale {
-  const breakdown = calculateTaxBreakdown(raw.total ?? 0, taxRate);
+  const rawTotal = typeof raw.total === 'number' && Number.isFinite(raw.total) ? raw.total : 0;
+  const hasPersistedTax = typeof raw.tax === 'number' && Number.isFinite(raw.tax);
+  const breakdown = hasPersistedTax
+    ? {
+        total: Math.round(rawTotal * 100) / 100,
+        tax: Math.round(raw.tax! * 100) / 100,
+        subtotal: Math.max(0, Math.round((rawTotal - raw.tax!) * 100) / 100),
+      }
+    : calculateTaxBreakdown(rawTotal, taxRate);
 
   return {
     id: raw.id,

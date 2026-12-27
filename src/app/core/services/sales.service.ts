@@ -67,11 +67,41 @@ export class SalesService {
   sortField = signal<SaleSortField>('date');
   sortDirection = signal<SaleSortDirection>('desc');
 
-  // Distribución sobre las ventas del periodo filtradas por búsqueda (para contadores de chips)
+  // Distribución cruzada por faceta: cada grupo respeta los OTROS filtros activos para que los contadores siempre coincidan
   readonly queryMatchedSales = computed(() =>
     filterSalesByQuery(this.periodSalesSignal(), this.searchQuery())
   );
   readonly distribution = computed(() => computeSalesCounts(this.queryMatchedSales()));
+
+  readonly statusFacetCounts = computed(() =>
+    computeSalesCounts(
+      filterSales(this.periodSalesSignal(), {
+        query: this.searchQuery(),
+        paymentMethod: this.paymentMethodFilter(),
+        channel: this.channelFilter(),
+      })
+    )
+  );
+
+  readonly paymentFacetCounts = computed(() =>
+    computeSalesCounts(
+      filterSales(this.periodSalesSignal(), {
+        query: this.searchQuery(),
+        status: this.statusFilter(),
+        channel: this.channelFilter(),
+      })
+    )
+  );
+
+  readonly channelFacetCounts = computed(() =>
+    computeSalesCounts(
+      filterSales(this.periodSalesSignal(), {
+        query: this.searchQuery(),
+        status: this.statusFilter(),
+        paymentMethod: this.paymentMethodFilter(),
+      })
+    )
+  );
 
   // Búsqueda + estado + método de pago + canal + ordenamiento aplicados sobre TODAS las ventas del periodo antes de paginar
   readonly matchingSales = computed(() => {
@@ -106,7 +136,7 @@ export class SalesService {
       const user = this.authService.currentUser();
       untracked(() => {
         if (user) {
-          this.fetchPaginatedSales(0, 100);
+          this.fetchPaginatedSales(0, 10);
         } else {
           this.resetState();
         }
@@ -137,6 +167,24 @@ export class SalesService {
         untracked(() => {
           if (this.authService.isAuthenticated() && !this.isLoading()) {
             this.forceSync().catch(() => {});
+          }
+        });
+      });
+    }
+
+    // Re-enrich already-loaded sales when ClientService finishes hydrating (prevents "Cliente Registrado" race on F5)
+    if (this.clientService?.clients) {
+      effect(() => {
+        const clients = this.clientService.clients();
+        if (!clients || clients.length === 0) return;
+        untracked(() => {
+          if (this.fullFilteredDtos && this.fullFilteredDtos.length > 0) {
+            const remapped = this.fullFilteredDtos.map((dto) => this.mapDto(dto));
+            this.periodSalesSignal.set(remapped);
+            const active = this.currentFilters();
+            if (!active.desde && !active.hasta && !active.status) {
+              this.allLoadedSalesSignal.set(remapped);
+            }
           }
         });
       });
@@ -339,7 +387,7 @@ export class SalesService {
     );
   }
 
-  cancelSale(id: string, _reason: string, restoreStock: boolean): boolean {
+  cancelSale(id: string, reason: string, restoreStock: boolean): boolean {
     const sale = this.periodSalesSignal().find((s) => s.id === id);
     if (!sale) {
       this.toastService.error('Venta no encontrada');
@@ -347,7 +395,7 @@ export class SalesService {
     }
 
     try {
-      // Snapshot pre-cancel stock per sold line so we reconcile safely whether backend auto-restores or not
+      // Snapshot pre-cancel stock per sold line so we reconcile safely if a legacy backend doesn't auto-restore
       const preStockByKey = new Map<string, number>();
       const buildLineKey = (productId: string, variantId?: string, size?: string, color?: string) =>
         `${productId}::${variantId || `${(size || '').toLowerCase()}/${(color || '').toLowerCase()}`}`;
@@ -373,9 +421,9 @@ export class SalesService {
       );
 
       this.salesPort
-        .cancel(id)
+        .cancel(id, { reason, restoreStock })
         .then(async () => {
-          // Always pull fresh backend catalog FIRST so we never overwrite stock the server already restored
+          // Always pull fresh backend catalog FIRST so we never overwrite stock the server already handled
           await this.productService.forceSync().catch(() => {});
 
           // Aggregate sold quantities by product+variant in case the same variant appeared twice
@@ -431,16 +479,6 @@ export class SalesService {
                   .catch((err) => console.error('Error restaurando stock tras anulación:', err));
                 adjustedInventory = true;
               }
-            } else if (preStock !== undefined && currentStock > preStock) {
-              // User unchecked "Devolver inventario" but backend auto-restored: revert the delta
-              const revertDelta = -(currentStock - preStock);
-              await this.productService
-                .updateStockAsync(line.productId, revertDelta, matchedVariant?.id ?? line.variantId, {
-                  size: line.size,
-                  color: line.color,
-                })
-                .catch((err) => console.error('Error revirtiendo stock auto-restaurado:', err));
-              adjustedInventory = true;
             }
           }
 
@@ -448,10 +486,14 @@ export class SalesService {
             await this.productService.forceSync().catch(() => {});
           }
 
+          if (sale.customer?.id && typeof this.clientService.forceSync === 'function') {
+            this.clientService.forceSync().catch(() => {});
+          }
+
           this.toastService.success(
             restoreStock
               ? `Venta ${sale.saleNumber} anulada y stock devuelto al inventario`
-              : `Venta ${sale.saleNumber} anulada`,
+              : `Venta ${sale.saleNumber} anulada sin devolver stock`,
             3000
           );
           await this.forceSync();
@@ -459,7 +501,10 @@ export class SalesService {
         })
         .catch((err) => {
           console.error(err);
-          this.toastService.error('Hubo un error anulando la venta desde el servidor');
+          const msg =
+            (err as { error?: { message?: string } })?.error?.message ||
+            'Hubo un error anulando la venta desde el servidor';
+          this.toastService.error(msg);
           this.forceSync();
           this.productService.forceSync().catch(() => {});
           this.dashboardService.notifySalesChanged();

@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import QRCode from 'qrcode';
 import { Sale } from '../../../../core/models';
 import { SettingsService } from '../../../../core/services/settings.service';
@@ -34,7 +35,7 @@ import {
 @Component({
   selector: 'app-sale-detail-modal',
   standalone: true,
-  imports: [CommonModule, M3DialogComponent, M3ButtonComponent],
+  imports: [CommonModule, FormsModule, M3DialogComponent, M3ButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
@@ -60,34 +61,6 @@ import {
         animation: saleSoftFade var(--md-sys-motion-duration-short4, 200ms)
           var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) both;
       }
-
-      .sale-aurora-surface {
-        background-color: var(--md-sys-color-surface-container-low);
-        background-image: linear-gradient(
-          135deg,
-          color-mix(in oklch, var(--md-sys-color-primary-container) 76%, var(--md-sys-color-surface)) 0%,
-          color-mix(in oklch, var(--md-sys-color-primary-container) 40%, var(--md-sys-color-surface-container-low)) 55%,
-          color-mix(in oklch, var(--md-sys-color-primary-container) 66%, var(--md-sys-color-surface-container)) 100%
-        );
-        --m3-aurora-opacity-low: 0.56;
-        --m3-aurora-opacity-high: 0.84;
-      }
-
-      .sale-aurora-surface .m3-aurora-orb-1 {
-        --m3-orb-color: oklch(68% 0.16 var(--seed-hue) / 0.38);
-      }
-
-      .sale-aurora-surface .m3-aurora-orb-2 {
-        --m3-orb-color: oklch(80% 0.12 var(--seed-hue) / 0.32);
-      }
-
-      .sale-aurora-surface .m3-aurora-orb-3 {
-        --m3-orb-color: oklch(54% 0.14 var(--seed-hue) / 0.25);
-      }
-
-      .sale-aurora-cancelled {
-        background-color: color-mix(in oklch, var(--md-sys-color-error-container) 55%, var(--md-sys-color-surface));
-      }
     `,
   ],
   template: `
@@ -105,19 +78,13 @@ import {
       @if (sale(); as currentSale) {
         @let meta = metadata();
         <div class="space-y-3.5 sale-soft-fade">
-          <!-- Boutique Hero Status Banner (Single Clean Close Trigger) -->
+          <!-- Solid M3 Expressive Status Banner (Zero Glassy Aurora) -->
           <div
-            class="relative rounded-m3-xl p-5 overflow-hidden text-center"
-            [class]="cancelled() ? 'sale-aurora-cancelled' : 'm3-aurora-glow sale-aurora-surface'"
+            class="relative rounded-m3-xl p-5 text-center border"
+            [class]="cancelled()
+              ? 'bg-error-box/40 border-error/20'
+              : 'bg-primary-box/45 border-primary/15'"
           >
-            @if (!cancelled()) {
-              <div class="m3-aurora-layer" aria-hidden="true">
-                <div class="m3-aurora-orb m3-aurora-orb-1"></div>
-                <div class="m3-aurora-orb m3-aurora-orb-2"></div>
-                <div class="m3-aurora-orb m3-aurora-orb-3"></div>
-              </div>
-            }
-
             <div class="absolute top-2.5 right-2.5 z-20">
               <m3-button
                 [iconOnly]="true"
@@ -129,9 +96,9 @@ import {
               />
             </div>
 
-            <div class="relative z-10 flex flex-col items-center gap-1.5">
+            <div class="flex flex-col items-center gap-1.5">
               <span
-                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-m3-full text-[11px] font-bold uppercase tracking-wider shadow-xs"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-m3-full text-[11px] font-bold uppercase tracking-wider"
                 [class]="statusBadge().class"
               >
                 <span class="material-symbols-rounded text-[15px]" aria-hidden="true">
@@ -148,13 +115,13 @@ import {
               </p>
 
               <div class="flex flex-wrap items-center justify-center gap-1.5 mt-0.5">
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-surface-lowest/85 backdrop-blur-sm text-[11px] font-semibold text-main">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-surface text-[11px] font-semibold text-main border border-outline-sub/40">
                   <span class="material-symbols-rounded text-[14px] text-primary" aria-hidden="true">
                     {{ paymentIcon(currentSale.paymentMethod) }}
                   </span>
                   <span>{{ paymentLabel(currentSale.paymentMethod) }}</span>
                 </span>
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-surface-lowest/85 backdrop-blur-sm text-[11px] font-semibold text-muted">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-surface text-[11px] font-semibold text-muted border border-outline-sub/40">
                   <span>{{ meta.channelLabel }}</span>
                 </span>
               </div>
@@ -162,19 +129,30 @@ import {
           </div>
 
           <!-- Modern Boutique Receipt Body -->
-          <div class="rounded-m3-xl bg-surface-lowest p-4 space-y-3">
+          <div class="rounded-m3-xl bg-surface border border-outline-sub/55 p-4 space-y-3">
             <!-- Business + Copyable Sale Number -->
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-outline-sub/45">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="h-9 w-9 rounded-m3-md bg-primary text-on-primary font-display font-bold text-xs grid place-items-center shrink-0">
-                  DR
-                </div>
+                @if (settingsService.config()?.logoUrl) {
+                  <img
+                    [src]="settingsService.config()?.logoUrl"
+                    alt="Logo"
+                    class="h-9 w-9 rounded-m3-md object-contain bg-surface-low p-0.5 shrink-0"
+                  />
+                } @else {
+                  <div class="h-9 w-9 rounded-m3-md bg-primary text-on-primary font-display font-bold text-xs grid place-items-center shrink-0">
+                    DR
+                  </div>
+                }
                 <div class="min-w-0">
                   <p class="text-xs font-display font-bold uppercase tracking-wide text-main truncate">
                     {{ settingsService.config()?.businessName || 'DENRAF' }}
                   </p>
                   <p class="text-[10px] text-muted truncate">
                     RUC {{ settingsService.config()?.ruc || '20123456789' }}
+                    @if (settingsService.config()?.phone) {
+                      <span> · {{ settingsService.config()?.phone }}</span>
+                    }
                   </p>
                 </div>
               </div>
@@ -240,6 +218,12 @@ import {
               }
             </div>
 
+            @if (meta.cancellationReason) {
+              <div class="rounded-m3-md bg-error-box/45 text-on-error-box px-3 py-2 text-[11px]">
+                <span class="font-bold">Motivo anulación:</span> {{ meta.cancellationReason }}
+              </div>
+            }
+
             @if (meta.cleanNote) {
               <div class="rounded-m3-md bg-surface-low px-3 py-2 text-[11px] text-muted">
                 <span class="font-semibold text-main">Nota:</span> {{ meta.cleanNote }}
@@ -264,7 +248,13 @@ import {
               </div>
               <div class="flex justify-between text-main font-bold text-xs pt-1.5 border-t border-outline-sub/35">
                 <span>Total {{ cancelled() ? '(Anulado)' : 'pagado' }}</span>
-                <span class="tabular-nums">S/ {{ currentSale.total | number: '1.2-2' }}</span>
+                <span
+                  class="tabular-nums"
+                  [class.line-through]="cancelled()"
+                  [class.text-error]="cancelled()"
+                >
+                  S/ {{ currentSale.total | number: '1.2-2' }}
+                </span>
               </div>
               @if (meta.amountPaid !== undefined) {
                 <div class="flex justify-between text-muted pt-1">
@@ -282,14 +272,19 @@ import {
 
             <!-- QR Verification Footer -->
             @if (qrCode()) {
-              <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-outline-sub/35">
-                <div class="min-w-0">
+              <div class="flex items-start justify-between gap-3 pt-2.5 border-t border-outline-sub/35">
+                <div class="min-w-0 flex-1 space-y-0.5">
                   <p class="text-[10px] font-bold uppercase tracking-wider text-muted">
                     Registro verificado
                   </p>
-                  <p class="text-[10px] text-muted truncate mt-0.5">
+                  <p class="text-[10px] text-muted leading-snug">
                     {{ settingsService.config()?.address || 'Jr. La Moda 123, Huancayo' }}
                   </p>
+                  @if (settingsService.config()?.ticketFooterMessage) {
+                    <p class="text-[10px] text-muted/90 leading-snug break-words pt-0.5">
+                      {{ settingsService.config()?.ticketFooterMessage }}
+                    </p>
+                  }
                 </div>
                 <img
                   [src]="qrCode()"
@@ -299,34 +294,80 @@ import {
               </div>
             }
           </div>
+
+          @if (showQuickWhatsAppInput()) {
+            <div class="rounded-m3-lg bg-surface-low border border-outline-sub/55 p-2.5 flex items-center gap-2 sale-soft-fade">
+              <span class="material-symbols-rounded text-[18px] text-primary shrink-0" aria-hidden="true">chat</span>
+              <input
+                type="tel"
+                inputmode="tel"
+                placeholder="Celular del cliente (opcional)"
+                [ngModel]="quickWhatsAppPhone()"
+                (ngModelChange)="quickWhatsAppPhone.set($event)"
+                (keydown.enter)="sendWhatsApp(currentSale, quickWhatsAppPhone())"
+                aria-label="Número de WhatsApp del cliente"
+                class="flex-1 min-w-0 bg-transparent text-xs font-medium text-main placeholder:text-muted focus:outline-none tabular-nums"
+              />
+              <button
+                type="button"
+                (click)="sendWhatsApp(currentSale, quickWhatsAppPhone())"
+                class="px-3 py-1 rounded-m3-full bg-primary text-on-primary text-[11px] font-bold cursor-pointer hover:opacity-95 m3-transition-fast shrink-0"
+              >
+                Enviar
+              </button>
+            </div>
+          }
         </div>
       }
 
-      <div dialog-actions class="flex flex-wrap items-center justify-between gap-2 w-full">
+      <div dialog-actions class="flex items-center justify-between gap-1.5 sm:gap-2 w-full">
         @if (sale(); as currentSale) {
-          <div>
-            @if (currentSale.status === 'completed') {
-              <m3-button
-                variant="text"
-                size="sm"
-                icon="block"
-                customClass="!text-error"
-                (action)="cancelRequested.emit(currentSale)"
-              >
-                Anular
-              </m3-button>
+          <div class="shrink-0">
+            @if (canCancel() && currentSale.status === 'completed') {
+              <div class="sm:hidden">
+                <m3-button
+                  variant="text"
+                  size="sm"
+                  [iconOnly]="true"
+                  icon="block"
+                  customClass="!text-error"
+                  ariaLabel="Anular venta"
+                  (action)="cancelRequested.emit(currentSale)"
+                />
+              </div>
+              <div class="hidden sm:block">
+                <m3-button
+                  variant="text"
+                  size="sm"
+                  icon="block"
+                  customClass="!text-error"
+                  (action)="cancelRequested.emit(currentSale)"
+                >
+                  Anular
+                </m3-button>
+              </div>
             }
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <m3-button variant="tonal" size="sm" icon="print" (action)="printThermal(currentSale)">
               Imprimir
             </m3-button>
-            @if (currentSale.customer?.phone) {
-              <m3-button variant="tonal" size="sm" icon="chat" (action)="sendWhatsApp(currentSale)">
+            <div class="sm:hidden">
+              <m3-button
+                variant="tonal"
+                size="sm"
+                [iconOnly]="true"
+                icon="chat"
+                ariaLabel="Enviar por WhatsApp"
+                (action)="onWhatsAppAction(currentSale)"
+              />
+            </div>
+            <div class="hidden sm:block">
+              <m3-button variant="tonal" size="sm" icon="chat" (action)="onWhatsAppAction(currentSale)">
                 WhatsApp
               </m3-button>
-            }
+            </div>
             <m3-button variant="filled" size="sm" (action)="closed.emit()">
               Listo
             </m3-button>
@@ -341,6 +382,7 @@ export class SaleDetailModalComponent {
 
   readonly sale = input<Sale | null>(null);
   readonly vendorName = input<string>('Sistema');
+  readonly canCancel = input<boolean>(true);
   readonly viewTransitionName = input<string | null>(null);
 
   readonly closed = output<void>();
@@ -348,6 +390,8 @@ export class SaleDetailModalComponent {
   readonly cancelRequested = output<Sale>();
 
   readonly qrCode = signal<string>('');
+  readonly showQuickWhatsAppInput = signal<boolean>(false);
+  readonly quickWhatsAppPhone = signal<string>('');
   readonly copied = signal(false);
   readonly taxPercent = computed(() => this.settingsService.config()?.taxPercent ?? 18);
   readonly cancelled = computed(() => isSaleCancelled(this.sale()?.status));
@@ -362,6 +406,8 @@ export class SaleDetailModalComponent {
     effect(() => {
       const current = this.sale();
       this.copied.set(false);
+      this.showQuickWhatsAppInput.set(false);
+      this.quickWhatsAppPhone.set('');
       if (current) {
         this.generateQr(current);
       } else {
@@ -396,6 +442,7 @@ export class SaleDetailModalComponent {
   printThermal(sale: Sale): void {
     const config = this.settingsService.config();
     const meta = parseSaleNotesMetadata(sale);
+    const isBoleta = meta.documentLabel?.toLowerCase().includes('boleta');
     printThermalReceipt(
       {
         businessName: config?.businessName || 'DENRAF',
@@ -404,12 +451,13 @@ export class SaleDetailModalComponent {
         businessPhone: config?.phone || undefined,
         logoUrl: config?.logoUrl || undefined,
         footerMessage: config?.ticketFooterMessage || undefined,
-        documentTitle: 'COMPROBANTE DE VENTA',
+        documentTitle: isBoleta ? 'BOLETA DE VENTA ELECTRÓNICA' : 'NOTA DE VENTA COMERCIAL',
         saleNumber: sale.saleNumber,
         createdAt: new Date(sale.date),
         clientName: sale.customer?.name || 'Clientes Varios',
         clientPhone: sale.customer?.phone || undefined,
         channelLabel: meta.channelLabel,
+        cashierName: this.vendorName(),
         items: sale.items.map((item) => ({
           name: item.productName,
           quantity: item.quantity,
@@ -431,9 +479,15 @@ export class SaleDetailModalComponent {
     );
   }
 
-  sendWhatsApp(sale: Sale): void {
-    const phone = sale.customer?.phone;
-    if (!phone) return;
+  onWhatsAppAction(sale: Sale): void {
+    if (sale.customer?.phone) {
+      this.sendWhatsApp(sale, sale.customer.phone);
+    } else {
+      this.showQuickWhatsAppInput.update((open) => !open);
+    }
+  }
+
+  sendWhatsApp(sale: Sale, overridePhone?: string): void {
     const businessName = this.settingsService.config()?.businessName || 'DENRAF';
     const address = this.settingsService.config()?.address || 'Jr. La Moda 123, Huancayo';
     const dateStr = `${this.formatDate(sale.date)} ${this.formatTime(sale.date)}`;
@@ -454,8 +508,12 @@ export class SaleDetailModalComponent {
     message += `*TOTAL: S/ ${sale.total.toFixed(2)}*\n`;
     message += `Pago: ${this.paymentLabel(sale.paymentMethod)}\n\n_${address}_`;
 
-    const cleanPhone = phone.replace(/\D/g, '');
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
+    const cleanPhone = (overridePhone ?? sale.customer?.phone ?? '').replace(/\D/g, '');
+    const waUrl = cleanPhone
+      ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank');
+    this.showQuickWhatsAppInput.set(false);
   }
 
   private async generateQr(sale: Sale): Promise<void> {

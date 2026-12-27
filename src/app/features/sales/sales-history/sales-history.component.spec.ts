@@ -4,6 +4,7 @@ import { computed, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { SalesHistoryComponent } from './sales-history.component';
 import { SalesService } from '../../../core/services/sales.service';
+import { ProductService } from '../../../core/services/product.service';
 import { BackendAuthService } from '../../../core/services/backend-auth.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -216,6 +217,7 @@ describe('SalesHistoryComponent (M3 Expressive Accounting Master-Detail)', () =>
       providers: [
         provideRouter([]),
         { provide: SalesService, useValue: mockSalesService },
+        { provide: ProductService, useValue: { getProductById: () => undefined } },
         {
           provide: BackendAuthService,
           useValue: { getUsers: () => of([{ id: 'u1', nombre: 'Elena' }]) },

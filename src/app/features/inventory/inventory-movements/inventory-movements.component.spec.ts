@@ -35,7 +35,7 @@ describe('InventoryMovementsComponent', () => {
 
   const sampleMovement: InventoryMovement = {
     id: 'mov-1',
-    movementNumber: 'MOV-001',
+    movementNumber: 'ENTR-0001',
     type: 'entrada',
     productId: 'p1',
     productName: 'Polera Oversize',
@@ -60,9 +60,13 @@ describe('InventoryMovementsComponent', () => {
     currentPage: ReturnType<typeof signal<number>>;
     pageSize: ReturnType<typeof signal<number>>;
     isLoading: ReturnType<typeof signal<boolean>>;
+    isRefreshing: ReturnType<typeof signal<boolean>>;
     currentTypeFilter: ReturnType<typeof signal<string | null>>;
+    currentSearchFilter: ReturnType<typeof signal<string>>;
+    currentDateRange: ReturnType<typeof signal<{ start: string; end: string } | null>>;
     fetchPaginatedMovements: ReturnType<typeof vi.fn>;
     changePageSize: ReturnType<typeof vi.fn>;
+    registerBatch: ReturnType<typeof vi.fn>;
     registerEntrada: ReturnType<typeof vi.fn>;
     registerAjuste: ReturnType<typeof vi.fn>;
     forceSync: ReturnType<typeof vi.fn>;
@@ -79,6 +83,7 @@ describe('InventoryMovementsComponent', () => {
     success: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
     warning: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -89,11 +94,15 @@ describe('InventoryMovementsComponent', () => {
       currentPage: signal(0),
       pageSize: signal(20),
       isLoading: signal(false),
+      isRefreshing: signal(false),
       currentTypeFilter: signal<string | null>(null),
+      currentSearchFilter: signal(''),
+      currentDateRange: signal<{ start: string; end: string } | null>(null),
       fetchPaginatedMovements: vi.fn().mockResolvedValue(undefined),
       changePageSize: vi.fn().mockResolvedValue(undefined),
+      registerBatch: vi.fn().mockResolvedValue([sampleMovement]),
       registerEntrada: vi.fn().mockResolvedValue(sampleMovement),
-      registerAjuste: vi.fn().mockResolvedValue({ ...sampleMovement, type: 'ajuste', quantity: -2 }),
+      registerAjuste: vi.fn().mockResolvedValue({ ...sampleMovement, type: 'ajuste', quantity: 2 }),
       forceSync: vi.fn().mockResolvedValue(undefined),
       notifyInventoryChanged: vi.fn(),
     };
@@ -108,6 +117,7 @@ describe('InventoryMovementsComponent', () => {
       success: vi.fn(),
       error: vi.fn(),
       warning: vi.fn(),
+      info: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -173,8 +183,41 @@ describe('InventoryMovementsComponent', () => {
     expect(component.summary().unitsReceived).toBe(4);
   });
 
-  it('does NOT update local product stock or show success when backend returns null', async () => {
-    movementServiceMock.registerEntrada.mockResolvedValueOnce(null);
+  it('submits multi-variant purchase with changed unitCost via atomic registerBatch WITHOUT calling stale productService.updateProduct', async () => {
+    component.openNewMovementDialog('entrada');
+    component.selectProduct(sampleProduct);
+    component.bulkFillInput.set('6');
+    component.applyBulkFillToVariants(); // fills v1=6, v2=6 (+12 uds)
+    component.updatePackUnits('12');
+    component.updatePackTotalCost('720'); // S/ 60.00 unit cost (!== sampleProduct.cost 50)
+    component.reason.set('Compra mayorista');
+
+    expect(component.parsedUnitCost()).toBe(60);
+    expect(component.operationPlan().absoluteUnits).toBe(12);
+
+    await component.submitMovement();
+
+    expect(movementServiceMock.registerBatch).toHaveBeenCalledTimes(1);
+    expect(movementServiceMock.registerBatch).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'entrada',
+          data: expect.objectContaining({ productId: 'p1', varianteId: 'v1', quantity: 6, unitCost: 60 }),
+        }),
+        expect.objectContaining({
+          type: 'entrada',
+          data: expect.objectContaining({ productId: 'p1', varianteId: 'v2', quantity: 6, unitCost: 60 }),
+        }),
+      ])
+    );
+    // Crucial regression check: NEVER overwrite backend stock with stale product PUT
+    expect(productServiceMock.updateProduct).not.toHaveBeenCalled();
+    expect(toastMock.success).toHaveBeenCalled();
+    expect(component.showNewMovementDialog()).toBe(false);
+  });
+
+  it('does NOT close dialog or show success when backend batch returns null', async () => {
+    movementServiceMock.registerBatch.mockResolvedValueOnce(null);
 
     component.openNewMovementDialog('entrada');
     component.selectProduct(sampleProduct);
@@ -184,13 +227,12 @@ describe('InventoryMovementsComponent', () => {
     await component.submitMovement();
 
     expect(productServiceMock.updateProduct).not.toHaveBeenCalled();
-    expect(movementServiceMock.notifyInventoryChanged).not.toHaveBeenCalled();
     expect(toastMock.success).not.toHaveBeenCalled();
     expect(toastMock.error).toHaveBeenCalled();
     expect(component.showNewMovementDialog()).toBe(true);
   });
 
-  it('registers negative Ajuste using target stock (>= 0) and varianteId, then syncs catalog from backend', async () => {
+  it('registers negative Ajuste using target stock (>= 0) and varianteId via registerBatch', async () => {
     component.openNewMovementDialog('ajuste');
     component.selectProduct(sampleProduct);
     component.variantQuantities.set({ v1: 2 }); // stock 4 -> 2 (delta -2, target stock = 2)
@@ -201,26 +243,26 @@ describe('InventoryMovementsComponent', () => {
 
     await component.submitMovement();
 
-    expect(movementServiceMock.registerAjuste).toHaveBeenCalledWith(
+    expect(movementServiceMock.registerBatch).toHaveBeenCalledWith([
       expect.objectContaining({
-        productId: 'p1',
-        varianteId: 'v1',
-        quantity: 2, // Spring Boot @Min(0) target physical stock
-        reason: 'Conteo físico',
+        type: 'ajuste',
+        data: expect.objectContaining({
+          productId: 'p1',
+          varianteId: 'v1',
+          quantity: 2,
+          reason: 'Conteo físico',
+        }),
       }),
-      true
-    );
+    ]);
     expect(productServiceMock.updateProduct).not.toHaveBeenCalled();
-    expect(productServiceMock.forceSync).toHaveBeenCalledTimes(1);
-    expect(movementServiceMock.notifyInventoryChanged).toHaveBeenCalledTimes(1);
     expect(toastMock.success).toHaveBeenCalled();
     expect(component.showNewMovementDialog()).toBe(false);
   });
 
   it('blocks duplicate concurrent submissions while isSubmitting is active', async () => {
-    let resolveRequest!: (val: InventoryMovement | null) => void;
-    movementServiceMock.registerEntrada.mockImplementationOnce(
-      () => new Promise<InventoryMovement | null>((resolve) => (resolveRequest = resolve))
+    let resolveRequest!: (val: InventoryMovement[] | null) => void;
+    movementServiceMock.registerBatch.mockImplementationOnce(
+      () => new Promise<InventoryMovement[] | null>((resolve) => (resolveRequest = resolve))
     );
 
     component.openNewMovementDialog('entrada');
@@ -231,11 +273,11 @@ describe('InventoryMovementsComponent', () => {
     const first = component.submitMovement();
     const second = component.submitMovement();
 
-    expect(movementServiceMock.registerEntrada).toHaveBeenCalledTimes(1);
+    expect(movementServiceMock.registerBatch).toHaveBeenCalledTimes(1);
 
-    resolveRequest(sampleMovement);
+    resolveRequest([sampleMovement]);
     await Promise.all([first, second]);
 
-    expect(movementServiceMock.registerEntrada).toHaveBeenCalledTimes(1);
+    expect(movementServiceMock.registerBatch).toHaveBeenCalledTimes(1);
   });
 });

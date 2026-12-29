@@ -1,7 +1,7 @@
 import { Client, Sale } from '../../../core/models';
 
 export type ClientTier = 'nuevo' | 'silver' | 'gold';
-export type ClientTierFilter = 'all' | ClientTier;
+export type ClientTierFilter = 'all' | ClientTier | 'atRisk';
 export type ClientSortField = 'ltv' | 'recent' | 'name';
 
 export interface EnrichedClient extends Client {
@@ -22,6 +22,7 @@ export interface ClientsSummary {
   readonly vip: number;
   readonly recurrent: number;
   readonly nuevo: number;
+  readonly atRisk: number;
   readonly totalLtv: number;
   readonly averageLtv: number;
 }
@@ -34,19 +35,17 @@ export interface PaginatedClients {
 }
 
 export const CLIENT_TOP_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
-export const CLIENT_BOTTOM_SIZES = ['28', '30', '32', '34', '36', '38'] as const;
+export const CLIENT_BOTTOM_SIZES = ['26', '28', '30', '32', '34', '36', '38'] as const;
 export const CLIENT_STYLES = ['Casual', 'Elegante', 'Urbano', 'Deportivo', 'Formal', 'Minimalista'] as const;
 
 export type ClientTopSize = (typeof CLIENT_TOP_SIZES)[number];
 
 export interface DecodedClientPreferences {
-  readonly sizeTop?: ClientTopSize;
+  readonly sizeTop?: string;
   readonly sizeBottom?: string;
   readonly stylePreference?: string;
   readonly notes?: string;
 }
-
-const VALID_TOP_SIZES = new Set<string>(CLIENT_TOP_SIZES);
 
 /**
  * Encodes structured boutique preferences into Spring Boot's `List<String> preferences` DTO.
@@ -71,7 +70,7 @@ export function encodeClientPreferences(data: {
 export function decodeClientPreferences(preferences: unknown): DecodedClientPreferences {
   if (!Array.isArray(preferences)) return {};
 
-  let sizeTop: ClientTopSize | undefined;
+  let sizeTop: string | undefined;
   let sizeBottom: string | undefined;
   let stylePreference: string | undefined;
   let notes: string | undefined;
@@ -83,7 +82,7 @@ export function decodeClientPreferences(preferences: unknown): DecodedClientPref
 
     if (trimmed.startsWith('Top:')) {
       const val = trimmed.slice(4).trim().toUpperCase();
-      if (VALID_TOP_SIZES.has(val)) sizeTop = val as ClientTopSize;
+      if (val) sizeTop = val;
     } else if (trimmed.startsWith('Bottom:')) {
       const val = trimmed.slice(7).trim();
       if (val) sizeBottom = val;
@@ -109,18 +108,22 @@ export interface ClientTierProgress {
 
 const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
+export const CLIENT_RECURRENT_THRESHOLD = 500;
+export const CLIENT_VIP_THRESHOLD = 2000;
+
 export function resolveClientTier(totalSpent: number): ClientTier {
-  if (totalSpent > 2000) return 'gold';
-  if (totalSpent > 500) return 'silver';
+  if (totalSpent >= CLIENT_VIP_THRESHOLD) return 'gold';
+  if (totalSpent >= CLIENT_RECURRENT_THRESHOLD) return 'silver';
   return 'nuevo';
 }
 
 /**
- * Computes loyalty progression toward the next retail tier (Nuevo -> Recurrente > S/500 -> VIP > S/2000).
+ * Computes loyalty progression toward the next retail tier (Nuevo -> Recurrente >= S/ 500 -> VIP >= S/ 2,000).
+ * Aligned 1:1 with Spring Boot `Cliente.actualizarTier()`.
  */
 export function computeClientTierProgress(totalSpent: number): ClientTierProgress {
   const safeSpent = Math.max(0, Number.isFinite(totalSpent) ? totalSpent : 0);
-  if (safeSpent > 2000) {
+  if (safeSpent >= CLIENT_VIP_THRESHOLD) {
     return {
       currentTier: 'gold',
       nextTierLabel: 'VIP',
@@ -129,9 +132,12 @@ export function computeClientTierProgress(totalSpent: number): ClientTierProgres
       isMaxTier: true,
     };
   }
-  if (safeSpent > 500) {
-    const remaining = round2(Math.max(0, 2001 - safeSpent));
-    const percent = Math.min(99, Math.max(5, Math.round(((safeSpent - 500) / 1501) * 100)));
+  if (safeSpent >= CLIENT_RECURRENT_THRESHOLD) {
+    const remaining = round2(Math.max(0, CLIENT_VIP_THRESHOLD - safeSpent));
+    const percent = Math.min(
+      99,
+      Math.max(5, Math.round(((safeSpent - CLIENT_RECURRENT_THRESHOLD) / (CLIENT_VIP_THRESHOLD - CLIENT_RECURRENT_THRESHOLD)) * 100))
+    );
     return {
       currentTier: 'silver',
       nextTierLabel: 'VIP',
@@ -140,8 +146,8 @@ export function computeClientTierProgress(totalSpent: number): ClientTierProgres
       isMaxTier: false,
     };
   }
-  const remaining = round2(Math.max(0, 501 - safeSpent));
-  const percent = Math.min(99, Math.round((safeSpent / 501) * 100));
+  const remaining = round2(Math.max(0, CLIENT_RECURRENT_THRESHOLD - safeSpent));
+  const percent = Math.min(99, Math.round((safeSpent / CLIENT_RECURRENT_THRESHOLD) * 100));
   return {
     currentTier: 'nuevo',
     nextTierLabel: 'Recurrente',
@@ -298,7 +304,7 @@ export function enrichClientsWithSales(
     const resolvedTier = resolveClientTier(effectiveSpent);
 
     const latestSaleDate = clientSales.length > 0 ? parseClientDate(clientSales[0].date) : null;
-    const storedLastDate = parseClientDate(client.lastPurchaseDate);
+    const storedLastDate = effectiveSpent > 0 ? parseClientDate(client.lastPurchaseDate) : null;
     const effectiveLastPurchaseDate =
       latestSaleDate && storedLastDate
         ? latestSaleDate.getTime() >= storedLastDate.getTime()
@@ -376,10 +382,12 @@ export function computeClientsSummary(clients: readonly EnrichedClient[]): Clien
   let vip = 0;
   let recurrent = 0;
   let nuevo = 0;
+  let atRisk = 0;
   let totalLtv = 0;
 
   for (const c of clients) {
     totalLtv += c.effectiveSpent;
+    if (c.isAtRisk) atRisk++;
     if (c.resolvedTier === 'gold') vip++;
     else if (c.resolvedTier === 'silver') recurrent++;
     else nuevo++;
@@ -391,6 +399,7 @@ export function computeClientsSummary(clients: readonly EnrichedClient[]): Clien
     vip,
     recurrent,
     nuevo,
+    atRisk,
     totalLtv: round2(totalLtv),
     averageLtv: total > 0 ? round2(totalLtv / total) : 0,
   };
@@ -405,7 +414,9 @@ export function filterAndSortClients(
   const query = rawQuery.trim().toLowerCase();
 
   const filtered = clients.filter((c) => {
-    if (tierFilter !== 'all' && c.resolvedTier !== tierFilter) {
+    if (tierFilter === 'atRisk') {
+      if (!c.isAtRisk) return false;
+    } else if (tierFilter !== 'all' && c.resolvedTier !== tierFilter) {
       return false;
     }
     if (!query) return true;
@@ -462,9 +473,10 @@ export function buildClientsExportSections(
 
   const resumen = [
     { Métrica: 'Total Clientes', Valor: summary.total },
-    { Métrica: 'Clientes VIP (> S/ 2,000)', Valor: summary.vip },
-    { Métrica: 'Clientes Recurrentes (S/ 501–2,000)', Valor: summary.recurrent },
-    { Métrica: 'Clientes Nuevos', Valor: summary.nuevo },
+    { Métrica: 'Clientes VIP (>= S/ 2,000)', Valor: summary.vip },
+    { Métrica: 'Clientes Recurrentes (S/ 500–1,999)', Valor: summary.recurrent },
+    { Métrica: 'Clientes Nuevos (< S/ 500)', Valor: summary.nuevo },
+    { Métrica: 'Clientes por Reactivar (+30 días)', Valor: summary.atRisk },
     { Métrica: 'LTV Acumulado (S/)', Valor: summary.totalLtv },
     { Métrica: 'LTV Promedio (S/)', Valor: summary.averageLtv },
   ];

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Client, Sale } from '../../../core/models';
 import {
+  CLIENT_BOTTOM_SIZES,
   buildClientsExportSections,
   buildWhatsappUrl,
   computeClientTierProgress,
@@ -170,19 +171,24 @@ describe('client.rules', () => {
     expect(page1.rangeLabel).toBe('1–2 de 3');
   });
 
-  it('computes loyalty tier progression toward Recurrente and VIP accurately', () => {
+  it('computes loyalty tier progression toward Recurrente (>=500) and VIP (>=2000) accurately', () => {
+    expect(CLIENT_BOTTOM_SIZES).toContain('26');
+
     const nuevo = computeClientTierProgress(156);
     expect(nuevo.currentTier).toBe('nuevo');
     expect(nuevo.nextTierLabel).toBe('Recurrente');
-    expect(nuevo.remainingAmount).toBe(345);
+    expect(nuevo.remainingAmount).toBe(344);
     expect(nuevo.isMaxTier).toBe(false);
+
+    const exactSilver = computeClientTierProgress(500);
+    expect(exactSilver.currentTier).toBe('silver');
 
     const silver = computeClientTierProgress(1000);
     expect(silver.currentTier).toBe('silver');
     expect(silver.nextTierLabel).toBe('VIP');
-    expect(silver.remainingAmount).toBe(1001);
+    expect(silver.remainingAmount).toBe(1000);
 
-    const vip = computeClientTierProgress(2500);
+    const vip = computeClientTierProgress(2000);
     expect(vip.currentTier).toBe('gold');
     expect(vip.isMaxTier).toBe(true);
     expect(vip.progressPercent).toBe(100);
@@ -201,6 +207,8 @@ describe('client.rules', () => {
 
     expect(vip.isAtRisk).toBe(true);
     expect(vip.daysSinceLastPurchase).toBe(45);
+    expect(computeClientsSummary(enriched).atRisk).toBe(1);
+    expect(filterAndSortClients(enriched, '', 'atRisk', 'ltv').map((c) => c.id)).toEqual(['c1']);
     expect(carlos.inferredTopSize).toBe('M');
     expect(carlos.favoriteProduct).toBe('Casaca Bomber');
     expect(carlos.isAtRisk).toBe(false);

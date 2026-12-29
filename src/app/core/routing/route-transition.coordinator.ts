@@ -74,6 +74,7 @@ export class RouteTransitionCoordinator {
   private booted = false;
   private preparedNavId: number | null = null;
   private transitionActive = false;
+  private transitionRunId = 0;
 
   init(): void {
     const rootEl = this.doc.documentElement;
@@ -144,6 +145,7 @@ export class RouteTransitionCoordinator {
       return;
     }
 
+    const runId = ++this.transitionRunId;
     this.transitionActive = true;
     if (this.canTransition()) {
       this.mark(rootEl, direction);
@@ -154,6 +156,7 @@ export class RouteTransitionCoordinator {
 
     info.transition.finished
       ?.finally(() => {
+        if (this.transitionRunId !== runId) return;
         this.transitionActive = false;
         rootEl.classList.remove(...ROUTE_VT_CLASSES);
       })

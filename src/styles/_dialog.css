@@ -107,6 +107,11 @@ dialog.m3-dialog.is-vt-managed[open]:where(:not([data-closing])) {
   }
 }
 
+/* Smoothly fade dialog shadow back in when is-vt-managed is removed after VT finishes */
+dialog.m3-dialog[open]:where(:not(.is-vt-managed)):where(:not([data-closing])) {
+  transition-property: opacity, transform, box-shadow, display, overlay;
+}
+
 dialog.m3-dialog.is-vt-managed[open]:where(:not([data-closing]))::backdrop {
   transition: none;
 

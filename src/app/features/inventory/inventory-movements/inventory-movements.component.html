@@ -1,210 +1,351 @@
-<div class="movements-page w-full p-3.5 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
+<div class="movements-page w-full lg:h-full lg:min-h-0 lg:overflow-hidden flex flex-col gap-3 sm:gap-3.5 p-3.5 sm:p-5 lg:px-6 lg:py-4 pb-28 lg:pb-4">
   <!-- Compact M3 Expressive Header -->
-  <app-ui-page-header
-    [compact]="true"
-    title="Compras y Movimientos"
-    [subtitle]="movementService.totalElements() + ' registros · Kardex de entradas y ajustes'"
-    materialIcon="local_shipping"
-  >
-    <app-ui-export-menu type="inventory" [data]="exportData()"></app-ui-export-menu>
-
-    <m3-button
-      variant="tonal"
-      size="sm"
-      icon="refresh"
-      [iconOnly]="true"
-      [loading]="isSyncing()"
-      ariaLabel="Sincronizar movimientos"
-      (action)="refreshData()"
-    ></m3-button>
-
-    <m3-button
-      variant="filled"
-      size="sm"
-      icon="add_shopping_cart"
-      [viewTransitionName]="activeVt() === 'movement-form-transform' && !showNewMovementDialog() ? 'movement-form-transform' : null"
-      [invisible]="showNewMovementDialog()"
-      (action)="openNewMovementDialog('entrada')"
+  <div class="shrink-0">
+    <app-ui-page-header
+      [compact]="true"
+      title="Compras y Kardex"
+      [subtitle]="movementService.totalElements() + (movementService.totalElements() === 1 ? ' movimiento' : ' movimientos') + ' · Abastecimiento y conteo'"
+      materialIcon="local_shipping"
     >
-      Nueva Compra
-    </m3-button>
-  </app-ui-page-header>
+      <app-ui-export-menu type="inventory" [data]="exportData()"></app-ui-export-menu>
 
-  <!-- 4 Borderless Filled KPI Cards -->
-  <section class="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-label="Resumen de movimientos">
-    <m3-card variant="filled" surface="low" padding="sm">
-      <div class="kpi-row">
-        <div class="kpi-icon kpi-icon--success">
-          <span class="material-symbols-rounded text-[20px]">add_shopping_cart</span>
-        </div>
-        <div class="min-w-0">
-          <p class="kpi-label">Entradas / Compras</p>
-          <p class="kpi-value">{{ summary().entradasCount }}</p>
-          <p class="kpi-meta">{{ summary().todayEntradas }} hoy</p>
-        </div>
-      </div>
-    </m3-card>
+      <m3-button
+        variant="tonal"
+        size="sm"
+        icon="refresh"
+        [iconOnly]="true"
+        [loading]="isSyncing() || movementService.isRefreshing()"
+        ariaLabel="Sincronizar kardex"
+        (action)="refreshData()"
+      ></m3-button>
 
-    <m3-card variant="filled" surface="low" padding="sm">
-      <div class="kpi-row">
-        <div class="kpi-icon kpi-icon--primary">
-          <span class="material-symbols-rounded text-[20px]">payments</span>
-        </div>
-        <div class="min-w-0">
-          <p class="kpi-label">Inversión Compras</p>
-          <p class="kpi-value">S/ {{ summary().totalInvestment | number:'1.2-2' }}</p>
-          <p class="kpi-meta">Página actual</p>
-        </div>
-      </div>
-    </m3-card>
+      <span class="hidden sm:inline-flex">
+        <m3-button
+          variant="tonal"
+          size="sm"
+          icon="tune"
+          [viewTransitionName]="activeVt() === 'movement-adjust-transform' && !showNewMovementDialog() ? 'movement-adjust-transform' : null"
+          [invisible]="showNewMovementDialog() && dialogVtName() === 'movement-adjust-transform'"
+          (action)="openNewMovementDialog('ajuste', 'movement-adjust-transform')"
+        >
+          Ajuste físico
+        </m3-button>
+      </span>
 
-    <m3-card variant="filled" surface="low" padding="sm">
-      <div class="kpi-row">
-        <div class="kpi-icon kpi-icon--tertiary">
-          <span class="material-symbols-rounded text-[20px]">inventory_2</span>
-        </div>
-        <div class="min-w-0">
-          <p class="kpi-label">Unidades Ingresadas</p>
-          <p class="kpi-value">+{{ summary().unitsReceived }}</p>
-          <p class="kpi-meta">Stock recibido</p>
-        </div>
-      </div>
-    </m3-card>
+      <m3-button
+        variant="filled"
+        size="sm"
+        icon="add_shopping_cart"
+        [viewTransitionName]="activeVt() === 'movement-form-transform' && !showNewMovementDialog() ? 'movement-form-transform' : null"
+        [invisible]="showNewMovementDialog() && dialogVtName() === 'movement-form-transform'"
+        (action)="openNewMovementDialog('entrada', 'movement-form-transform')"
+      >
+        Nueva Compra
+      </m3-button>
+    </app-ui-page-header>
+  </div>
 
-    <m3-card variant="filled" surface="low" padding="sm">
-      <div class="kpi-row">
-        <div class="kpi-icon kpi-icon--warning">
-          <span class="material-symbols-rounded text-[20px]">tune</span>
-        </div>
+  <!-- Unified Boutique Supply & Kardex Ledger Strip (Distinct identity from Productos Showroom cards) -->
+  <section
+    class="grid grid-cols-1 lg:grid-cols-[minmax(250px,1.15fr)_2.2fr] gap-2.5 lg:gap-3 shrink-0"
+    aria-label="Pulso de abastecimiento y kardex"
+  >
+    <!-- Primary Focal Cell: Purchase Investment & Composition Bar -->
+    <div class="flex flex-col justify-between gap-2.5 px-4 py-3.5 rounded-[20px] bg-primary-box/55">
+      <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="kpi-label">Ajustes de Stock</p>
-          <p class="kpi-value">{{ summary().ajustesCount }}</p>
-          <p class="kpi-meta">
-            {{ summary().todayAjustes }} hoy · Neto {{ summary().netAdjustmentUnits >= 0 ? '+' : '' }}{{ summary().netAdjustmentUnits }}
+          <p class="text-xs font-semibold text-on-primary-box/85 truncate">
+            Inversión en mercadería
+          </p>
+          <p class="mt-0.5 text-xl sm:text-2xl font-display font-bold text-main tabular-nums tracking-tight leading-tight truncate">
+            S/ {{ summary().totalInvestment | number:'1.2-2' }}
           </p>
         </div>
+        <span class="w-8 h-8 rounded-m3-md bg-primary/15 text-primary grid place-items-center shrink-0" aria-hidden="true">
+          <span class="material-symbols-rounded text-[18px]">local_shipping</span>
+        </span>
       </div>
-    </m3-card>
+
+      <div class="space-y-1.5">
+        <div class="flex h-1.5 w-full rounded-full overflow-hidden bg-on-primary-box/15 gap-0.5" aria-hidden="true">
+          <span
+            class="h-full rounded-full bg-primary transition-[width] m3-transition-emphasized"
+            [style.width.%]="entradasSharePercent()"
+          ></span>
+          <span
+            class="h-full rounded-full bg-warning transition-[width] m3-transition-emphasized"
+            [style.width.%]="100 - entradasSharePercent()"
+          ></span>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-xs text-on-primary-box/80 tabular-nums">
+          <span>+{{ summary().unitsReceived }} {{ summary().unitsReceived === 1 ? 'ud. ingresada' : 'uds. ingresadas' }}</span>
+          <span>{{ hasActiveFilters() ? 'Filtro activo' : 'Vista actual' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Integrated 3-Metric Ledger Telemetry (Compact 3-Col Strip on Mobile & Desktop) -->
+    <div class="grid grid-cols-3 rounded-[20px] bg-surface-low overflow-hidden divide-x divide-outline-sub/35">
+      <!-- Metric 1: Reception Entries & Suppliers -->
+      <div class="flex flex-col justify-between gap-1 px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] sm:text-xs font-semibold text-muted truncate">Recepciones</span>
+          <span class="hidden sm:grid w-7 h-7 rounded-m3-sm place-items-center shrink-0 bg-success-box/85 text-on-success-box" aria-hidden="true">
+            <span class="material-symbols-rounded text-[16px]">inventory</span>
+          </span>
+        </div>
+        <div class="flex items-baseline gap-1.5 flex-wrap">
+          <span class="text-base sm:text-xl font-display font-bold text-main tabular-nums leading-tight">
+            {{ summary().entradasCount }}
+          </span>
+          <span class="text-[11px] sm:text-xs text-success font-semibold tabular-nums">
+            {{ summary().todayEntradas }} hoy
+          </span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-muted truncate tabular-nums">
+          {{ distinctSuppliersCount() }} {{ distinctSuppliersCount() === 1 ? 'proveedor' : 'proveedores' }}
+        </p>
+      </div>
+
+      <!-- Metric 2: Physical Flow Balance -->
+      <div class="flex flex-col justify-between gap-1 px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] sm:text-xs font-semibold text-muted truncate">Unidades</span>
+          <span class="hidden sm:grid w-7 h-7 rounded-m3-sm place-items-center shrink-0 bg-tertiary-box/85 text-on-tertiary-box" aria-hidden="true">
+            <span class="material-symbols-rounded text-[16px]">swap_vert</span>
+          </span>
+        </div>
+        <div class="flex items-baseline gap-1.5 flex-wrap">
+          <span class="text-base sm:text-xl font-display font-bold text-main tabular-nums leading-tight">
+            +{{ summary().unitsReceived }}
+          </span>
+          @if (summary().netAdjustmentUnits !== 0) {
+            <span
+              class="text-[11px] sm:text-xs font-semibold tabular-nums"
+              [class.text-delta-pos]="summary().netAdjustmentUnits > 0"
+              [class.text-delta-neg]="summary().netAdjustmentUnits < 0"
+            >
+              ({{ summary().netAdjustmentUnits > 0 ? '+' : '' }}{{ summary().netAdjustmentUnits }})
+            </span>
+          }
+        </div>
+        <p class="text-[11px] sm:text-xs text-muted truncate">Flujo verificado</p>
+      </div>
+
+      <!-- Metric 3: Physical Audits + Quick Count Trigger -->
+      <div class="flex flex-col justify-between gap-1 px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] sm:text-xs font-semibold text-muted truncate">Conteos</span>
+          <span class="hidden sm:grid w-7 h-7 rounded-m3-sm place-items-center shrink-0 bg-warning-box/85 text-on-warning-box" aria-hidden="true">
+            <span class="material-symbols-rounded text-[16px]">fact_check</span>
+          </span>
+        </div>
+        <div class="flex items-baseline gap-1.5 flex-wrap">
+          <span class="text-base sm:text-xl font-display font-bold text-main tabular-nums leading-tight">
+            {{ summary().ajustesCount }}
+          </span>
+          <span class="text-[11px] sm:text-xs text-muted tabular-nums">{{ summary().todayAjustes }} hoy</span>
+        </div>
+        <button
+          type="button"
+          class="inline-flex items-center gap-0.5 text-[11px] sm:text-xs font-semibold text-primary hover:underline cursor-pointer focus-ring-m3 rounded-m3-xs w-fit"
+          (click)="openNewMovementDialog('ajuste', 'movement-adjust-transform')"
+        >
+          <span>Contar</span>
+          <span class="material-symbols-rounded text-[14px]" aria-hidden="true">arrow_forward</span>
+        </button>
+      </div>
+    </div>
   </section>
 
-  <!-- Main Kardex Surface -->
-  <m3-card variant="filled" surface="low" padding="none" class="overflow-hidden">
-    <!-- Toolbar: Search + Type Filter Chips -->
-    <div class="kardex-toolbar">
-      <div class="search-shell">
-        <span class="material-symbols-rounded text-[18px] text-[var(--md-sys-color-on-surface-variant)]">search</span>
-        <input
-          #searchInput
-          type="text"
-          [value]="searchQuery()"
-          (input)="onSearchInput($event)"
-          (keydown)="onSearchKeydown($event)"
-          placeholder="Buscar prenda, #MOV, proveedor, factura o motivo..."
-          aria-label="Buscar movimientos"
-          class="search-input"
-        />
-        @if (searchQuery()) {
+  <!-- Main Kardex Surface (Natural scroll on Mobile/Tablet, Viewport-locked on Desktop >= lg) -->
+  <m3-card variant="filled" surface="low" padding="none" customClass="lg:flex-1 lg:min-h-0 flex flex-col overflow-hidden">
+    <!-- Toolbar: Server-Side Search + Date Range Morph Trigger (Single line on Mobile) + 3-Way Sliding Glider -->
+    <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 px-3.5 sm:px-5 py-3 border-b border-outline-sub/35 shrink-0">
+      <div class="flex items-center gap-2 w-full sm:w-auto sm:flex-1 min-w-0">
+        <div class="search-shell">
+          <span class="material-symbols-rounded text-[18px] text-[var(--md-sys-color-on-surface-variant)] shrink-0" aria-hidden="true">search</span>
+          <input
+            #searchInput
+            type="text"
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+            (keydown)="onSearchKeydown($event)"
+            placeholder="Buscar prenda, #ENTR, proveedor..."
+            aria-label="Buscar movimientos en todo el historial"
+            class="search-input"
+          />
+          @if (searchQuery()) {
+            <button
+              type="button"
+              class="search-clear"
+              aria-label="Limpiar búsqueda"
+              (click)="clearSearch()"
+            >
+              <span class="material-symbols-rounded text-[16px]" aria-hidden="true">close</span>
+            </button>
+          } @else {
+            <kbd class="search-kbd hidden sm:inline-flex">F2</kbd>
+          }
+        </div>
+
+        <!-- Date Range Container Transform Pill -->
+        <div class="inline-flex items-center gap-1 shrink-0">
           <button
             type="button"
-            class="search-clear"
-            aria-label="Limpiar búsqueda"
-            (click)="searchQuery.set('')"
+            (click)="openDateRangeDialog()"
+            [style.view-transition-name]="activeVt() === 'movements-range-transform' && !showDateRangeDialog() ? 'movements-range-transform' : null"
+            [class.invisible]="showDateRangeDialog()"
+            [attr.aria-pressed]="!!activeDateRange()"
+            class="m3-shape-morph date-filter-pill focus-ring-m3"
+            [class.is-selected]="!!activeDateRange()"
           >
-            <span class="material-symbols-rounded text-[16px]">close</span>
+            <span class="material-symbols-rounded text-[16px]" aria-hidden="true">calendar_month</span>
+            <span class="tabular-nums">{{ dateRangeButtonLabel() }}</span>
           </button>
-        } @else {
-          <kbd class="search-kbd hidden sm:inline-flex">F2</kbd>
-        }
+
+          @if (activeDateRange()) {
+            <button
+              type="button"
+              class="date-clear-btn focus-ring-m3"
+              aria-label="Quitar filtro de fechas"
+              (click)="clearDateRange($event)"
+            >
+              <span class="material-symbols-rounded text-[15px]" aria-hidden="true">close</span>
+            </button>
+          }
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <m3-chip
-          type="filter"
-          icon="apps"
-          [selected]="activeTab() === 'all'"
-          (action)="setTab('all')"
+      <div
+        role="radiogroup"
+        aria-label="Filtrar tipo de movimiento"
+        class="mov-mode-toggle w-full sm:w-auto sm:min-w-[300px] shrink-0"
+      >
+        <span
+          class="mov-glider"
+          [style.transform]="'translateX(' + activeTabIndex() * 100 + '%)'"
+          aria-hidden="true"
+        ></span>
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="activeTab() === 'all'"
+          (click)="setTab('all')"
+          class="mov-mode-btn focus-ring-m3"
+          [class.is-active]="activeTab() === 'all'"
         >
-          Todos
-        </m3-chip>
-        <m3-chip
-          type="filter"
-          icon="add_shopping_cart"
-          [selected]="activeTab() === 'entrada'"
-          (action)="setTab('entrada')"
+          <span class="material-symbols-rounded text-[16px]" aria-hidden="true">apps</span>
+          <span>Todos</span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="activeTab() === 'entrada'"
+          (click)="setTab('entrada')"
+          class="mov-mode-btn focus-ring-m3"
+          [class.is-active]="activeTab() === 'entrada'"
         >
-          Entradas
-        </m3-chip>
-        <m3-chip
-          type="filter"
-          icon="tune"
-          [selected]="activeTab() === 'ajuste'"
-          (action)="setTab('ajuste')"
+          <span class="material-symbols-rounded text-[16px]" aria-hidden="true">add_shopping_cart</span>
+          <span>Entradas</span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="activeTab() === 'ajuste'"
+          (click)="setTab('ajuste')"
+          class="mov-mode-btn focus-ring-m3"
+          [class.is-active]="activeTab() === 'ajuste'"
         >
-          Ajustes
-        </m3-chip>
+          <span class="material-symbols-rounded text-[16px]" aria-hidden="true">tune</span>
+          <span>Ajustes</span>
+        </button>
       </div>
     </div>
 
     <!-- Loading / Empty / Data -->
     @if (loading() && filteredMovements().length === 0) {
-      <div class="py-16 flex flex-col items-center justify-center gap-3">
+      <div class="flex-1 min-h-0 py-16 flex flex-col items-center justify-center gap-3">
         <m3-loading-indicator size="md"></m3-loading-indicator>
         <p class="text-sm text-[var(--md-sys-color-on-surface-variant)]">Cargando kardex de movimientos...</p>
       </div>
     } @else if (filteredMovements().length === 0) {
-      <div class="py-10 px-4">
+      <div class="flex-1 min-h-0 overflow-y-auto py-10 px-4 flex items-center justify-center">
         <app-ui-empty-state
           icon="local_shipping"
-          [title]="searchQuery() ? 'Sin coincidencias' : 'Sin movimientos registrados'"
+          [title]="hasActiveFilters() ? 'Sin coincidencias en el kardex' : 'Sin movimientos registrados'"
           [description]="
-            searchQuery()
-              ? 'No encontramos compras ni ajustes con ese criterio de búsqueda.'
-              : 'Registra tu primera compra o ajuste físico para iniciar la trazabilidad del stock.'
+            hasActiveFilters()
+              ? 'No encontramos compras ni ajustes para la búsqueda o rango seleccionado.'
+              : 'Registra tu primera recepción de mercadería o conteo físico para iniciar la trazabilidad.'
           "
-          [actionLabel]="searchQuery() ? 'Limpiar filtro' : 'Registrar primera compra'"
-          [actionIcon]="searchQuery() ? 'filter_alt_off' : 'add_shopping_cart'"
-          (actionClick)="searchQuery() ? searchQuery.set('') : openNewMovementDialog('entrada')"
+          [actionLabel]="hasActiveFilters() ? 'Limpiar filtros' : 'Registrar primera compra'"
+          [actionIcon]="hasActiveFilters() ? 'filter_alt_off' : 'add_shopping_cart'"
+          (actionClick)="hasActiveFilters() ? clearAllFilters() : openNewMovementDialog('entrada')"
         ></app-ui-empty-state>
       </div>
     } @else {
-      <!-- Desktop Kardex Table -->
-      <div class="hidden md:block overflow-x-auto">
+      <!-- Desktop Kardex Table (Scrolls internally inside viewport-locked card) -->
+      <div class="hidden md:block flex-1 min-h-0 overflow-y-auto overflow-x-auto m3-scrollbar">
         <table class="kardex-table">
           <thead>
             <tr>
-              <th>Movimiento</th>
-              <th>Tipo</th>
-              <th>Prenda / Variante</th>
-              <th class="text-right">Cantidad</th>
+              <th>Operación y folio</th>
+              <th>Prenda y variante</th>
+              <th class="text-right">Variación</th>
               <th class="text-right">Inversión</th>
-              <th>Motivo / Proveedor</th>
-              <th>Fecha y Usuario</th>
+              <th>Motivo y comprobante</th>
+              <th>Fecha y responsable</th>
             </tr>
           </thead>
           <tbody>
-            @for (movement of filteredMovements(); track movement.id) {
-              <tr class="kardex-row">
+            @for (movement of filteredMovements(); track movement.id; let i = $index) {
+              @let movImg = productImage(movement.productId);
+              <tr
+                class="kardex-row"
+                [class.kardex-row--entrada]="movement.type === 'entrada'"
+                [class.kardex-row--ajuste]="movement.type === 'ajuste'"
+                [class.kardex-row--salida]="movement.type === 'salida'"
+                [style.--row-i]="i < 8 ? i : 8"
+              >
                 <td>
-                  <span class="mov-code">{{ movement.movementNumber || '—' }}</span>
-                </td>
-
-                <td>
-                  <span class="mov-badge" [ngClass]="movementBadgeClass(movement.type)">
-                    <span class="material-symbols-rounded text-[14px]">{{ movementTypeIcon(movement.type) }}</span>
-                    {{ movementTypeLabel(movement.type) }}
-                  </span>
+                  <div class="flex flex-col items-start gap-1">
+                    <span class="mov-badge" [ngClass]="movementBadgeClass(movement.type)">
+                      <span class="material-symbols-rounded text-[14px]" aria-hidden="true">{{ movementTypeIcon(movement.type) }}</span>
+                      {{ movementTypeLabel(movement.type) }}
+                    </span>
+                    @if (movement.movementNumber) {
+                      <button
+                        type="button"
+                        class="mov-code-btn focus-ring-m3"
+                        [attr.aria-label]="'Copiar folio ' + movement.movementNumber"
+                        (click)="copyMovementCode(movement.movementNumber)"
+                      >
+                        <span>{{ movement.movementNumber }}</span>
+                        <span class="material-symbols-rounded text-[12px] mov-code-copy" aria-hidden="true">content_copy</span>
+                      </button>
+                    } @else {
+                      <span class="mov-code">—</span>
+                    }
+                  </div>
                 </td>
 
                 <td>
                   <div class="flex items-center gap-3 min-w-[210px]">
-                    <img
-                      [src]="productImage(movement.productId)"
-                      [alt]="movement.productName"
-                      appImageFallback
-                      class="kardex-thumb"
-                    />
+                    @if (movImg) {
+                      <img
+                        [src]="movImg"
+                        [alt]="movement.productName"
+                        appImageFallback
+                        class="kardex-thumb"
+                      />
+                    } @else {
+                      <div class="kardex-thumb kardex-thumb--fallback" aria-hidden="true">
+                        <span class="material-symbols-rounded text-[19px]">checkroom</span>
+                      </div>
+                    }
                     <div class="min-w-0">
-                      <p class="font-semibold text-[13px] text-[var(--md-sys-color-on-surface)] truncate max-w-[240px]">
+                      <p class="font-display font-bold text-[13px] text-[var(--md-sys-color-on-surface)] truncate max-w-[240px]">
                         {{ movement.productName }}
                       </p>
                       @if (movement.size || movement.color) {
@@ -229,16 +370,16 @@
 
                 <td class="text-right">
                   @let delta = movementDelta(movement);
-                  <div class="flex flex-col items-end">
+                  <div class="flex flex-col items-end gap-0.5">
                     <span
-                      class="qty-delta"
-                      [class.qty-delta--positive]="delta > 0"
-                      [class.qty-delta--negative]="delta < 0"
+                      class="qty-delta-pill"
+                      [class.qty-delta-pill--positive]="delta > 0"
+                      [class.qty-delta-pill--negative]="delta < 0"
                     >
                       {{ delta > 0 ? '+' : '' }}{{ delta }}
                     </span>
                     @if (movement.quantityBefore !== undefined && movement.quantityAfter !== undefined) {
-                      <span class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                      <span class="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                         {{ movement.quantityBefore }} → {{ movement.quantityAfter }}
                       </span>
                     }
@@ -254,7 +395,7 @@
                         S/ {{ totalCost | number:'1.2-2' }}
                       </span>
                       @if (unitCost > 0) {
-                        <span class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                        <span class="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                           S/ {{ unitCost | number:'1.2-2' }} c/u
                         </span>
                       }
@@ -265,12 +406,12 @@
                 </td>
 
                 <td>
-                  <div class="min-w-[160px] max-w-[240px]">
+                  <div class="min-w-[160px] max-w-[250px]">
                     <p class="text-[13px] font-medium text-[var(--md-sys-color-on-surface)] truncate">
                       {{ movement.reason || 'Sin motivo' }}
                     </p>
                     @if (movement.supplier || movement.invoice) {
-                      <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
+                      <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
                         @if (movement.supplier) {
                           <span>{{ movement.supplier }}</span>
                         }
@@ -278,7 +419,7 @@
                           <span> · </span>
                         }
                         @if (movement.invoice) {
-                          <span>Doc. {{ movement.invoice }}</span>
+                          <span class="font-medium text-main/85">Doc. {{ movement.invoice }}</span>
                         }
                       </p>
                     }
@@ -287,10 +428,10 @@
 
                 <td>
                   <div class="flex flex-col gap-0.5">
-                    <span class="text-[12px] text-[var(--md-sys-color-on-surface)] tabular-nums whitespace-nowrap">
+                    <span class="text-xs text-[var(--md-sys-color-on-surface)] tabular-nums whitespace-nowrap">
                       {{ formatDate(movement.createdAt || movement.date) }}
                     </span>
-                    <div class="flex items-center gap-1.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                    <div class="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                       <span class="user-initial">{{ (movement.createdBy || 'U').charAt(0).toUpperCase() }}</span>
                       <span class="truncate max-w-[120px]">{{ movement.createdBy || 'Sistema' }}</span>
                     </div>
@@ -302,28 +443,35 @@
         </table>
       </div>
 
-      <!-- Mobile Kardex Cards -->
+      <!-- Mobile Kardex Cards (Natural flow on mobile) -->
       <div class="md:hidden divide-y divide-[var(--md-sys-color-outline-variant)]/40">
         @for (movement of filteredMovements(); track movement.id) {
           @let totalCost = movementTotalCost(movement);
-          <div class="p-4 flex flex-col gap-3">
+          @let mobImg = productImage(movement.productId);
+          <div class="p-3.5 flex flex-col gap-2.5">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
-                <img
-                  [src]="productImage(movement.productId)"
-                  [alt]="movement.productName"
-                  appImageFallback
-                  class="kardex-thumb"
-                />
+                @if (mobImg) {
+                  <img
+                    [src]="mobImg"
+                    [alt]="movement.productName"
+                    appImageFallback
+                    class="kardex-thumb"
+                  />
+                } @else {
+                  <div class="kardex-thumb kardex-thumb--fallback" aria-hidden="true">
+                    <span class="material-symbols-rounded text-[19px]">checkroom</span>
+                  </div>
+                }
                 <div class="min-w-0">
-                  <p class="font-semibold text-sm text-[var(--md-sys-color-on-surface)] truncate">
+                  <p class="font-display font-bold text-sm text-[var(--md-sys-color-on-surface)] truncate">
                     {{ movement.productName }}
                   </p>
                   <div class="flex items-center gap-1.5 mt-1 flex-wrap">
-                    <span class="mov-code">{{ movement.movementNumber || '—' }}</span>
                     <span class="mov-badge" [ngClass]="movementBadgeClass(movement.type)">
                       {{ movementTypeLabel(movement.type) }}
                     </span>
+                    <span class="mov-code">{{ movement.movementNumber || '—' }}</span>
                   </div>
                 </div>
               </div>
@@ -331,14 +479,14 @@
               <div class="text-right shrink-0">
                 @let delta = movementDelta(movement);
                 <span
-                  class="qty-delta text-base"
-                  [class.qty-delta--positive]="delta > 0"
-                  [class.qty-delta--negative]="delta < 0"
+                  class="qty-delta-pill"
+                  [class.qty-delta-pill--positive]="delta > 0"
+                  [class.qty-delta-pill--negative]="delta < 0"
                 >
                   {{ delta > 0 ? '+' : '' }}{{ delta }}
                 </span>
                 @if (movement.quantityBefore !== undefined && movement.quantityAfter !== undefined) {
-                  <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                  <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                     {{ movement.quantityBefore }} → {{ movement.quantityAfter }}
                   </p>
                 }
@@ -367,19 +515,22 @@
               </div>
             }
 
-            <div class="mobile-meta-box">
+            <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-m3-md bg-surface-mid">
               <div class="min-w-0">
                 <p class="text-xs font-medium text-[var(--md-sys-color-on-surface)] truncate">
                   {{ movement.reason || 'Sin motivo' }}
                 </p>
-                <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
+                <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
                   {{ formatDate(movement.createdAt || movement.date) }}
                   @if (movement.supplier) {
                     · {{ movement.supplier }}
                   }
+                  @if (movement.invoice) {
+                    · Doc. {{ movement.invoice }}
+                  }
                 </p>
               </div>
-              <span class="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] shrink-0">
+              <span class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] shrink-0">
                 {{ movement.createdBy || 'Sistema' }}
               </span>
             </div>
@@ -387,8 +538,8 @@
         }
       </div>
 
-      <!-- M3 Pagination Footer -->
-      <div class="kardex-footer">
+      <!-- M3 Complete Pagination Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-2.5 border-t border-outline-sub/35 shrink-0">
         <div class="flex items-center gap-3 flex-wrap">
           <span class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
             Mostrando <strong class="text-[var(--md-sys-color-on-surface)]">{{ pageRangeLabel() }}</strong>
@@ -397,13 +548,23 @@
           <m3-button-group
             [options]="pageSizeOptions"
             [value]="pageSizeSelection()"
-            size="sm"
-            variant="standard"
+            size="xs"
+            variant="connected"
             (selectionChange)="onPageSizeSelection($event)"
           ></m3-button-group>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
+          <m3-button
+            variant="tonal"
+            size="sm"
+            icon="first_page"
+            [iconOnly]="true"
+            ariaLabel="Primera página"
+            [disabled]="movementService.currentPage() === 0 || loading()"
+            (action)="firstPage()"
+          ></m3-button>
+
           <m3-button
             variant="tonal"
             size="sm"
@@ -427,13 +588,33 @@
             [disabled]="movementService.currentPage() >= (movementService.totalPages() - 1) || loading()"
             (action)="nextPage()"
           ></m3-button>
+
+          <m3-button
+            variant="tonal"
+            size="sm"
+            icon="last_page"
+            [iconOnly]="true"
+            ariaLabel="Última página"
+            [disabled]="movementService.currentPage() >= (movementService.totalPages() - 1) || loading()"
+            (action)="lastPage()"
+          ></m3-button>
         </div>
       </div>
     }
   </m3-card>
 </div>
 
-<!-- M3 Expressive Wizard Dialog: Nueva Compra / Ajuste Físico (Aligned with ProductFormModal) -->
+<!-- M3 Date Range Picker Dialog (Container Transform) -->
+<app-m3-date-range-dialog
+  [isOpen]="showDateRangeDialog()"
+  [startDate]="dateRangeStartInput()"
+  [endDate]="dateRangeEndInput()"
+  [viewTransitionName]="activeVt() === 'movements-range-transform' && showDateRangeDialog() ? 'movements-range-transform' : null"
+  (applied)="onDateRangeApplied($event)"
+  (closed)="closeDateRangeDialog()"
+></app-m3-date-range-dialog>
+
+<!-- M3 Expressive Wizard Dialog: Nueva Compra / Ajuste Físico -->
 <m3-dialog
   [open]="showNewMovementDialog()"
   variant="expressive"
@@ -441,8 +622,8 @@
   tone="primary"
   customClass="movement-form-dialog"
   [managedClose]="true"
-  [viewTransitionName]="activeVt() === 'movement-form-transform' && showNewMovementDialog() ? 'movement-form-transform' : null"
-  [headline]="movementType() === 'entrada' ? 'Registrar Compra de Stock' : 'Ajuste Físico de Inventario'"
+  [viewTransitionName]="activeVt() === dialogVtName() && showNewMovementDialog() ? dialogVtName() : null"
+  [headline]="movementType() === 'entrada' ? 'Registrar compra de stock' : 'Ajuste físico de inventario'"
   [subtitle]="modalSubtitle()"
   [icon]="movementType() === 'entrada' ? 'add_shopping_cart' : 'tune'"
   (closeRequested)="closeDialog()"
@@ -452,49 +633,88 @@
     <m3-button-group
       [options]="movementModeOptions"
       [value]="[movementType()]"
-      size="sm"
+      size="xs"
       variant="connected"
       ariaLabel="Tipo de movimiento"
       (selectionChange)="onMovementModeChange($event)"
     />
   </div>
 
-  <div class="space-y-4">
+  <div class="space-y-3.5">
     <!-- Mobile Mode Switcher -->
     <div class="sm:hidden flex justify-center">
       <m3-button-group
         [options]="movementModeOptions"
         [value]="[movementType()]"
-        size="sm"
+        size="xs"
         variant="connected"
         ariaLabel="Tipo de movimiento"
         (selectionChange)="onMovementModeChange($event)"
       />
     </div>
 
-    <!-- M3 GPU-Gliding Wizard Stepper Tabs (Same language as Product Wizard) -->
-    <div class="rounded-m3-lg bg-surface-low/80 overflow-hidden">
-      <m3-tabs
-        variant="secondary"
-        ariaLabel="Pasos del movimiento de inventario"
-        idPrefix="movement-wizard"
-        [tabs]="modalTabs()"
-        [value]="activeModalStep()"
-        (tabChange)="onStepChange($event)"
-      />
-    </div>
+    <!-- Borderless Tonal Pill Stepper with Sliding Glider -->
+    <nav
+      role="tablist"
+      aria-label="Pasos del movimiento de inventario"
+      class="mov-step-toggle"
+    >
+      <span
+        class="mov-step-glider"
+        [style.transform]="activeModalStep() === 'DETAILS' ? 'translateX(100%)' : 'translateX(0%)'"
+        aria-hidden="true"
+      ></span>
 
-    <!-- FIXED-HEIGHT STAGE (Zero vertical layout jumps across Steps & Compra/Ajuste modes) -->
-    <div class="md:h-[445px] flex flex-col">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeModalStep() === 'ITEMS'"
+        (click)="onStepChange('ITEMS')"
+        class="mov-mode-btn focus-ring-m3"
+        [class.is-active]="activeModalStep() === 'ITEMS'"
+      >
+        <span
+          class="material-symbols-rounded text-[16px] shrink-0"
+          [class]="canProceedToDetails() && activeModalStep() !== 'ITEMS' ? 'text-success' : ''"
+          aria-hidden="true"
+        >
+          {{ canProceedToDetails() && activeModalStep() !== 'ITEMS' ? 'check_circle' : 'inventory_2' }}
+        </span>
+        <span class="truncate">1 · Cantidades</span>
+        @if (operationPlan().lines.length > 0) {
+          <span class="text-xs opacity-80 tabular-nums shrink-0">({{ operationPlan().lines.length }})</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeModalStep() === 'DETAILS'"
+        (click)="onStepChange('DETAILS')"
+        class="mov-mode-btn focus-ring-m3"
+        [class.is-active]="activeModalStep() === 'DETAILS'"
+      >
+        <span class="material-symbols-rounded text-[16px] shrink-0" aria-hidden="true">
+          {{ movementType() === 'entrada' ? 'receipt_long' : 'fact_check' }}
+        </span>
+        <span class="truncate">{{ movementType() === 'entrada' ? '2 · Comprobante' : '2 · Motivo' }}</span>
+      </button>
+    </nav>
+
+    <!-- RESPONSIVE BOUNDED STAGE (Scrolls cleanly inside modal on mobile & fixed height on desktop) -->
+    <div
+      class="h-[46dvh] min-h-[290px] max-h-[410px] md:h-[440px] md:max-h-none flex flex-col min-h-0"
+      [style.view-transition-name]="isSwitchingStep() ? 'product-wizard-stage' : null"
+    >
       <!-- STEP 1: PRENDA Y CANTIDADES -->
       @if (activeModalStep() === 'ITEMS') {
         <div [class]="'flex flex-col gap-3 flex-1 min-h-0 ' + stepMotionClass()">
           @if (!selectedProduct()) {
-            <div class="picker-panel flex-1 min-h-0 flex flex-col">
+            <div class="bg-surface-low rounded-[20px] px-4 py-3.5 flex-1 min-h-0 flex flex-col">
               <div class="flex items-center justify-between gap-2 mb-2.5 shrink-0">
-                <span class="section-eyebrow">Catálogo Activo</span>
-                <span class="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                  {{ filteredPickerProducts().length }} de {{ activeProducts().length }} prendas
+                <h3 class="text-xs font-semibold text-main">Selecciona la prenda</h3>
+                <span class="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                  {{ filteredPickerProducts().length }} de {{ activeProducts().length }} activas
                 </span>
               </div>
 
@@ -520,19 +740,26 @@
                 }
               </div>
 
-              <div class="picker-grid m3-scrollbar">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 min-h-0 overflow-y-auto content-start pr-1 m3-scrollbar">
                 @for (product of filteredPickerProducts(); track product.id) {
+                  @let pImg = validImageUrl(product.image);
                   <button
                     type="button"
-                    class="picker-item"
+                    class="picker-item focus-ring-m3"
                     (click)="selectProduct(product)"
                   >
-                    <img
-                      [src]="product.image || '/images/placeholder-product.svg'"
-                      [alt]="product.name"
-                      appImageFallback
-                      class="picker-thumb"
-                    />
+                    @if (pImg) {
+                      <img
+                        [src]="pImg"
+                        [alt]="product.name"
+                        appImageFallback
+                        class="picker-thumb"
+                      />
+                    } @else {
+                      <div class="picker-thumb kardex-thumb--fallback" aria-hidden="true">
+                        <span class="material-symbols-rounded text-[18px]">checkroom</span>
+                      </div>
+                    }
                     <div class="min-w-0 flex-1 text-left">
                       <p class="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
                         {{ product.name }}
@@ -540,15 +767,20 @@
                       <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
                         {{ product.category || 'General' }}
                         @if (product.variants?.length) {
-                          · {{ product.variants?.length }} variantes
+                          · {{ product.variants!.length }}
+                          {{ product.variants!.length === 1 ? 'variante' : 'variantes' }}
                         }
                       </p>
                     </div>
                     <div class="text-right shrink-0">
-                      <span class="stock-pill">{{ product.stock }} uds.</span>
-                      <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1 tabular-nums">
-                        S/ {{ product.cost || 0 | number:'1.2-2' }}
-                      </p>
+                      <span class="stock-pill">{{ product.stock }} {{ product.stock === 1 ? 'ud.' : 'uds.' }}</span>
+                      @if ((product.cost || 0) > 0) {
+                        <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1 tabular-nums">
+                          S/ {{ product.cost | number:'1.2-2' }}
+                        </p>
+                      } @else {
+                        <p class="text-xs font-semibold text-warning mt-1">Sin costo</p>
+                      }
                     </div>
                   </button>
                 } @empty {
@@ -560,30 +792,48 @@
             </div>
           } @else {
             @let prod = selectedProduct()!;
+            @let selImg = validImageUrl(prod.image);
             <!-- Selected Garment Banner with Live Delta & Investment -->
-            <div class="selected-product-card shrink-0">
+            <div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-[20px] bg-secondary-box text-on-secondary-box shrink-0">
               <div class="flex items-center gap-3 min-w-0 flex-1">
-                <img
-                  [src]="prod.image || '/images/placeholder-product.svg'"
-                  [alt]="prod.name"
-                  appImageFallback
-                  class="picker-thumb"
-                />
+                @if (selImg) {
+                  <img
+                    [src]="selImg"
+                    [alt]="prod.name"
+                    appImageFallback
+                    class="picker-thumb"
+                  />
+                } @else {
+                  <div class="picker-thumb kardex-thumb--fallback" aria-hidden="true">
+                    <span class="material-symbols-rounded text-[18px]">checkroom</span>
+                  </div>
+                }
                 <div class="min-w-0">
-                  <p class="text-sm font-bold text-[var(--md-sys-color-on-secondary-container)] truncate">
-                    {{ prod.name }}
-                  </p>
-                  <p class="text-xs text-[var(--md-sys-color-on-secondary-container)]/80 truncate">
-                    {{ prod.category || 'General' }} · Stock actual: <strong>{{ prod.stock }}</strong> → Final:
-                    <strong>{{ operationPlan().updatedTotalStock }} uds.</strong>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <p class="text-sm font-bold text-[var(--md-sys-color-on-secondary-container)] truncate">
+                      {{ prod.name }}
+                    </p>
+                    @if ((prod.cost || 0) <= 0 && movementType() === 'entrada') {
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning-box text-on-warning-box shrink-0">
+                        Sin costo
+                      </span>
+                    }
+                  </div>
+                  <p class="text-xs text-[var(--md-sys-color-on-secondary-container)]/80 truncate tabular-nums">
+                    Stock {{ prod.stock }} → <strong>{{ operationPlan().updatedTotalStock }} uds.</strong>
+                    @if (operationPlan().netDelta !== 0) {
+                      <span class="sm:hidden font-bold">
+                        ({{ operationPlan().netDelta > 0 ? '+' : '' }}{{ operationPlan().netDelta }})
+                      </span>
+                    }
                   </p>
                 </div>
               </div>
 
-              <div class="flex items-center gap-3 shrink-0">
+              <div class="flex items-center gap-2.5 shrink-0">
                 <div class="hidden sm:flex items-center gap-3 px-3 py-1.5 rounded-m3-md bg-[var(--md-sys-color-surface)]/85">
                   <div class="text-right">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                    <p class="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                       Variación
                     </p>
                     <p
@@ -598,7 +848,7 @@
                   @if (movementType() === 'entrada') {
                     <div class="h-6 w-px bg-[var(--md-sys-color-outline-variant)]/60"></div>
                     <div class="text-right">
-                      <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                      <p class="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                         Inversión
                       </p>
                       <p class="text-sm font-extrabold text-[var(--md-sys-color-primary)] tabular-nums">
@@ -614,29 +864,62 @@
               </div>
             </div>
 
-            <!-- Variant Allocation Matrix (Full-Width, 3 Columns on Desktop) -->
+            <!-- Variant Allocation Matrix + 1-Click Curve Fill -->
             @if (groupedVariants().length > 0) {
-              <div class="variant-allocation-panel flex-1 min-h-0 flex flex-col">
-                <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
-                  <span class="section-eyebrow">
-                    {{
-                      movementType() === 'entrada'
-                        ? 'Unidades recibidas por talla y color'
-                        : 'Stock físico contado por talla y color'
-                    }}
-                  </span>
-                  <span class="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                    {{ operationPlan().lines.length }} variante(s) con cambio
-                  </span>
+              <div class="bg-surface-low rounded-[20px] px-4 py-3.5 flex-1 min-h-0 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 shrink-0">
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-xs font-semibold text-main">
+                      {{
+                        movementType() === 'entrada'
+                          ? 'Unidades recibidas por talla y color'
+                          : 'Stock físico contado por talla y color'
+                      }}
+                    </h3>
+                    <span class="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                      · {{ operationPlan().lines.length }}
+                      {{ operationPlan().lines.length === 1 ? 'variante activa' : 'variantes activas' }}
+                    </span>
+                  </div>
+
+                  <!-- Quick Curve Fill Control -->
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs text-muted">Llenar curva:</span>
+                    <input
+                      type="text"
+                      inputmode="numeric"
+                      [value]="bulkFillInput()"
+                      (input)="onBulkFillInput($event)"
+                      aria-label="Cantidad uniforme para toda la curva"
+                      class="bulk-fill-input"
+                    />
+                    <button
+                      type="button"
+                      (click)="applyBulkFillToVariants()"
+                      class="m3-shape-morph h-7 px-2.5 text-xs font-semibold bg-primary-box text-on-primary-box hover:brightness-95 cursor-pointer focus-ring-m3 inline-flex items-center gap-1"
+                    >
+                      <span class="material-symbols-rounded text-[14px]" aria-hidden="true">done_all</span>
+                      <span>Aplicar</span>
+                    </button>
+                    @if (operationPlan().lines.length > 0) {
+                      <button
+                        type="button"
+                        (click)="clearVariantQuantities()"
+                        class="h-7 px-2 text-xs font-medium text-muted hover:text-main cursor-pointer focus-ring-m3 rounded-m3-sm"
+                      >
+                        Limpiar
+                      </button>
+                    }
+                  </div>
                 </div>
 
-                <div class="variant-groups-scroll m3-scrollbar">
+                <div class="flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto pr-1 m3-scrollbar">
                   @for (group of groupedVariants(); track group.size) {
-                    <div class="size-group">
-                      <div class="size-group-header">
+                    <div class="flex flex-col gap-1.5">
+                      <div class="flex items-center justify-between">
                         <span class="size-pill">Talla {{ group.size }}</span>
-                        <span class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                          Stock actual: {{ group.totalStock }} uds.
+                        <span class="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                          Stock actual: {{ group.totalStock }} {{ group.totalStock === 1 ? 'ud.' : 'uds.' }}
                         </span>
                       </div>
 
@@ -653,7 +936,7 @@
                                 <p class="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate">
                                   {{ v.color || 'Estándar' }}
                                 </p>
-                                <p class="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                                <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                                   @if (preview.hasChange) {
                                     <span>{{ v.stock }} → </span>
                                     <strong
@@ -686,10 +969,10 @@
                 </div>
               </div>
             } @else {
-              <div class="variant-allocation-panel flex-1 flex flex-col items-center justify-center text-center gap-4">
-                <span class="section-eyebrow">
-                  {{ movementType() === 'ajuste' ? 'Stock Físico Contado' : 'Unidades Recibidas' }}
-                </span>
+              <div class="bg-surface-low rounded-[20px] px-4 py-3.5 flex-1 flex flex-col items-center justify-center text-center gap-4">
+                <h3 class="text-xs font-semibold text-main">
+                  {{ movementType() === 'ajuste' ? 'Stock físico contado' : 'Unidades recibidas' }}
+                </h3>
 
                 <input
                   type="text"
@@ -712,39 +995,52 @@
         </div>
       }
 
-      <!-- STEP 2: COMPROBANTE, COSTO Y MOTIVO (Full-Width — Zero Scroll, Zero Truncated Labels) -->
+      <!-- STEP 2: COMPROBANTE, COSTO (CON CALCULADORA POR PAQUETE) Y MOTIVO -->
       @if (activeModalStep() === 'DETAILS') {
-        <div [class]="'flex flex-col gap-2.5 flex-1 min-h-0 ' + stepMotionClass()">
+        <div [class]="'flex flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto m3-scrollbar pr-0.5 ' + stepMotionClass()">
           <!-- Compact Executive Summary Strip -->
-          <div class="summary-strip shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-3.5 bg-surface-low rounded-m3-lg px-3.5 py-2.5 shrink-0">
             @if (selectedProduct(); as prod) {
+              @let sumImg = validImageUrl(prod.image);
               <div class="flex items-center gap-3 min-w-0">
-                <img
-                  [src]="prod.image || '/images/placeholder-product.svg'"
-                  [alt]="prod.name"
-                  appImageFallback
-                  class="summary-thumb"
-                />
+                @if (sumImg) {
+                  <img
+                    [src]="sumImg"
+                    [alt]="prod.name"
+                    appImageFallback
+                    class="summary-thumb"
+                  />
+                } @else {
+                  <div class="summary-thumb kardex-thumb--fallback" aria-hidden="true">
+                    <span class="material-symbols-rounded text-[17px]">checkroom</span>
+                  </div>
+                }
                 <div class="min-w-0">
                   <p class="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
                     {{ prod.name }}
                   </p>
-                  <p class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                    {{ operationPlan().lines.length }} línea(s) · Stock {{ prod.stock }} →
-                    <strong class="text-[var(--md-sys-color-on-surface)]">{{ operationPlan().updatedTotalStock }} uds.</strong>
+                  <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                    {{ operationPlan().lines.length }}
+                    {{ operationPlan().lines.length === 1 ? 'variante' : 'variantes' }} · Stock {{ prod.stock }} →
+                    <strong class="text-[var(--md-sys-color-on-surface)]">{{ operationPlan().updatedTotalStock }} {{ operationPlan().updatedTotalStock === 1 ? 'ud.' : 'uds.' }}</strong>
                   </p>
                 </div>
               </div>
             } @else {
-              <div class="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                <span class="material-symbols-rounded text-[18px]">info</span>
-                <span>Aún no seleccionaste una prenda en el Paso 1.</span>
-              </div>
+              <button
+                type="button"
+                (click)="goToItemsStep()"
+                class="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline cursor-pointer focus-ring-m3 rounded-m3-sm"
+              >
+                <span class="material-symbols-rounded text-[18px]" aria-hidden="true">info</span>
+                <span>Aún no seleccionaste una prenda</span>
+                <span class="material-symbols-rounded text-[16px]" aria-hidden="true">arrow_forward</span>
+              </button>
             }
 
             <div class="flex items-center gap-4 shrink-0">
               <div class="text-right">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                <p class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                   {{ movementType() === 'entrada' ? 'Ingreso neto' : 'Ajuste neto' }}
                 </p>
                 <p
@@ -760,8 +1056,8 @@
               @if (movementType() === 'entrada') {
                 <div class="h-8 w-px bg-[var(--md-sys-color-outline-variant)]/60"></div>
                 <div class="text-right">
-                  <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
-                    Inversión Total
+                  <p class="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                    Inversión total
                   </p>
                   <p class="text-xl font-extrabold text-[var(--md-sys-color-primary)] tabular-nums leading-tight">
                     S/ {{ estimatedInvestment() | number:'1.2-2' }}
@@ -771,18 +1067,28 @@
             </div>
           </div>
 
-          <!-- Reason + Single-Row Quick Chips -->
-          <div class="reason-panel">
-            <span class="section-eyebrow block mb-2">Motivo de Operación</span>
-            <div class="flex flex-wrap gap-1.5 mb-2.5">
+          <!-- Reason + Single-Row Quick Chips (.m3-shape-morph) -->
+          <div class="bg-surface-low rounded-m3-lg px-3.5 py-2.5">
+            <h3 class="text-xs font-semibold text-main mb-2">Motivo de la operación</h3>
+            <div class="flex flex-wrap gap-1.5 mb-2.5" role="group" aria-label="Motivos rápidos">
               @for (preset of quickReasons(); track preset) {
-                <m3-chip
-                  type="filter"
-                  [selected]="reason() === preset"
-                  (action)="applyQuickReason(preset)"
+                @let picked = reason() === preset;
+                <button
+                  type="button"
+                  (click)="applyQuickReason(preset)"
+                  [attr.aria-pressed]="picked"
+                  class="m3-shape-morph inline-flex items-center gap-1 h-8 px-3 text-xs font-semibold cursor-pointer focus-ring-m3"
+                  [class]="
+                    picked
+                      ? 'bg-primary-box text-on-primary-box'
+                      : 'bg-surface-high/75 text-main hover:bg-surface-highest'
+                  "
                 >
-                  {{ preset }}
-                </m3-chip>
+                  @if (picked) {
+                    <span class="material-symbols-rounded text-[15px]" aria-hidden="true">check</span>
+                  }
+                  <span>{{ preset }}</span>
+                </button>
               }
             </div>
 
@@ -790,17 +1096,75 @@
               variant="outlined"
               label="Detalle del motivo"
               icon="edit_note"
-              placeholder="Ej. Reposición campaña otoño o inventario mensual"
+              placeholder="Ej. Reposición campaña invierno o conteo semanal"
               [value]="reason()"
               (valueChange)="reason.set($event)"
               [required]="true"
             ></m3-text-field>
           </div>
 
-          <!-- Financial Details (Entrada only — Spacious 3-Column Row) -->
+          <!-- Financial Details + Wholesale Pack/Dozen Calculator (Entrada only) -->
           @if (movementType() === 'entrada') {
-            <div class="finance-panel">
-              <span class="section-eyebrow block mb-2">Datos del Comprobante y Costo (Opcional)</span>
+            <div class="bg-surface-low rounded-m3-lg px-3.5 py-2.5">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 class="text-xs font-semibold text-main">
+                  Comprobante y costo unitario
+                  <span class="font-normal text-muted">(actualiza el costo del catálogo automáticamente)</span>
+                </h3>
+
+                <button
+                  type="button"
+                  (click)="togglePackCostMode()"
+                  [attr.aria-expanded]="packCostMode()"
+                  [attr.aria-pressed]="packCostMode()"
+                  class="m3-shape-morph inline-flex items-center gap-1 h-7 px-2.5 text-xs font-semibold cursor-pointer focus-ring-m3 shrink-0"
+                  [class]="
+                    packCostMode()
+                      ? 'bg-secondary-box text-on-secondary-box'
+                      : 'bg-surface-high/75 text-main hover:bg-surface-highest'
+                  "
+                >
+                  <span class="material-symbols-rounded text-[15px]" aria-hidden="true">inventory_2</span>
+                  <span>Compré por paquete</span>
+                </button>
+              </div>
+
+              <!-- Smooth 0fr -> 1fr Pack/Dozen Cost Calculator (.m3-accordion-morph from _motion.css) -->
+              <div class="m3-accordion-morph" [class.is-open]="packCostMode()">
+                <div class="overflow-hidden">
+                  <div class="mb-2.5 p-2.5 rounded-m3-md bg-surface-lowest flex flex-wrap items-center gap-2.5">
+                    <div class="flex-1 min-w-[140px]">
+                      <m3-text-field
+                        variant="outlined"
+                        label="Costo del paquete / docena"
+                        prefix="S/"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="180.00"
+                        [value]="packTotalCostText()"
+                        (valueChange)="updatePackTotalCost($event)"
+                      ></m3-text-field>
+                    </div>
+                    <div class="w-32 shrink-0">
+                      <m3-text-field
+                        variant="outlined"
+                        label="Unidades"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="12"
+                        [value]="packUnitsText()"
+                        (valueChange)="updatePackUnits($event)"
+                      ></m3-text-field>
+                    </div>
+                    <div class="text-right px-2 min-w-[115px]">
+                      <p class="text-xs text-muted">Costo por prenda</p>
+                      <p class="text-sm font-display font-bold text-primary tabular-nums">
+                        S/ {{ calculatedPackUnitCost() | number:'1.2-2' }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
               <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                 <m3-text-field
@@ -817,7 +1181,7 @@
 
                 <m3-text-field
                   variant="outlined"
-                  label="Factura / Boleta"
+                  label="Factura o boleta"
                   icon="receipt_long"
                   placeholder="F001-000123"
                   [value]="invoice()"
@@ -826,9 +1190,9 @@
 
                 <m3-text-field
                   variant="outlined"
-                  label="Proveedor"
+                  label="Proveedor o taller"
                   icon="storefront"
-                  placeholder="Taller o proveedor"
+                  placeholder="Taller Gamarra / Importador"
                   [value]="supplier()"
                   (valueChange)="supplier.set($event)"
                 ></m3-text-field>
@@ -836,14 +1200,14 @@
             </div>
           }
 
-          <!-- Notes (Single-line on Entrada for zero scroll, 2-row on Ajuste) -->
+          <!-- Internal Notes -->
           <m3-text-field
             variant="outlined"
             label="Observaciones internas (opcional)"
             icon="notes"
             [multiline]="movementType() === 'ajuste'"
             [rows]="2"
-            placeholder="Notas de recepción, lote, incidencias o responsables..."
+            placeholder="Notas de recepción, guía de remisión, incidencias o responsables..."
             [value]="notes()"
             (valueChange)="notes.set($event)"
           ></m3-text-field>
@@ -863,6 +1227,7 @@
     @if (activeModalStep() === 'ITEMS') {
       <m3-button
         variant="text"
+        size="sm"
         [disabled]="isSubmitting()"
         (action)="closeDialog()"
       >
@@ -871,8 +1236,10 @@
 
       <m3-button
         variant="filled"
+        size="sm"
         icon="arrow_forward"
         [iconTrailing]="true"
+        [morph]="true"
         [disabled]="!canProceedToDetails()"
         (action)="goToDetailsStep()"
       >
@@ -881,6 +1248,7 @@
     } @else {
       <m3-button
         variant="text"
+        size="sm"
         icon="arrow_back"
         [disabled]="isSubmitting()"
         (action)="goToItemsStep()"
@@ -890,6 +1258,8 @@
 
       <m3-button
         variant="filled"
+        size="sm"
+        [morph]="true"
         [icon]="movementType() === 'entrada' ? 'inventory_2' : 'check_circle'"
         [loading]="isSubmitting()"
         [disabled]="!canSubmit()"

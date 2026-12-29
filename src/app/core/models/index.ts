@@ -360,8 +360,8 @@ export interface Client {
   email?: string;
   address?: string;
   // Preferencias de ropa
-  sizeTop?: 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL';
-  sizeBottom?: string; // '28','30','32','34','36'
+  sizeTop?: string;
+  sizeBottom?: string; // '26','28','30','32','34','36','38'
   stylePreference?: string; // 'Casual', 'Elegante', 'Urbano'
   notes?: string;
   // Stats calculados

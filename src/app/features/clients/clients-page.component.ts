@@ -12,6 +12,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ClientService } from '../../core/services/client.service';
 import { SalesService } from '../../core/services/sales.service';
+import { BackendAuthService } from '../../core/services/backend-auth.service';
 import { StageOverlayService } from '../../core/dialog/stage-overlay.service';
 import { Client } from '../../core/models';
 import { UiPageHeaderComponent } from '../../shared/ui/ui-page-header/ui-page-header.component';
@@ -23,12 +24,9 @@ import {
   M3ButtonGroupComponent,
   M3ButtonGroupOption,
 } from '../../shared/components/button/button-group.component';
-import { M3ChipComponent } from '../../shared/components/chip/chip.component';
 import { M3DialogComponent } from '../../shared/components/dialog/dialog.component';
 import { M3TextFieldComponent } from '../../shared/components/text-field/text-field.component';
-import { M3TabsComponent, M3TabItem } from '../../shared/components/tabs/tabs.component';
 import { M3LoadingIndicatorComponent } from '../../shared/components/progress/loading-indicator.component';
-import { M3LinearProgressComponent } from '../../shared/components/progress/linear-progress.component';
 import {
   CLIENT_BOTTOM_SIZES,
   CLIENT_STYLES,
@@ -57,9 +55,9 @@ export type ClientVtName =
   | 'client-delete-transform';
 
 const SORT_OPTIONS: M3ButtonGroupOption[] = [
-  { id: 'ltv', label: 'Mayor LTV', icon: 'payments' },
-  { id: 'recent', label: 'Recientes', icon: 'schedule' },
-  { id: 'name', label: 'A–Z', icon: 'sort_by_alpha' },
+  { id: 'ltv', label: 'LTV' },
+  { id: 'recent', label: 'Visita' },
+  { id: 'name', label: 'A–Z' },
 ];
 
 const PAGE_SIZE_OPTIONS: M3ButtonGroupOption[] = [
@@ -79,12 +77,9 @@ const PAGE_SIZE_OPTIONS: M3ButtonGroupOption[] = [
     M3CardComponent,
     M3ButtonComponent,
     M3ButtonGroupComponent,
-    M3ChipComponent,
     M3DialogComponent,
     M3TextFieldComponent,
-    M3TabsComponent,
     M3LoadingIndicatorComponent,
-    M3LinearProgressComponent,
   ],
   templateUrl: './clients-page.component.html',
   styleUrls: ['./clients-page.component.css'],
@@ -93,6 +88,7 @@ const PAGE_SIZE_OPTIONS: M3ButtonGroupOption[] = [
 export class ClientsPageComponent {
   readonly clientService = inject(ClientService);
   private readonly salesService = inject(SalesService);
+  private readonly authService = inject(BackendAuthService, { optional: true });
   private readonly stageOverlay = inject(StageOverlayService);
   private readonly appRef = inject(ApplicationRef);
 
@@ -111,6 +107,7 @@ export class ClientsPageComponent {
   readonly currentPage = signal(1);
   readonly pageSize = signal(12);
   readonly isSyncing = signal(false);
+  readonly isSwitchingStep = signal(false);
   readonly selectedClientId = signal<string | null>(null);
 
   // --- Dialog & Container Transform State ---
@@ -128,7 +125,7 @@ export class ClientsPageComponent {
   readonly formPhone = signal('');
   readonly formEmail = signal('');
   readonly formAddress = signal('');
-  readonly formSizeTop = signal<'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | ''>('');
+  readonly formSizeTop = signal<string>('');
   readonly formSizeBottom = signal('');
   readonly formStyle = signal('');
   readonly formNotes = signal('');
@@ -136,6 +133,12 @@ export class ClientsPageComponent {
 
   readonly isLoading = this.clientService.isLoading;
   readonly isSaving = this.clientService.isSaving;
+
+  /** Only ADMIN can permanently delete client records (mirrors SecurityConfig.java). */
+  readonly canDeleteClients = computed(() => {
+    const rol = this.authService?.currentUser?.()?.rol;
+    return !rol || rol.trim().toUpperCase() === 'ADMIN';
+  });
 
   // --- Enriched CRM Dataset ---
   readonly enrichedClients = computed(() =>
@@ -164,23 +167,15 @@ export class ClientsPageComponent {
     return items.find((c) => c.id === id) ?? items[0];
   });
 
-  readonly selectedClientProgress = computed(() => {
-    const c = this.selectedClient();
-    return c ? computeClientTierProgress(c.effectiveSpent) : null;
-  });
-
-  readonly detailClientProgress = computed(() => {
-    const c = this.detailClient();
-    return c ? computeClientTierProgress(c.effectiveSpent) : null;
-  });
-
   readonly portfolioDistribution = computed(() => {
     const s = this.summary();
     if (s.total === 0) return { vip: 0, recurrent: 0, nuevo: 0 };
+    const vip = Math.round((s.vip / s.total) * 100);
+    const recurrent = Math.round((s.recurrent / s.total) * 100);
     return {
-      vip: Math.round((s.vip / s.total) * 100),
-      recurrent: Math.round((s.recurrent / s.total) * 100),
-      nuevo: Math.max(0, 100 - Math.round((s.vip / s.total) * 100) - Math.round((s.recurrent / s.total) * 100)),
+      vip,
+      recurrent,
+      nuevo: Math.max(0, 100 - vip - recurrent),
     };
   });
 
@@ -188,43 +183,49 @@ export class ClientsPageComponent {
 
   readonly headerSubtitle = computed(() => {
     const s = this.summary();
-    return `${s.total} clientes · ${s.vip} VIP · LTV S/ ${s.totalLtv.toLocaleString('es-PE', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    })}`;
+    return `${s.total} ${s.total === 1 ? 'cliente' : 'clientes'} · ${s.vip} VIP · Cartera S/ ${s.totalLtv.toLocaleString(
+      'es-PE',
+      {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }
+    )}`;
   });
 
   readonly isEditing = computed(() => this.editingClient() !== null);
   readonly modalTitle = computed(() =>
-    this.isEditing() ? 'Editar Cliente' : 'Registrar Cliente'
+    this.isEditing() ? 'Editar ficha de cliente' : 'Nuevo cliente'
   );
   readonly modalSubtitle = computed(() =>
     this.isEditing()
-      ? 'Actualiza datos de contacto y preferencias de talla'
-      : 'Crea un perfil CRM para seguimiento de tallas y compras'
+      ? 'Contacto directo, tallas habituales y estilo'
+      : 'Registra celular y tallas para atención personalizada'
   );
 
   readonly stepMotionClass = computed(() =>
     this.stepDirection() === 'forward' ? 'm3-anim-forward-in' : 'm3-anim-backward-in'
   );
 
-  readonly modalTabs = computed<M3TabItem[]>(() => [
-    { id: 'CONTACT', label: '1. Datos de Contacto', icon: 'badge' },
-    { id: 'PROFILE', label: '2. Perfil de Moda y Notas', icon: 'checkroom' },
-  ]);
+  readonly tierFilterIndex = computed(() => {
+    const f = this.tierFilter();
+    if (f === 'gold') return 1;
+    if (f === 'silver') return 2;
+    if (f === 'nuevo') return 3;
+    return 0;
+  });
 
-  readonly canSubmitForm = computed(() => {
-    if (this.isSaving()) return false;
-    return (
+  readonly isContactStepValid = computed(
+    () =>
       this.formName().trim().length >= 2 &&
       isValidClientPhone(this.formPhone()) &&
       isValidClientEmail(this.formEmail())
-    );
-  });
+  );
+
+  readonly canSubmitForm = computed(() => !this.isSaving() && this.isContactStepValid());
 
   readonly wizardFooterHint = computed(() => {
     if (this.activeModalStep() === 'CONTACT') {
-      return 'Paso 1 de 2 · Nombre y celular son obligatorios';
+      return 'Paso 1 de 2 · Nombre y celular obligatorios';
     }
     if (this.formName().trim().length < 2) {
       return 'Falta el nombre completo en el Paso 1.';
@@ -289,8 +290,7 @@ export class ClientsPageComponent {
   onSearchKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && this.searchQuery()) {
       event.preventDefault();
-      this.searchQuery.set('');
-      this.currentPage.set(1);
+      this.clearSearch();
     }
   }
 
@@ -310,6 +310,12 @@ export class ClientsPageComponent {
   }
 
   setTierFilter(tier: ClientTierFilter): void {
+    const next = this.tierFilter() === tier && tier !== 'all' ? 'all' : tier;
+    this.tierFilter.set(next);
+    this.currentPage.set(1);
+  }
+
+  selectSegmentTab(tier: 'all' | ClientTier): void {
     this.tierFilter.set(tier);
     this.currentPage.set(1);
   }
@@ -330,6 +336,12 @@ export class ClientsPageComponent {
     }
   }
 
+  firstPage(): void {
+    if (this.paginated().page > 1) {
+      this.currentPage.set(1);
+    }
+  }
+
   prevPage(): void {
     if (this.paginated().page > 1) {
       this.currentPage.set(this.paginated().page - 1);
@@ -339,6 +351,13 @@ export class ClientsPageComponent {
   nextPage(): void {
     if (this.paginated().page < this.paginated().totalPages) {
       this.currentPage.set(this.paginated().page + 1);
+    }
+  }
+
+  lastPage(): void {
+    const total = this.paginated().totalPages;
+    if (this.paginated().page < total) {
+      this.currentPage.set(total);
     }
   }
 
@@ -352,7 +371,7 @@ export class ClientsPageComponent {
     }
   }
 
-  // --- Form Wizard Lifecycle (Container Transform) ---
+  // --- Form Wizard Lifecycle (Container Transform + Directional Step Transitions) ---
   openCreate(): void {
     if (this.isFormDialogOpen()) return;
     this.editingClient.set(null);
@@ -414,22 +433,34 @@ export class ClientsPageComponent {
   onStepChange(tabId: string): void {
     const next: ClientModalStep = tabId === 'PROFILE' ? 'PROFILE' : 'CONTACT';
     if (next === this.activeModalStep()) return;
-    this.stepDirection.set(next === 'PROFILE' ? 'forward' : 'backward');
-    this.activeModalStep.set(next);
+    if (next === 'PROFILE' && !this.validateContactStep()) return;
+    this.transitionToStep(next);
   }
 
   goToProfileStep(): void {
     if (!this.validateContactStep()) return;
-    this.stepDirection.set('forward');
-    this.activeModalStep.set('PROFILE');
+    this.transitionToStep('PROFILE');
   }
 
   goToContactStep(): void {
-    this.stepDirection.set('backward');
-    this.activeModalStep.set('CONTACT');
+    this.transitionToStep('CONTACT');
   }
 
-  toggleSizeTop(size: 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL'): void {
+  private transitionToStep(next: ClientModalStep): void {
+    if (next === this.activeModalStep()) return;
+    const isBackward = next === 'CONTACT';
+    this.stepDirection.set(isBackward ? 'backward' : 'forward');
+
+    this.isSwitchingStep.set(true);
+    this.appRef.tick();
+    this.stageOverlay.runViewTransition(
+      () => this.activeModalStep.set(next),
+      () => this.isSwitchingStep.set(false),
+      { isExiting: isBackward, rootClass: 'vt-wizard-step' }
+    );
+  }
+
+  toggleSizeTop(size: string): void {
     this.formSizeTop.set(this.formSizeTop() === size ? '' : size);
   }
 
@@ -470,7 +501,10 @@ export class ClientsPageComponent {
       return;
     }
 
-    const payload: Omit<Client, 'id' | 'totalSpent' | 'totalPurchases' | 'tier' | 'createdAt' | 'updatedAt'> = {
+    const payload: Omit<
+      Client,
+      'id' | 'totalSpent' | 'totalPurchases' | 'tier' | 'createdAt' | 'updatedAt'
+    > = {
       name: this.formName().trim(),
       phone: this.formPhone().trim(),
       email: this.formEmail().trim() || undefined,
@@ -489,9 +523,12 @@ export class ClientsPageComponent {
         await this.clientService.createClientAsync(payload);
       }
       this.closeFormDialog();
-    } catch {
-      // Keep dialog open with user data intact; ClientService already displayed error toast.
-      this.formError.set('No se pudo guardar en el servidor. Revisa los datos e intenta nuevamente.');
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message && !err.message.startsWith('HTTP')
+          ? err.message
+          : 'No se pudo guardar en el servidor. Revisa los datos e intenta nuevamente.';
+      this.formError.set(msg);
     }
   }
 
@@ -547,9 +584,9 @@ export class ClientsPageComponent {
     this.openEdit(current);
   }
 
-  // --- Delete Confirmation Dialog (Container Transform) ---
+  // --- Delete Confirmation Dialog (Container Transform — ADMIN only) ---
   openDelete(client: EnrichedClient): void {
-    if (this.deleteTarget()) return;
+    if (!this.canDeleteClients() || this.deleteTarget()) return;
     this.activeTriggerId.set(`delete-${client.id}`);
     this.activeVt.set('client-delete-transform');
     this.appRef.tick();
@@ -578,7 +615,7 @@ export class ClientsPageComponent {
 
   async executeDelete(): Promise<void> {
     const target = this.deleteTarget();
-    if (!target || this.isSaving()) return;
+    if (!target || this.isSaving() || !this.canDeleteClients()) return;
 
     const deleted = await this.clientService.deleteClientAsync(target.id);
     if (deleted) {

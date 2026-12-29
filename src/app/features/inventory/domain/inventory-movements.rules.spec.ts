@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { InventoryMovement, Product } from '../../../core/models';
 import {
   buildMovementsExportSections,
+  buildUniformVariantQuantities,
+  calculatePackUnitCost,
   computeMovementOperationPlan,
   computeMovementsSummary,
   filterMovements,
@@ -183,5 +185,15 @@ describe('inventory-movements.rules', () => {
     expect(sections['Kardex Compras']).toHaveLength(2);
     expect(sections['Kardex Compras'][0]['Inversión Total (S/)']).toBe(300);
     expect(sections['Kardex Compras'][0]['Proveedor']).toBe('Textil Gamarra');
+  });
+
+  it('calculates wholesale pack unit cost and uniform variant curve quantities', () => {
+    expect(calculatePackUnitCost(180, 12)).toBe(15);
+    expect(calculatePackUnitCost(100, 3)).toBe(33.33);
+    expect(calculatePackUnitCost(0, 12)).toBe(0);
+    expect(calculatePackUnitCost(120, 0)).toBe(0);
+
+    const filled = buildUniformVariantQuantities(baseProduct.variants!, 6);
+    expect(filled).toEqual({ 'v-s-negro': 6, 'v-m-madera': 6 });
   });
 });

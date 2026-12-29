@@ -12,6 +12,9 @@ export interface ViewTransitionOptions {
 export class StageOverlayService {
   private readonly document = inject(DOCUMENT);
   private readonly appRef = inject(ApplicationRef);
+  private transitionRunId = 0;
+  private activeRootClasses: string[] = [];
+  private activeCleanup: (() => void) | null = null;
 
   readonly isOverlayOpen = signal<boolean>(false);
   readonly hasExternalHost = signal<boolean>(false);
@@ -67,9 +70,23 @@ export class StageOverlayService {
 
     if (typeof doc?.startViewTransition === 'function' && !this.prefersReducedMotion()) {
       const rootEl = doc.documentElement;
+      const runId = ++this.transitionRunId;
+
+      if (this.activeCleanup) {
+        const previousCleanup = this.activeCleanup;
+        this.activeCleanup = null;
+        previousCleanup();
+      }
+
+      if (this.activeRootClasses.length > 0) {
+        rootEl?.classList.remove(...this.activeRootClasses);
+      }
+
       const classes = ['vt-running'];
       if (options.rootClass) classes.push(options.rootClass);
       if (options.isExiting) classes.push('vt-exiting');
+      this.activeRootClasses = classes;
+      this.activeCleanup = cleanup ?? null;
 
       rootEl?.classList.add(...classes);
       const transition = doc.startViewTransition(() => {
@@ -78,8 +95,12 @@ export class StageOverlayService {
       });
 
       const finalize = () => {
-        rootEl?.classList.remove(...classes);
-        cleanup?.();
+        if (this.transitionRunId !== runId) return;
+        rootEl?.classList.remove(...this.activeRootClasses);
+        this.activeRootClasses = [];
+        const currentCleanup = this.activeCleanup;
+        this.activeCleanup = null;
+        currentCleanup?.();
         this.appRef.tick();
       };
 

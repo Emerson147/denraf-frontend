@@ -4,12 +4,14 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { ClientsPageComponent } from './clients-page.component';
 import { ClientService } from '../../core/services/client.service';
 import { SalesService } from '../../core/services/sales.service';
+import { BackendAuthService } from '../../core/services/backend-auth.service';
 import { StageOverlayService } from '../../core/dialog/stage-overlay.service';
 import { Client, Sale } from '../../core/models';
 
 describe('ClientsPageComponent', () => {
   let fixture: ComponentFixture<ClientsPageComponent>;
   let component: ClientsPageComponent;
+  let currentUserSignal: ReturnType<typeof signal<{ nombre: string; rol: string } | null>>;
 
   const sampleClient: Client = {
     id: 'c1',
@@ -17,7 +19,7 @@ describe('ClientsPageComponent', () => {
     phone: '987654321',
     email: 'maria@denraf.pe',
     sizeTop: 'M',
-    sizeBottom: '30',
+    sizeBottom: '26',
     stylePreference: 'Urbano',
     totalSpent: 2400,
     totalPurchases: 0,
@@ -27,6 +29,7 @@ describe('ClientsPageComponent', () => {
   let clientServiceMock: {
     clients: ReturnType<typeof signal<Client[]>>;
     isLoading: ReturnType<typeof signal<boolean>>;
+    isRefreshing: ReturnType<typeof signal<boolean>>;
     isSaving: ReturnType<typeof signal<boolean>>;
     forceSync: ReturnType<typeof vi.fn>;
     createClientAsync: ReturnType<typeof vi.fn>;
@@ -35,9 +38,15 @@ describe('ClientsPageComponent', () => {
   };
 
   beforeEach(async () => {
+    currentUserSignal = signal<{ nombre: string; rol: string } | null>({
+      nombre: 'Admin',
+      rol: 'ADMIN',
+    });
+
     clientServiceMock = {
       clients: signal<Client[]>([sampleClient]),
       isLoading: signal(false),
+      isRefreshing: signal(false),
       isSaving: signal(false),
       forceSync: vi.fn().mockResolvedValue(undefined),
       createClientAsync: vi.fn().mockResolvedValue({ ...sampleClient, id: 'c2', name: 'Luis Gómez' }),
@@ -50,6 +59,7 @@ describe('ClientsPageComponent', () => {
       providers: [
         { provide: ClientService, useValue: clientServiceMock },
         { provide: SalesService, useValue: { allSales: signal<Sale[]>([]) } },
+        { provide: BackendAuthService, useValue: { currentUser: currentUserSignal.asReadonly() } },
         {
           provide: StageOverlayService,
           useValue: {
@@ -81,19 +91,21 @@ describe('ClientsPageComponent', () => {
     expect(component.activeModalStep()).toBe('CONTACT');
   });
 
-  it('keeps form dialog open and preserves input when backend creation fails', async () => {
-    clientServiceMock.createClientAsync.mockRejectedValueOnce(new Error('HTTP 500'));
+  it('keeps form dialog open, preserves input, and displays exact backend 409 conflict message', async () => {
+    clientServiceMock.createClientAsync.mockRejectedValueOnce(
+      new Error('Ya existe un cliente registrado con ese número de celular: María Pérez')
+    );
 
     component.openCreate();
     component.formName.set('Lucía Mendoza');
-    component.formPhone.set('987111222');
+    component.formPhone.set('987654321');
 
     await component.saveClient();
 
     expect(clientServiceMock.createClientAsync).toHaveBeenCalledTimes(1);
     expect(component.isFormDialogOpen()).toBe(true);
     expect(component.formName()).toBe('Lucía Mendoza');
-    expect(component.formError()).toContain('No se pudo guardar');
+    expect(component.formError()).toContain('María Pérez');
   });
 
   it('closes form dialog cleanly after backend confirms createClientAsync', async () => {
@@ -107,8 +119,19 @@ describe('ClientsPageComponent', () => {
     expect(component.isFormDialogOpen()).toBe(false);
   });
 
-  it('opens CRM detail dialog and deletes client only after deleteClientAsync confirms', async () => {
+  it('enforces RBAC so VENDOR cannot delete clients while ADMIN can delete after backend confirmation', async () => {
     const enriched = component.enrichedClients()[0];
+
+    currentUserSignal.set({ nombre: 'Vendedor', rol: 'VENDOR' });
+    fixture.detectChanges();
+    expect(component.canDeleteClients()).toBe(false);
+    component.openDelete(enriched);
+    expect(component.deleteTarget()).toBeNull();
+
+    currentUserSignal.set({ nombre: 'Admin', rol: 'ADMIN' });
+    fixture.detectChanges();
+    expect(component.canDeleteClients()).toBe(true);
+
     component.openDetail(enriched);
     expect(component.detailClient()?.id).toBe('c1');
     component.closeDetail();

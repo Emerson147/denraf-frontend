@@ -51,6 +51,30 @@ export const MOVEMENT_QUICK_REASONS: Record<MovementFormType, readonly string[]>
 const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /**
+ * Calculates unit cost from a wholesale pack / dozen purchase (e.g. S/ 180 / 12 = S/ 15.00).
+ */
+export function calculatePackUnitCost(packTotalCost: number, unitsInPack: number): number {
+  if (!Number.isFinite(packTotalCost) || packTotalCost <= 0) return 0;
+  if (!Number.isFinite(unitsInPack) || unitsInPack <= 0) return 0;
+  return round2(packTotalCost / Math.floor(unitsInPack));
+}
+
+/**
+ * Builds a uniform variant quantity map for 1-click curve filling in the movement wizard.
+ */
+export function buildUniformVariantQuantities(
+  variants: readonly ProductVariant[],
+  fillValue: number
+): Record<string, number> {
+  const safe = Math.max(0, Math.floor(Number.isFinite(fillValue) ? fillValue : 0));
+  const next: Record<string, number> = {};
+  for (const v of variants) {
+    next[v.id] = safe;
+  }
+  return next;
+}
+
+/**
  * Safely parses movement timestamps from Date, ISO string, or Spring Boot LocalDateTime array.
  */
 export function parseMovementDate(dateInput: unknown): Date | null {

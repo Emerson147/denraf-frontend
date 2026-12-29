@@ -22,6 +22,7 @@ export interface InventoryAbcItem {
   readonly costCapital: number;
   readonly retailPotential: number;
   readonly marginPercent: number;
+  readonly missingCost: boolean;
   readonly daysUntilStockout: number;
   readonly abcClass: 'A' | 'B' | 'C';
 }
@@ -54,6 +55,7 @@ export interface LiquidationPlanItem {
   readonly category: string;
   readonly stock: number;
   readonly costPrice: number;
+  readonly missingCost: boolean;
   readonly currentPrice: number;
   readonly fairsWithoutSale: number;
   readonly daysWithoutSale: number;
@@ -93,8 +95,9 @@ export function computeCapitalHealth(
   products: readonly Product[]
 ): CapitalHealthView {
   const activeProducts = products.filter((p) => p.status !== 'archived');
+  const stockedProducts = activeProducts.filter((p) => (p.stock || 0) > 0);
   const localTotal = round2(
-    activeProducts.reduce((sum, p) => sum + (p.stock || 0) * (p.cost || 0), 0)
+    stockedProducts.reduce((sum, p) => sum + (p.stock || 0) * (p.cost || 0), 0)
   );
 
   const hasBackendData = !!resumen && resumen.totalCapital > 0;
@@ -108,7 +111,7 @@ export function computeCapitalHealth(
       slowPercent: 0,
       frozenPercent: 0,
       targetLiberation: 0,
-      activeCount: activeProducts.length,
+      activeCount: stockedProducts.length,
       slowCount: 0,
       frozenCount: 0,
       isLocalFallback: localTotal > 0,
@@ -153,13 +156,15 @@ export function buildLiquidationPlanItems(
       const p20 = round2(item.precioConDescuento20 || item.precioActual * 0.8);
       const p30 = round2(item.precioConDescuento30 || item.precioActual * 0.7);
       const p40 = round2(item.precioConDescuento40 || item.precioActual * 0.6);
+      const cost = round2(item.costo || 0);
 
       return {
         productId: item.productoId,
         name: item.nombre,
         category: item.categoria || 'General',
         stock: item.stock,
-        costPrice: round2(item.costo),
+        costPrice: cost,
+        missingCost: cost <= 0,
         currentPrice: round2(item.precioActual),
         fairsWithoutSale: item.feriasSinVender,
         daysWithoutSale: item.diasSinVender,
@@ -169,19 +174,19 @@ export function buildLiquidationPlanItems(
           discountPercent: 20 as const,
           label: 'Sem. 1 (-20%)',
           price: p20,
-          unitProfit: round2(p20 - item.costo),
+          unitProfit: round2(p20 - cost),
         },
         week2: {
           discountPercent: 30 as const,
           label: 'Sem. 2 (-30%)',
           price: p30,
-          unitProfit: round2(p30 - item.costo),
+          unitProfit: round2(p30 - cost),
         },
         week3: {
           discountPercent: 40 as const,
           label: 'Sem. 3 (-40%)',
           price: p40,
-          unitProfit: round2(p40 - item.costo),
+          unitProfit: round2(p40 - cost),
         },
       };
     })
@@ -193,6 +198,7 @@ export function buildLiquidationPlanItems(
  */
 export function classifyFairRotation(items: readonly LiquidacionItem[]): FairRotationItem[] {
   return items
+    .filter((item) => (item.stock || 0) > 0)
     .map((item) => {
       let segment: Exclude<FairRotationSegment, 'all'>;
       if (item.estado === 'CONGELADO') {
@@ -267,6 +273,7 @@ export function buildInventoryAbcItems(
     const stock = item.product.stock || 0;
     const cost = item.product.cost || 0;
     const price = item.product.price || 0;
+    const missingCost = cost <= 0;
 
     return {
       productId: item.product.id,
@@ -279,7 +286,8 @@ export function buildInventoryAbcItems(
       revenueSharePercent: share,
       costCapital: round2(stock * cost),
       retailPotential: round2(stock * price),
-      marginPercent: round2(calculateMarginPercent(price, cost)),
+      marginPercent: missingCost ? 0 : round2(calculateMarginPercent(price, cost)),
+      missingCost,
       daysUntilStockout: item.daysUntilStockout,
       abcClass,
     };
@@ -320,7 +328,7 @@ export function buildInventoryAnalyticsExportSections(params: {
     'Stock Actual': item.stock,
     'Capital Costo (S/)': item.costCapital,
     'Venta Potencial (S/)': item.retailPotential,
-    'Margen (%)': `${item.marginPercent.toFixed(1)}%`,
+    'Margen (%)': item.missingCost ? 'Sin costo' : `${item.marginPercent.toFixed(1)}%`,
   }));
 
   const planLiquidacion = liquidation.map((item) => ({

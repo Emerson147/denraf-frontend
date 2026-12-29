@@ -1,4 +1,4 @@
-<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
+<div class="w-full p-3.5 sm:p-6 lg:p-7 pb-24 lg:pb-7 space-y-4 sm:space-y-5">
   <!-- Compact M3 Expressive Header -->
   <app-ui-page-header title="Análisis de Inventario" [subtitle]="headerSubtitle()" materialIcon="query_stats"
     [compact]="true">
@@ -7,10 +7,8 @@
     <m3-button variant="tonal" size="sm" [iconOnly]="true" icon="refresh" [loading]="isSyncing()"
       ariaLabel="Sincronizar análisis financiero" (action)="syncAll()" />
 
-    <a routerLink="/inventario/compras" class="inline-flex">
-      <m3-button variant="filled" size="sm" icon="add_shopping_cart">
-        Ir a Compras
-      </m3-button>
+    <a m3-button routerLink="/inventario/compras" variant="filled" size="sm" icon="add_shopping_cart">
+      Ir a Compras
     </a>
   </app-ui-page-header>
 
@@ -88,12 +86,12 @@
       </div>
 
       <!-- Right: 3 Capital Velocity Pillars -->
-      <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
         <!-- Activo -->
-        <div class="rounded-m3-xl bg-surface-lowest/78 backdrop-blur-md p-4 space-y-2">
+        <div class="col-span-2 sm:col-span-1 rounded-m3-xl bg-surface-lowest/78 backdrop-blur-md p-3.5 sm:p-4 space-y-1.5 sm:space-y-2">
           <div class="flex items-center justify-between">
-            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-success">
-              <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-m3-full bg-success-box/45 text-on-success-box text-[10px] font-bold uppercase tracking-wider">
+              <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
               Activo
             </span>
             <span class="w-8 h-8 rounded-m3-md bg-success-box/80 text-on-success-box grid place-items-center">
@@ -109,10 +107,10 @@
         </div>
 
         <!-- Lento -->
-        <div class="rounded-m3-xl bg-surface-lowest/78 backdrop-blur-md p-4 space-y-2">
+        <div class="rounded-m3-xl bg-surface-lowest/78 backdrop-blur-md p-3.5 sm:p-4 space-y-1.5 sm:space-y-2">
           <div class="flex items-center justify-between">
-            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-warning">
-              <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-m3-full bg-warning-box/55 text-on-warning-box text-[10px] font-bold uppercase tracking-wider">
+              <span class="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true"></span>
               Lento
             </span>
             <span class="w-8 h-8 rounded-m3-md bg-warning-box/85 text-on-warning-box grid place-items-center">
@@ -129,15 +127,15 @@
 
         <!-- Congelado -->
         <button type="button" (click)="jumpToLiquidation()" [disabled]="liquidationItems().length === 0"
-          class="text-left rounded-m3-xl bg-surface-lowest/78 backdrop-blur-md p-4 space-y-2 m3-transition-fast focus-ring-m3"
+          class="text-left rounded-m3-xl backdrop-blur-md p-3.5 sm:p-4 space-y-1.5 sm:space-y-2 m3-transition-fast focus-ring-m3"
           [class]="
             liquidationItems().length > 0
-              ? 'cursor-pointer hover:bg-surface-lowest ring-1 ring-error/35'
-              : 'cursor-default'
+              ? 'cursor-pointer bg-error-box/35 hover:bg-error-box/50'
+              : 'cursor-default bg-surface-lowest/78'
           ">
           <div class="flex items-center justify-between">
-            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-error">
-              <span class="w-2 h-2 rounded-full bg-error" aria-hidden="true"></span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-m3-full bg-error-box/45 text-on-error-box text-[10px] font-bold uppercase tracking-wider">
+              <span class="w-1.5 h-1.5 rounded-full bg-error" aria-hidden="true"></span>
               Congelado
             </span>
             <span class="w-8 h-8 rounded-m3-md grid place-items-center" [class]="
@@ -171,7 +169,7 @@
             idPrefix="inventory-analysis" [tabs]="mainTabs()" [value]="activeTab()" (tabChange)="onTabChange($event)" />
         </div>
 
-        <div class="min-h-[295px] flex flex-col">
+        <div class="min-h-[220px] flex flex-col">
           @if (isLoadingLiquidacion() && activeTab() !== 'REPOSICION') {
           <div class="py-14 grid place-items-center gap-3" role="status" aria-live="polite">
             <m3-loading-indicator size="md" ariaLabel="Cargando análisis de ferias" />
@@ -188,7 +186,7 @@
                 @for (opt of segmentOptions; track opt.id) {
                 @let active = selectedSegment() === opt.id;
                 <button type="button" (click)="setSegmentFilter(opt.id)" [attr.aria-pressed]="active"
-                  class="subfilter-pill focus-ring-m3" [class]="
+                  class="subfilter-pill m3-shape-morph focus-ring-m3" [class]="
                         active
                           ? 'bg-primary-box/85 text-on-primary-box'
                           : 'bg-surface-lowest text-muted hover:text-main hover:bg-surface-high/70'
@@ -223,10 +221,17 @@
             } @else {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               @for (item of rotationPageData().items; track item.productId) {
+              @let rotImg = productImage(item.productId);
               <div class="rounded-m3-lg bg-surface-lowest p-3.5 flex items-center gap-3">
                 <div class="w-11 h-14 rounded-m3-md bg-surface-high overflow-hidden shrink-0">
-                  <img [src]="productImage(item.productId)" appImageFallback [alt]="item.name"
+                  @if (rotImg) {
+                  <img [src]="rotImg" appImageFallback [alt]="item.name"
                     class="w-full h-full object-cover object-top" />
+                  } @else {
+                  <div class="w-full h-full bg-primary-box/35 grid place-items-center">
+                    <span class="material-symbols-rounded text-[20px] text-primary/70" aria-hidden="true">checkroom</span>
+                  </div>
+                  }
                 </div>
 
                 <div class="min-w-0 flex-1 space-y-1.5">
@@ -259,12 +264,30 @@
                     }
                   </div>
 
-                  <m3-linear-progress [value]="rotationBarPercent(item.rotationPerFair)" size="sm"
-                    [ariaLabel]="'Rotación de ' + item.name" />
+                  <div
+                    class="h-1.5 w-full rounded-full bg-surface-high overflow-hidden"
+                    role="progressbar"
+                    [attr.aria-valuenow]="rotationBarPercent(item.rotationPerFair)"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-label]="'Rotación de ' + item.name"
+                  >
+                    <div
+                      class="h-full rounded-full m3-transition-emphasized"
+                      [class]="
+                        item.segment === 'high'
+                          ? 'bg-success'
+                          : item.segment === 'frozen'
+                            ? 'bg-error'
+                            : 'bg-primary'
+                      "
+                      [style.width.%]="rotationBarPercent(item.rotationPerFair)"
+                    ></div>
+                  </div>
 
                   <div class="flex flex-wrap items-center gap-x-2.5 text-[11px] text-muted tabular-nums">
                     <span class="font-semibold text-main">{{ item.rotationPerFair | number: '1.1-1' }} u./feria</span>
-                    <span>· {{ item.stock }} uds.</span>
+                    <span>· {{ item.stock }} {{ item.stock === 1 ? 'ud.' : 'uds.' }}</span>
                     <span>· {{ item.fairsWithoutSale }}f sin venta</span>
                   </div>
                 </div>
@@ -317,20 +340,27 @@
                 </thead>
                 <tbody class="divide-y divide-outline-sub/25">
                   @for (item of liquidationPageData().items; track item.productId) {
+                  @let liqImg = productImage(item.productId);
                   <tr class="hover:bg-surface-high/40 m3-transition-fast">
                     <td class="pl-5 pr-3 py-3">
                       <div class="flex items-center gap-3">
                         <div class="w-10 h-12 rounded-m3-md bg-surface-high overflow-hidden shrink-0">
-                          <img [src]="productImage(item.productId)" appImageFallback [alt]="item.name"
+                          @if (liqImg) {
+                          <img [src]="liqImg" appImageFallback [alt]="item.name"
                             class="w-full h-full object-cover object-top" />
+                          } @else {
+                          <div class="w-full h-full bg-primary-box/35 grid place-items-center">
+                            <span class="material-symbols-rounded text-[18px] text-primary/70" aria-hidden="true">checkroom</span>
+                          </div>
+                          }
                         </div>
                         <div class="min-w-0">
                           <p class="text-sm font-display font-bold text-main truncate max-w-[190px]">
                             {{ item.name }}
                           </p>
                           <p class="text-[11px] text-muted tabular-nums">
-                            {{ item.stock }} uds. · S/ {{ item.currentPrice | number: '1.0-0' }} (Costo S/ {{
-                            item.costPrice | number: '1.0-0' }})
+                            {{ item.stock }} {{ item.stock === 1 ? 'ud.' : 'uds.' }} · S/ {{ item.currentPrice | number: '1.0-0' }} ({{
+                            item.missingCost ? 'Sin costo' : 'Costo S/ ' + (item.costPrice | number: '1.0-0') }})
                           </p>
                         </div>
                       </div>
@@ -348,8 +378,8 @@
                         S/ {{ item.week1.price | number: '1.2-2' }}
                       </p>
                       <p class="text-[10px] font-semibold"
-                        [class]="item.week1.unitProfit >= 0 ? 'text-success' : 'text-error'">
-                        {{ item.week1.unitProfit >= 0 ? '+' : '' }}S/ {{ item.week1.unitProfit | number: '1.0-0' }}/u
+                        [class]="item.missingCost ? 'text-on-warning-box' : item.week1.unitProfit >= 0 ? 'text-success' : 'text-error'">
+                        {{ item.missingCost ? 'Sin costo' : (item.week1.unitProfit >= 0 ? '+' : '') + 'S/ ' + (item.week1.unitProfit | number: '1.0-0') + '/u' }}
                       </p>
                     </td>
 
@@ -358,8 +388,8 @@
                         S/ {{ item.week2.price | number: '1.2-2' }}
                       </p>
                       <p class="text-[10px] font-semibold"
-                        [class]="item.week2.unitProfit >= 0 ? 'text-muted' : 'text-error'">
-                        {{ item.week2.unitProfit >= 0 ? '+' : '' }}S/ {{ item.week2.unitProfit | number: '1.0-0' }}/u
+                        [class]="item.missingCost ? 'text-on-warning-box' : item.week2.unitProfit >= 0 ? 'text-muted' : 'text-error'">
+                        {{ item.missingCost ? 'Sin costo' : (item.week2.unitProfit >= 0 ? '+' : '') + 'S/ ' + (item.week2.unitProfit | number: '1.0-0') + '/u' }}
                       </p>
                     </td>
 
@@ -368,8 +398,8 @@
                         S/ {{ item.week3.price | number: '1.2-2' }}
                       </p>
                       <p class="text-[10px] font-semibold"
-                        [class]="item.week3.unitProfit >= 0 ? 'text-muted' : 'text-error'">
-                        {{ item.week3.unitProfit >= 0 ? '+' : '' }}S/ {{ item.week3.unitProfit | number: '1.0-0' }}/u
+                        [class]="item.missingCost ? 'text-on-warning-box' : item.week3.unitProfit >= 0 ? 'text-muted' : 'text-error'">
+                        {{ item.missingCost ? 'Sin costo' : (item.week3.unitProfit >= 0 ? '+' : '') + 'S/ ' + (item.week3.unitProfit | number: '1.0-0') + '/u' }}
                       </p>
                     </td>
 
@@ -406,7 +436,7 @@
                   <div class="min-w-0">
                     <p class="text-sm font-display font-bold text-main truncate">{{ item.name }}</p>
                     <p class="text-[11px] text-muted tabular-nums">
-                      {{ item.stock }} uds. · Actual S/ {{ item.currentPrice | number: '1.0-0' }}
+                      {{ item.stock }} {{ item.stock === 1 ? 'ud.' : 'uds.' }} · Actual S/ {{ item.currentPrice | number: '1.0-0' }}
                     </p>
                   </div>
                   <span
@@ -495,8 +525,19 @@
               } @else {
               <div class="divide-y divide-outline-sub/25 max-h-[280px] overflow-y-auto m3-scrollbar pr-1">
                 @for (alert of redAlerts(); track alert.id) {
-                <div class="py-2.5 flex items-center justify-between gap-3">
-                  <div class="min-w-0">
+                @let alertImg = productImage(alert.product.id);
+                <div class="py-2.5 flex items-center justify-between gap-2.5">
+                  <div class="w-9 h-11 rounded-m3-sm bg-surface-high overflow-hidden shrink-0">
+                    @if (alertImg) {
+                    <img [src]="alertImg" appImageFallback [alt]="alert.product.name"
+                      class="w-full h-full object-cover object-top" />
+                    } @else {
+                    <div class="w-full h-full bg-error-box/40 grid place-items-center">
+                      <span class="material-symbols-rounded text-[16px] text-error/80" aria-hidden="true">checkroom</span>
+                    </div>
+                    }
+                  </div>
+                  <div class="min-w-0 flex-1">
                     <p class="text-sm font-display font-bold text-main truncate">
                       {{ alert.product.name }}
                     </p>
@@ -535,15 +576,26 @@
               } @else {
               <div class="divide-y divide-outline-sub/25 max-h-[280px] overflow-y-auto m3-scrollbar pr-1">
                 @for (sug of reorderSuggestions().slice(0, 12); track sug.product.id) {
-                <div class="py-2.5 flex items-center justify-between gap-3">
-                  <div class="min-w-0">
+                @let sugImg = productImage(sug.product.id);
+                <div class="py-2.5 flex items-center justify-between gap-2.5">
+                  <div class="w-9 h-11 rounded-m3-sm bg-surface-high overflow-hidden shrink-0">
+                    @if (sugImg) {
+                    <img [src]="sugImg" appImageFallback [alt]="sug.product.name"
+                      class="w-full h-full object-cover object-top" />
+                    } @else {
+                    <div class="w-full h-full bg-primary-box/35 grid place-items-center">
+                      <span class="material-symbols-rounded text-[16px] text-primary/70" aria-hidden="true">checkroom</span>
+                    </div>
+                    }
+                  </div>
+                  <div class="min-w-0 flex-1">
                     <p class="text-sm font-display font-bold text-main truncate">
                       {{ sug.product.name }}
                     </p>
                     <p class="text-[11px] text-muted tabular-nums">
                       Stock {{ sug.product.stock }} ·
                       @if (isFinite(sug.daysUntilStockout)) {
-                      Cobertura ~{{ sug.daysUntilStockout }} días
+                      Cobertura ~{{ sug.daysUntilStockout }} {{ sug.daysUntilStockout === 1 ? 'día' : 'días' }}
                       } @else {
                       Por debajo de mínimo ({{ sug.product.minStock || 5 }})
                       }
@@ -551,11 +603,22 @@
                   </div>
                   <span
                     class="px-2.5 py-1 rounded-m3-full bg-success-box/80 text-on-success-box text-xs font-display font-bold tabular-nums shrink-0">
-                    +{{ sug.reorderQuantity }} uds.
+                    +{{ sug.reorderQuantity }} {{ sug.reorderQuantity === 1 ? 'ud.' : 'uds.' }}
                   </span>
                 </div>
                 }
               </div>
+              @if (reorderSuggestions().length > 12) {
+              <div class="pt-2 border-t border-outline-sub/25 flex items-center justify-between gap-2 text-[11px]">
+                <span class="text-muted tabular-nums">
+                  Mostrando 12 de {{ reorderSuggestions().length }} sugerencias
+                </span>
+                <a routerLink="/inventario/compras" class="font-bold text-primary hover:underline inline-flex items-center gap-0.5">
+                  Ver en Compras
+                  <span class="material-symbols-rounded text-[14px]" aria-hidden="true">arrow_forward</span>
+                </a>
+              </div>
+              }
               }
             </div>
           </div>
@@ -591,11 +654,11 @@
             }
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por clasificación ABC">
+          <div class="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1.5" role="group" aria-label="Filtrar por clasificación ABC">
             @for (opt of abcFilterOptions; track opt.id) {
             @let active = selectedAbcFilter() === opt.id;
             <button type="button" (click)="setAbcFilter(opt.id)" [attr.aria-pressed]="active"
-              class="subfilter-pill focus-ring-m3" [class]="
+              class="subfilter-pill m3-shape-morph shrink-0 whitespace-nowrap focus-ring-m3" [class]="
                   active
                     ? 'bg-primary-box/85 text-on-primary-box'
                     : 'bg-surface-lowest text-muted hover:text-main hover:bg-surface-high/70'
@@ -630,19 +693,26 @@
               </thead>
               <tbody class="divide-y divide-outline-sub/25">
                 @for (item of abcPageData().items; track item.productId) {
+                @let abcImg = validImageUrl(item.image);
                 <tr class="hover:bg-surface-high/40 m3-transition-fast">
                   <td class="pl-5 pr-3 py-3">
                     <div class="flex items-center gap-3">
                       <div class="w-10 h-12 rounded-m3-md bg-surface-high overflow-hidden shrink-0">
-                        <img [src]="item.image" appImageFallback [alt]="item.name"
+                        @if (abcImg) {
+                        <img [src]="abcImg" appImageFallback [alt]="item.name"
                           class="w-full h-full object-cover object-top" />
+                        } @else {
+                        <div class="w-full h-full bg-primary-box/35 grid place-items-center">
+                          <span class="material-symbols-rounded text-[18px] text-primary/70" aria-hidden="true">checkroom</span>
+                        </div>
+                        }
                       </div>
                       <div class="min-w-0">
                         <p class="text-sm font-display font-bold text-main truncate max-w-[200px]">
                           {{ item.name }}
                         </p>
                         <p class="text-[11px] text-muted tabular-nums">
-                          {{ item.category }} · {{ item.stock }} uds.
+                          {{ item.category }} · {{ item.stock }} {{ item.stock === 1 ? 'ud.' : 'uds.' }}
                         </p>
                       </div>
                     </div>
@@ -667,7 +737,7 @@
                       S/ {{ item.revenue30d | number: '1.0-0' }}
                     </p>
                     <p class="text-[11px] text-muted">
-                      {{ item.sold30d }} uds. ({{ item.revenueSharePercent | number: '1.0-0' }}%)
+                      {{ item.sold30d }} {{ item.sold30d === 1 ? 'ud.' : 'uds.' }} ({{ item.revenueSharePercent | number: '1.0-0' }}%)
                     </p>
                   </td>
 
@@ -681,6 +751,11 @@
                   </td>
 
                   <td class="px-3 py-3 text-right">
+                    @if (item.missingCost) {
+                    <span class="px-2 py-0.5 rounded-m3-full text-xs font-bold bg-warning-box/85 text-on-warning-box">
+                      Sin costo
+                    </span>
+                    } @else {
                     <span class="px-2 py-0.5 rounded-m3-full text-xs font-bold tabular-nums" [class]="
                           item.marginPercent >= 35
                             ? 'bg-success-box/75 text-on-success-box'
@@ -688,12 +763,13 @@
                         ">
                       {{ item.marginPercent | number: '1.0-0' }}%
                     </span>
+                    }
                   </td>
 
                   <td class="pl-3 pr-5 py-3 text-right tabular-nums">
                     @if (isFinite(item.daysUntilStockout)) {
                     <span class="text-xs font-semibold text-main">
-                      ~{{ item.daysUntilStockout }} días
+                      ~{{ item.daysUntilStockout }} {{ item.daysUntilStockout === 1 ? 'día' : 'días' }}
                     </span>
                     } @else {
                     <span class="text-xs text-muted">Sin salida 30d</span>
@@ -708,10 +784,17 @@
           <!-- Mobile ABC Cards -->
           <div class="sm:hidden divide-y divide-outline-sub/25">
             @for (item of abcPageData().items; track item.productId) {
+            @let abcMobImg = validImageUrl(item.image);
             <div class="p-4 flex items-center gap-3">
               <div class="w-11 h-14 rounded-m3-md bg-surface-high overflow-hidden shrink-0">
-                <img [src]="item.image" appImageFallback [alt]="item.name"
+                @if (abcMobImg) {
+                <img [src]="abcMobImg" appImageFallback [alt]="item.name"
                   class="w-full h-full object-cover object-top" />
+                } @else {
+                <div class="w-full h-full bg-primary-box/35 grid place-items-center">
+                  <span class="material-symbols-rounded text-[20px] text-primary/70" aria-hidden="true">checkroom</span>
+                </div>
+                }
               </div>
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex items-center justify-between gap-2">
@@ -774,7 +857,7 @@
         </div>
 
         @if (metrics().totalProducts > 0) {
-        <div class="flex justify-center">
+        <div class="flex justify-center radial-legend-2x2">
           <apx-chart class="w-full max-w-[310px]" [series]="inventoryHealthRadialOptions().series!"
             [chart]="inventoryHealthRadialOptions().chart!" [labels]="inventoryHealthRadialOptions().labels!"
             [colors]="inventoryHealthRadialOptions().colors!"
@@ -844,17 +927,17 @@
       @for (tier of [target.week1, target.week2, target.week3]; track tier.discountPercent) {
       @let isPicked = selectedDiscountTier() === tier.discountPercent;
       <button type="button" (click)="selectedDiscountTier.set(tier.discountPercent)" [attr.aria-pressed]="isPicked"
-        class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-m3-lg border text-left m3-transition-fast cursor-pointer focus-ring-m3"
+        class="m3-shape-morph w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer focus-ring-m3"
         [class]="
               isPicked
-                ? 'bg-primary-box/75 border-primary text-main'
-                : 'bg-surface-low border-outline-sub/45 text-main hover:bg-surface-high/60'
+                ? 'bg-primary-box text-on-primary-box'
+                : 'bg-surface-low text-main hover:bg-surface-high/70'
             ">
         <div>
           <p class="text-xs font-bold">{{ tier.label }}</p>
           <p class="text-[11px] font-semibold mt-0.5 tabular-nums"
-            [class]="tier.unitProfit >= 0 ? 'text-success' : 'text-error'">
-            {{ tier.unitProfit >= 0 ? 'Ganancia' : 'Pérdida' }}: S/ {{ tier.unitProfit | number: '1.2-2' }}/u
+            [class]="target.missingCost ? 'text-on-warning-box' : tier.unitProfit >= 0 ? 'text-success' : 'text-error'">
+            {{ target.missingCost ? 'Costo pendiente de registro' : (tier.unitProfit >= 0 ? 'Ganancia' : 'Pérdida') + ': S/ ' + (tier.unitProfit | number: '1.2-2') + '/u' }}
           </p>
         </div>
         <span class="text-base font-display font-bold tabular-nums">
@@ -876,10 +959,10 @@
   }
 
   <div dialog-actions-start>
-    <m3-button variant="text" size="sm" (action)="closeDiscountDialog()">Cancelar</m3-button>
+    <m3-button variant="text" size="sm" [disabled]="isApplyingDiscount()" (action)="closeDiscountDialog()">Cancelar</m3-button>
   </div>
   <div dialog-actions>
-    <m3-button variant="filled" size="sm" icon="check_circle" (action)="confirmApplyLiquidationPrice()">
+    <m3-button variant="filled" size="sm" icon="check_circle" [loading]="isApplyingDiscount()" [disabled]="isApplyingDiscount()" (action)="confirmApplyLiquidationPrice()">
       Actualizar precio
     </m3-button>
   </div>

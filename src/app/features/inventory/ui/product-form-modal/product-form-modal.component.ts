@@ -127,7 +127,7 @@ function formatColorTitleCase(raw: string): string {
         border-radius: var(--md-comp-button-shape-pill, 24px);
         background-color: var(--md-sys-color-primary-container);
         box-shadow: var(--md-sys-elevation-level-1);
-        transition: transform var(--md-sys-motion-spring-expressive-fast-spatial-duration, 350ms) var(--md-sys-motion-spring-expressive-fast-spatial-curve, cubic-bezier(0.42, 1.67, 0.21, 0.9));
+        transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
         pointer-events: none;
         will-change: transform;
       }

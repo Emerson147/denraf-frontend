@@ -336,6 +336,17 @@ sequenceDiagram
 
 - **Verificación Fase 2B.15:** Backend `./mvnw test` (**74/74 tests PASS**); Frontend `npm run build` (**0 errores**) y `npx ng test --watch=false` (**54/54 archivos, 278/278 tests PASS**).
 
+## 21. Fase 2B.16 — Inventario → Análisis: Precisión de Capital, Liquidación Asíncrona, Ventas Netas 30d y Sync SSE (Backend + Frontend)
+
+| Artefacto | Responsabilidad / Corrección Principal | Ruta |
+|---|---|---|
+| **Exclusión de Prendas Agotadas (`stock = 0`) en Liquidación y Rotación (`denraf-backend` + Frontend)** | `LiquidacionService.calcularLiquidacion()` filtra `p.getStock() != null && p.getStock() > 0` para no clasificar prendas agotadas como `CONGELADO` ni sugerir liquidarlas; `classifyFairRotation()` y el fallback local de `computeCapitalHealth()` excluyen `stock <= 0` para que Rotación Feria no liste prendas sin unidades físicas como estancadas | `denraf-backend/.../LiquidacionService.java`, `LiquidacionServiceTest.java`, `src/app/features/inventory/domain/inventory-analytics.rules.ts` |
+| **Eliminación de Race Condition al Aplicar Precio de Liquidación** | `AnalisisPageComponent.confirmApplyLiquidationPrice()` espera `await productService.updateProductAsync(...)` con bloqueo `isApplyingDiscount` antes de invocar `fetchLiquidaciones(false)` y cerrar el diálogo, garantizando que el backend recalcule sobre el precio persistido | `src/app/features/inventory/analisis-page/analisis-page.component.ts`, `src/app/features/inventory/analisis-page/analisis-page.component.html` |
+| **Ingresos Netos 30d con Descuento, Umbral Dinámico y `Sin costo` (`cost = 0`)** | `InventoryService` pondera `sale.discount` proporcionalmente sobre las ventas válidas de 30 días, lee `lowStockThreshold` desde Ajustes y excluye prendas `archived` en `productsByCategory`; `InventoryAbcItem` y `LiquidationPlanItem` exponen `missingCost` (`cost <= 0`) mostrando `Sin costo` / `Costo pendiente de registro` en Matriz ABC, Liquidación y exportación Excel en lugar de márgenes ficticios del `100%` | `src/app/core/services/inventory.service.ts`, `src/app/features/inventory/domain/inventory-analytics.rules.ts`, `src/app/features/inventory/analisis-page/analisis-page.component.html` |
+| **Sincronización Multi-Dispositivo en Vivo por SSE** | `AnalisisPageComponent` escucha `NotificationService.latestRealtimeEvent()` (`sales` / `stock`) para refrescar `/api/inventario/liquidacion` automáticamente ante ventas, anulaciones o movimientos desde otros dispositivos, manteniendo intacto el diseño visual del módulo | `src/app/features/inventory/analisis-page/analisis-page.component.ts`, `src/app/features/inventory/analisis-page/analisis-page.component.spec.ts` |
+
+- **Verificación Fase 2B.16:** Backend `./mvnw test` (**74/74 tests PASS**); Frontend `npm run build` (**0 errores**) y `npx ng test --watch=false` (**54/54 archivos, 279/279 tests PASS**).
+
 ---
 
 ## 6. Ruta de Estudio (Ingeniería Inversa — Dashboard)

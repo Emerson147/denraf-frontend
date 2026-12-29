@@ -4,8 +4,10 @@ import {
   ChangeDetectionStrategy,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -19,6 +21,7 @@ import {
   BackendLiquidacionService,
   LiquidacionResponse,
 } from '../../../core/services/backend-liquidacion.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { StageOverlayService } from '../../../core/dialog/stage-overlay.service';
 import { UiPageHeaderComponent } from '../../../shared/ui/ui-page-header/ui-page-header.component';
@@ -26,11 +29,13 @@ import { UiEmptyStateComponent } from '../../../shared/ui/ui-empty-state/ui-empt
 import { UiExportMenuComponent } from '../../../shared/ui/ui-export-menu/ui-export-menu.component';
 import { ImageFallbackDirective } from '../../../shared/directives/image-fallback.directive';
 import { M3CardComponent } from '../../../shared/components/card/card.component';
-import { M3ButtonComponent } from '../../../shared/components/button/button.component';
+import {
+  M3ButtonAnchorComponent,
+  M3ButtonComponent,
+} from '../../../shared/components/button/button.component';
 import { M3TabsComponent, M3TabItem } from '../../../shared/components/tabs/tabs.component';
 import { M3DialogComponent } from '../../../shared/components/dialog/dialog.component';
 import { M3LoadingIndicatorComponent } from '../../../shared/components/progress/loading-indicator.component';
-import { M3LinearProgressComponent } from '../../../shared/components/progress/linear-progress.component';
 import {
   AbcClassFilter,
   FairRotationSegment,
@@ -43,6 +48,7 @@ import {
   computeCapitalHealth,
   computeFairSegmentCounts,
 } from '../domain/inventory-analytics.rules';
+import { hasValidProductImage } from '../domain/product.rules';
 
 export type AnalysisTabId = 'ROTACION' | 'LIQUIDACION' | 'REPOSICION';
 const SALES_SYNC_CHANNEL = 'denraf-sales-sync';
@@ -103,10 +109,10 @@ function paginateSlice<T>(items: readonly T[], page: number, pageSize: number) {
     ImageFallbackDirective,
     M3CardComponent,
     M3ButtonComponent,
+    M3ButtonAnchorComponent,
     M3TabsComponent,
     M3DialogComponent,
     M3LoadingIndicatorComponent,
-    M3LinearProgressComponent,
   ],
   templateUrl: './analisis-page.component.html',
   styleUrls: ['./analisis-page.component.css'],
@@ -117,6 +123,7 @@ export class AnalisisPageComponent {
   private readonly productService = inject(ProductService);
   private readonly apexConfigService = inject(ApexChartConfigService);
   private readonly backendLiquidacionService = inject(BackendLiquidacionService);
+  private readonly notificationService = inject(NotificationService, { optional: true });
   private readonly toast = inject(ToastService);
   private readonly stageOverlay = inject(StageOverlayService);
   private readonly appRef = inject(ApplicationRef);
@@ -150,6 +157,7 @@ export class AnalisisPageComponent {
   readonly discountTriggerId = signal<string | null>(null);
   readonly discountTarget = signal<LiquidationPlanItem | null>(null);
   readonly selectedDiscountTier = signal<LiquidationTierPercent>(20);
+  readonly isApplyingDiscount = signal(false);
 
   // Core reactive metrics from InventoryService (excludes cancelled sales)
   readonly metrics = this.inventoryService.metrics;
@@ -158,9 +166,9 @@ export class AnalisisPageComponent {
   readonly productAnalytics = this.inventoryService.productAnalytics;
 
   private readonly productImageMap = computed(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, string | null>();
     for (const p of this.productService.products()) {
-      map.set(p.id, p.image || '/images/placeholder-product.svg');
+      map.set(p.id, hasValidProductImage(p.image) ? p.image! : null);
     }
     return map;
   });
@@ -377,6 +385,21 @@ export class AnalisisPageComponent {
         this.syncChannel = null;
       }
     }
+
+    // Multi-device live sync via SSE stream ('sales' or 'stock' notifications)
+    if (this.notificationService?.latestRealtimeEvent) {
+      effect(() => {
+        const event = this.notificationService!.latestRealtimeEvent();
+        if (!event) return;
+        if (event.category === 'sales' || event.category === 'stock') {
+          untracked(() => {
+            if (!this.isSyncing() && !this.isLoadingLiquidacion()) {
+              this.fetchLiquidaciones(false);
+            }
+          });
+        }
+      });
+    }
   }
 
   private fetchLiquidaciones(initialLoad: boolean): void {
@@ -464,8 +487,17 @@ export class AnalisisPageComponent {
     return this.abcCounts()[filter];
   }
 
-  productImage(productId: string): string {
-    return this.productImageMap().get(productId) || '/images/placeholder-product.svg';
+  productImage(productId: string): string | null {
+    return this.productImageMap().get(productId) ?? null;
+  }
+
+  hasProductImage(productIdOrUrl?: string | null): boolean {
+    if (!productIdOrUrl) return false;
+    return hasValidProductImage(this.productImageMap().get(productIdOrUrl) ?? productIdOrUrl);
+  }
+
+  validImageUrl(raw?: string | null): string | null {
+    return hasValidProductImage(raw) ? raw! : null;
   }
 
   rotationBarPercent(rotationPerFair: number): number {
@@ -494,7 +526,7 @@ export class AnalisisPageComponent {
   }
 
   closeDiscountDialog(): void {
-    if (!this.discountDialogOpen()) return;
+    if (!this.discountDialogOpen() || this.isApplyingDiscount()) return;
     this.activeVt.set('analysis-discount-transform');
     this.appRef.tick();
 
@@ -509,23 +541,43 @@ export class AnalisisPageComponent {
     );
   }
 
-  confirmApplyLiquidationPrice(): void {
+  async confirmApplyLiquidationPrice(): Promise<void> {
     const target = this.discountTarget();
     const tier = this.selectedTierOption();
-    if (!target || !tier) return;
+    if (!target || !tier || this.isApplyingDiscount()) return;
 
-    const ok = this.productService.updateProduct(target.productId, {
-      price: tier.price,
-    });
+    this.isApplyingDiscount.set(true);
+    try {
+      let ok = false;
+      if (this.productService.updateProductAsync) {
+        const saved = await this.productService.updateProductAsync(target.productId, {
+          price: tier.price,
+        });
+        ok = Boolean(saved);
+      } else {
+        ok = this.productService.updateProduct(target.productId, {
+          price: tier.price,
+        });
+      }
 
-    if (ok) {
-      this.toast.success(
-        `Precio de "${target.name}" actualizado a S/ ${tier.price.toFixed(2)} (-${tier.discountPercent}%)`
-      );
-      this.closeDiscountDialog();
-      this.fetchLiquidaciones(false);
-    } else {
-      this.toast.error('No se encontró la prenda en el catálogo local para actualizar su precio.');
+      if (ok) {
+        this.toast.success(
+          `Precio de "${target.name}" actualizado a S/ ${tier.price.toFixed(2)} (-${tier.discountPercent}%)`
+        );
+        this.isApplyingDiscount.set(false);
+        this.closeDiscountDialog();
+        this.fetchLiquidaciones(false);
+      } else {
+        this.toast.error('No se encontró la prenda en el catálogo local para actualizar su precio.');
+      }
+    } catch (error) {
+      const msg =
+        error instanceof Error && error.message
+          ? error.message
+          : 'No se pudo actualizar el precio de liquidación en el servidor.';
+      this.toast.error(msg);
+    } finally {
+      this.isApplyingDiscount.set(false);
     }
   }
 }

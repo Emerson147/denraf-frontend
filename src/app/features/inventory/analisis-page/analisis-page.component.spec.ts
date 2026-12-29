@@ -8,6 +8,7 @@ import {
   LiquidacionResponse,
 } from '../../../core/services/backend-liquidacion.service';
 import { InventoryService, InventoryMetrics, ProductAnalysis, StockAlert } from '../../../core/services/inventory.service';
+import { Notification, NotificationService } from '../../../core/services/notification.service';
 import { ProductService } from '../../../core/services/product.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { StageOverlayService } from '../../../core/dialog/stage-overlay.service';
@@ -100,9 +101,11 @@ describe('AnalisisPageComponent (Fase 2B.5 M3 Expressive)', () => {
   const analyticsSig = signal<ProductAnalysis[]>([]);
 
   let liquidacionMock: { getLiquidaciones: ReturnType<typeof vi.fn> };
+  const realtimeSig = signal<Notification | null>(null);
   let productServiceMock: {
     products: ReturnType<typeof productsSig.asReadonly>;
     updateProduct: ReturnType<typeof vi.fn>;
+    updateProductAsync: ReturnType<typeof vi.fn>;
     forceSync: ReturnType<typeof vi.fn>;
   };
   let toastMock: {
@@ -119,9 +122,15 @@ describe('AnalisisPageComponent (Fase 2B.5 M3 Expressive)', () => {
       getLiquidaciones: vi.fn().mockReturnValue(of(SAMPLE_RESPONSE)),
     };
 
+    realtimeSig.set(null);
     productServiceMock = {
       products: productsSig.asReadonly(),
       updateProduct: vi.fn().mockReturnValue(true),
+      updateProductAsync: vi.fn().mockImplementation(async (id: string, updates: Partial<Product>) => ({
+        ...productsSig()[0],
+        ...updates,
+        id,
+      })),
       forceSync: vi.fn().mockResolvedValue(undefined),
     };
 
@@ -138,6 +147,10 @@ describe('AnalisisPageComponent (Fase 2B.5 M3 Expressive)', () => {
         provideRouter([]),
         { provide: BackendLiquidacionService, useValue: liquidacionMock },
         { provide: ProductService, useValue: productServiceMock },
+        {
+          provide: NotificationService,
+          useValue: { latestRealtimeEvent: realtimeSig.asReadonly() },
+        },
         { provide: ToastService, useValue: toastMock },
         {
           provide: InventoryService,
@@ -165,7 +178,7 @@ describe('AnalisisPageComponent (Fase 2B.5 M3 Expressive)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders capital health KPIs, switches tabs, and applies liquidation discount via M3 dialog', () => {
+  it('renders capital health KPIs, switches tabs, and applies liquidation discount via M3 dialog', async () => {
     const fixture = TestBed.createComponent(AnalisisPageComponent);
     const comp = fixture.componentInstance;
     fixture.detectChanges();
@@ -176,17 +189,32 @@ describe('AnalisisPageComponent (Fase 2B.5 M3 Expressive)', () => {
     // Smart default tab picks LIQUIDACION automatically when frozen SKUs exist
     expect(comp.activeTab()).toBe('LIQUIDACION');
 
-    // Apply -30% liquidation tier via dialog
+    // Apply -30% liquidation tier via dialog (awaited against backend before refreshing liquidacion)
     const item = comp.liquidationItems()[0];
     comp.openDiscountDialog(item, 20, 'tbl:prod-1');
     expect(comp.discountDialogOpen()).toBe(true);
 
     comp.selectedDiscountTier.set(30);
-    comp.confirmApplyLiquidationPrice();
+    await comp.confirmApplyLiquidationPrice();
 
-    expect(productServiceMock.updateProduct).toHaveBeenCalledWith('prod-1', { price: 84 });
+    expect(productServiceMock.updateProductAsync).toHaveBeenCalledWith('prod-1', { price: 84 });
+    expect(liquidacionMock.getLiquidaciones).toHaveBeenCalledTimes(2);
     expect(comp.discountDialogOpen()).toBe(false);
     expect(toastMock.success).toHaveBeenCalledTimes(1);
+
+    // SSE multi-device realtime event triggers background refresh
+    realtimeSig.set({
+      id: 'n1',
+      type: 'info',
+      priority: 'info',
+      category: 'sales',
+      title: 'Nueva venta',
+      message: 'VENTA-0100',
+      timestamp: new Date(),
+      read: false,
+    });
+    fixture.detectChanges();
+    expect(liquidacionMock.getLiquidaciones).toHaveBeenCalledTimes(3);
 
     // Tab navigation (ROTACION is before LIQUIDACION -> backward)
     comp.onTabChange('ROTACION');

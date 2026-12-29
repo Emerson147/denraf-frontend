@@ -22,27 +22,33 @@
   );
 }
 
-/* All 3 orbs overlap around the same central axis so they fuse into one organic halo (never separated blobs) */
+/* All 3 orbs overlap around the same responsive central axis so they fuse into one organic halo on mobile and desktop */
 .analysis-capital-hero .m3-aurora-orb-1 {
   top: -32%;
-  left: 22%;
-  width: 440px;
+  left: 50%;
+  margin-left: -24%;
+  width: clamp(220px, 44vw, 440px);
+  transform: translateX(-50%);
   --m3-orb-color: oklch(68% 0.19 var(--seed-hue) / 0.42);
   animation: m3AuroraOrbOne 5.4s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
 }
 
 .analysis-capital-hero .m3-aurora-orb-2 {
   top: -18%;
-  left: 34%;
-  width: 390px;
+  left: 50%;
+  margin-left: 12%;
+  width: clamp(190px, 38vw, 390px);
+  transform: translateX(-50%);
   --m3-orb-color: oklch(74% 0.17 calc(var(--seed-hue) - 24) / 0.36);
   animation: m3AuroraOrbTwo 6.8s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
 }
 
 .analysis-capital-hero .m3-aurora-orb-3 {
   top: -24%;
-  left: 14%;
-  width: 360px;
+  left: 50%;
+  margin-left: -32%;
+  width: clamp(180px, 36vw, 360px);
+  transform: translateX(-50%);
   --m3-orb-color: oklch(64% 0.18 calc(var(--seed-hue) + 22) / 0.32);
   animation: m3AuroraOrbThree 8.0s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
 }
@@ -69,17 +75,29 @@
   --m3-orb-color: oklch(54% 0.20 calc(var(--seed-hue) + 24) / 0.44);
 }
 
-/* Compact secondary sub-filter pills so main M3 Tabs remain the clear visual hierarchy */
+/* Compact secondary sub-filter pills keeping M3 Tabs as clear primary hierarchy (shape morph from _shape.css) */
 .subfilter-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   height: 1.75rem;
   padding: 0 0.65rem;
-  border-radius: 9999px;
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
-  transition: background-color 160ms ease, color 160ms ease;
   cursor: pointer;
+}
+
+/* Keep the 4 radial stock health legend items balanced in a clean 2x2 grid (no orphan item) */
+:host ::ng-deep .radial-legend-2x2 .apexcharts-legend {
+  display: grid !important;
+  grid-template-columns: repeat(2, auto);
+  justify-content: center;
+  column-gap: 20px;
+  row-gap: 5px;
+  padding: 4px 0 0 !important;
+}
+
+:host ::ng-deep .radial-legend-2x2 .apexcharts-legend-marker {
+  margin-right: 6px !important;
 }

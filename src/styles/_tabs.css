@@ -19,7 +19,7 @@
 
 .m3-tab {
   position: relative;
-  flex: 1 1 0%;
+  flex: 1 0 auto;
   min-width: 90px;
   display: inline-flex;
   align-items: center;
@@ -36,6 +36,12 @@
   cursor: pointer;
   white-space: nowrap;
   transition: color var(--md-sys-motion-duration-short3, 150ms) var(--md-sys-motion-easing-standard);
+}
+
+@media (min-width: 640px) {
+  .m3-tab {
+    flex: 1 1 0%;
+  }
 }
 
 .m3-tab.has-icon-stacked {

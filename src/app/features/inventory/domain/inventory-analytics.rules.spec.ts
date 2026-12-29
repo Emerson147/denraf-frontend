@@ -157,5 +157,27 @@ describe('inventory-analytics.rules', () => {
     ]);
     expect(sections['Análisis ABC'][0]['Clasificación']).toBe('A');
     expect(typeof sections['Plan Liquidación'][0]['Capital en Riesgo (S/)']).toBe('number');
+
+    // Excludes 0-stock items from rotation stagnant counts and flags cost=0 items as missingCost
+    const rotationWithSoldOut = classifyFairRotation([
+      ...MOCK_ITEMS,
+      { ...MOCK_ITEMS[0], productoId: 'p-out', stock: 0, estado: 'CONGELADO' },
+    ]);
+    expect(rotationWithSoldOut.find((r) => r.productId === 'p-out')).toBeUndefined();
+
+    const abcHotSale = buildInventoryAbcItems([
+      {
+        product: { ...MOCK_PRODUCTS[0], id: 'p-hot', cost: 0, price: 80 },
+        totalSold: 2,
+        revenue: 160,
+        rotationRate: 0.1,
+        daysUntilStockout: 10,
+        status: 'healthy',
+        demandLevel: 'low',
+        reorderQuantity: 0,
+      },
+    ]);
+    expect(abcHotSale[0].missingCost).toBe(true);
+    expect(abcHotSale[0].marginPercent).toBe(0);
   });
 });

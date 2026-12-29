@@ -73,10 +73,18 @@ export class InventoryService {
       let revenue = 0;
 
       productSales.forEach((sale) => {
-        (sale.items || []).forEach((item) => {
+        const items = sale.items || [];
+        const grossItemsTotal = items.reduce((sum, it) => sum + (it.subtotal || 0), 0);
+        const saleDiscount = sale.discount && sale.discount > 0 ? sale.discount : 0;
+        const netRatio =
+          saleDiscount > 0 && grossItemsTotal > 0
+            ? Math.max(0, (grossItemsTotal - saleDiscount) / grossItemsTotal)
+            : 1;
+
+        items.forEach((item) => {
           if (item.productId === product.id) {
             totalSold += item.quantity;
-            revenue += item.subtotal;
+            revenue += (item.subtotal || 0) * netRatio;
           }
         });
       });
@@ -85,7 +93,9 @@ export class InventoryService {
       const daysUntilStockout =
         rotationRate > 0 ? Math.floor(product.stock / rotationRate) : Infinity;
 
-      const minStock = Math.max(1, product.minStock || this.DEFAULT_MIN_STOCK);
+      const defaultThreshold =
+        this.productService.lowStockThreshold?.() ?? this.DEFAULT_MIN_STOCK;
+      const minStock = Math.max(1, product.minStock ?? defaultThreshold);
       const criticalThreshold = Math.min(this.CRITICAL_MAX_THRESHOLD, minStock);
 
       let status: ProductAnalysis['status'];
@@ -165,9 +175,11 @@ export class InventoryService {
 
       // Alerta de stock bajo
       if (status === 'low') {
+        const defaultThreshold =
+          this.productService.lowStockThreshold?.() ?? this.DEFAULT_MIN_STOCK;
         const coverageLabel = Number.isFinite(daysUntilStockout)
           ? `Stock bajo (~${daysUntilStockout} días de cobertura)`
-          : `Stock bajo (${product.stock} uds. vs mín. ${product.minStock || this.DEFAULT_MIN_STOCK})`;
+          : `Stock bajo (${product.stock} uds. vs mín. ${product.minStock ?? defaultThreshold})`;
         alerts.push({
           id: `alert-low-${product.id}`,
           product,
@@ -271,10 +283,10 @@ export class InventoryService {
    * Productos por categoría
    */
   productsByCategory = computed(() => {
-    const products = this.productService.products();
+    const products = this.productService.products().filter((p) => p.status !== 'archived');
     const categoryMap = new Map<string, Product[]>();
 
-    products.forEach((product: any) => {
+    products.forEach((product) => {
       const existing = categoryMap.get(product.category) || [];
       categoryMap.set(product.category, [...existing, product]);
     });

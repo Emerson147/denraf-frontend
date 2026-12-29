@@ -131,5 +131,30 @@ describe('InventoryService (Analytics Accuracy & Regressions)', () => {
 
     const lowAlert = service.stockAlerts().find((a) => a.product.id === 'p2')!;
     expect(lowAlert.message).not.toContain('Infinity');
+
+    // productsByCategory excludes archived products
+    expect(service.productsByCategory().map((c) => c.category)).toEqual(['Casacas', 'Polos']);
+
+    // Applies proportional sale.discount to 30-day net revenue
+    salesSig.set([
+      {
+        id: 's-disc',
+        saleNumber: 'VENTA-0003',
+        date: new Date(),
+        total: 180,
+        subtotal: 200,
+        discount: 20,
+        tax: 27.46,
+        paymentMethod: 'cash',
+        items: [
+          { productId: 'p1', productName: 'Casaca Bomber', size: 'M', quantity: 2, unitPrice: 100, subtotal: 200 },
+        ],
+        createdBy: 'u1',
+        status: 'completed',
+        saleType: 'tienda',
+      },
+    ]);
+    const p1Discounted = service.productAnalytics().find((a) => a.product.id === 'p1')!;
+    expect(p1Discounted.revenue).toBe(180);
   });
 });

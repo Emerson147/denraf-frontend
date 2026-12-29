@@ -50,6 +50,76 @@ export const PRODUCT_CATEGORIES = [
 
 export const AVAILABLE_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 
+export type SizePresetId = 'letters' | 'pants' | 'kids' | 'bra' | 'unit';
+
+export interface SizePreset {
+  readonly id: SizePresetId;
+  readonly label: string;
+  readonly sizes: readonly string[];
+  readonly defaultSelected: readonly string[];
+}
+
+export const SIZE_PRESETS: readonly SizePreset[] = [
+  {
+    id: 'letters',
+    label: 'Letras',
+    sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+    defaultSelected: ['S', 'M', 'L'],
+  },
+  {
+    id: 'pants',
+    label: 'Pantalón',
+    sizes: ['26', '28', '30', '32', '34', '36', '38'],
+    defaultSelected: ['28', '30', '32'],
+  },
+  {
+    id: 'kids',
+    label: 'Niños',
+    sizes: ['2', '4', '6', '8', '10', '12', '14', '16'],
+    defaultSelected: ['4', '6', '8'],
+  },
+  {
+    id: 'bra',
+    label: 'Brasier',
+    sizes: ['32B', '34B', '36B', '38B', '34C', '36C'],
+    defaultSelected: ['34B', '36B'],
+  },
+  {
+    id: 'unit',
+    label: 'Única / Pack',
+    sizes: ['Única', 'Pack x3', 'Pack x6', 'Docena'],
+    defaultSelected: ['Única'],
+  },
+] as const;
+
+export function inferSizePresetForCategory(category?: string | null): SizePresetId {
+  const key = (category || '').trim().toLowerCase();
+  if (/jean|pantal|short|bermuda|falda/.test(key)) return 'pants';
+  if (/niñ|nino|infantil|beb/.test(key)) return 'kids';
+  if (/brasier|sosten|lencer|ropa interior|interior/.test(key)) return 'bra';
+  if (/accesorio|gorra|jockey|yoque|media|calcet|cartera|mochila|pack/.test(key)) return 'unit';
+  return 'letters';
+}
+
+export function detectSizePresetFromSizes(sizes: readonly string[]): SizePresetId {
+  if (!sizes || sizes.length === 0) return 'letters';
+  const normalized = sizes.map((s) => s.trim());
+  for (const preset of SIZE_PRESETS) {
+    if (normalized.some((s) => preset.sizes.includes(s))) {
+      return preset.id;
+    }
+  }
+  return 'letters';
+}
+
+export function compareGarmentSizes(a: string, b: string): number {
+  const order = new Map<string, number>(AVAILABLE_SIZES.map((s, idx) => [s, idx]));
+  const rankA = order.get(a) ?? 99;
+  const rankB = order.get(b) ?? 99;
+  if (rankA !== rankB) return rankA - rankB;
+  return a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
+}
+
 export const AVAILABLE_COLORS = [
   'Negro',
   'Blanco',
@@ -58,13 +128,15 @@ export const AVAILABLE_COLORS = [
   'Camel',
   'Madera',
   'Chocolate',
+  'Musgo',
+  'Old Green',
+  'Oliva',
+  'Salvia',
   'Grafito',
   'Acero',
   'Sky',
   'Denim',
   'Marino',
-  'Oliva',
-  'Salvia',
   'Vino',
   'Terracota',
   'Palo Rosa',
@@ -150,6 +222,97 @@ const GARMENT_COLOR_SWATCHES: Record<string, string> = {
   magenta: '#c026d3',
   lila: '#c084fc',
   lavanda: '#a78bfa',
+  // English & boutique pants/garment shades
+  black: '#18181b',
+  charcoal: '#2e3136',
+  ash: '#8d9298',
+  slate: '#53606e',
+  marengo: '#43464b',
+  humo: '#6f7378',
+  smoke: '#6f7378',
+  pizarra: '#4a5568',
+  niebla: '#cbd5e1',
+  grey: '#71717a',
+  gray: '#71717a',
+  'dark grey': '#3f3f46',
+  'dark gray': '#3f3f46',
+  'light grey': '#b4b8be',
+  'light gray': '#b4b8be',
+  white: '#fafafa',
+  'off white': '#f4f1ea',
+  ivory: '#f6f0de',
+  ecru: '#eae2d0',
+  cream: '#f5ecd7',
+  oat: '#dfd6c5',
+  oatmeal: '#d8ceb9',
+  stone: '#b8b2a6',
+  sand: '#d4c3a3',
+  kaki: '#b8a98a',
+  tan: '#c29b6f',
+  habano: '#9c7853',
+  tostado: '#8c6239',
+  avellana: '#9e7552',
+  nuez: '#7f5a3c',
+  moca: '#6b4c3b',
+  mocha: '#6b4c3b',
+  coffee: '#5c3d2e',
+  espresso: '#3e2723',
+  cocoa: '#5a3a29',
+  brown: '#6f4528',
+  vison: '#a39182',
+  visón: '#a39182',
+  'old green': '#4f6246',
+  'army green': '#4b5320',
+  'forest green': '#264d36',
+  'dark green': '#1f402d',
+  'olive green': '#556b2f',
+  'sage green': '#8fa893',
+  'moss green': '#4d6b38',
+  'verde musgo': '#4d6b38',
+  'verde seco': '#5c6b4f',
+  'verde militar': '#4b5320',
+  'verde oliva': '#556b2f',
+  'verde olivo': '#556b2f',
+  'verde botella': '#14532d',
+  'verde agua': '#78b8a8',
+  'verde pino': '#1e4d3b',
+  green: '#2f7d4a',
+  olive: '#556b2f',
+  olivo: '#556b2f',
+  moss: '#4d6b38',
+  sage: '#8fa893',
+  forest: '#264d36',
+  pistacho: '#93c572',
+  pistachio: '#93c572',
+  mint: '#6ee7b7',
+  teal: '#0f766e',
+  blue: '#2563eb',
+  'light blue': '#7db9e8',
+  'ice blue': '#bfdbfe',
+  'dark blue': '#1e3a5f',
+  'azul acero': '#4a6b8a',
+  'celeste hielo': '#c5e2f5',
+  hielo: '#dbeafe',
+  raw: '#2b3e5a',
+  indigo: '#312e81',
+  índigo: '#312e81',
+  cobalt: '#1d4ed8',
+  rust: '#a8432a',
+  clay: '#b86b52',
+  burgundy: '#6b1d2f',
+  maroon: '#6d1f2a',
+  wine: '#722f37',
+  red: '#dc2626',
+  pink: '#f472b6',
+  rose: '#d98c97',
+  'dusty pink': '#d49a9a',
+  blush: '#e8b4b8',
+  yellow: '#eab308',
+  mustard: '#ca8a04',
+  orange: '#f97316',
+  purple: '#7c3aed',
+  lavender: '#a78bfa',
+  lilac: '#c084fc',
   morado: '#7c3aed',
   uva: '#581c87',
 };
@@ -176,9 +339,18 @@ export function resolveColorSwatch(colorName?: string): string {
   const normalizedExact = GARMENT_COLOR_SWATCHES[normalized];
   if (normalizedExact) return normalizedExact;
 
-  // Match compound fashion names like "Azul Sky", "Verde Militar", "Madera Claro"
-  const tokens = normalized.split(/[\s/-]+/).filter((t) => t.length >= 3);
+  // Match multi-word fashion phrases inside longer names (e.g. "Cargo Old Green", "Jean Verde Musgo")
+  const tokens = normalized.split(/[\s/-]+/).filter((t) => t.length >= 2);
+  for (let len = Math.min(3, tokens.length); len >= 2; len--) {
+    for (let i = tokens.length - len; i >= 0; i--) {
+      const phrase = tokens.slice(i, i + len).join(' ');
+      const match = GARMENT_COLOR_SWATCHES[phrase];
+      if (match) return match;
+    }
+  }
+
   for (let i = tokens.length - 1; i >= 0; i--) {
+    if (tokens[i].length < 3) continue;
     const match = GARMENT_COLOR_SWATCHES[tokens[i]];
     if (match) return match;
   }
@@ -220,6 +392,11 @@ export function getProductMarginPercent(product: Pick<Product, 'price' | 'cost'>
   return calculateMarginPercent(product.price || 0, product.cost || 0);
 }
 
+export function hasValidProductImage(image?: string | null): boolean {
+  const url = (image || '').trim();
+  return url.length > 0 && !url.includes('placeholder-product');
+}
+
 /**
  * Computes real-time financial and operational KPIs across an inventory slice.
  */
@@ -232,6 +409,7 @@ export function computeInventorySummary(products: readonly Product[]): Inventory
   let costValue = 0;
   let retailValue = 0;
   let marginSum = 0;
+  let marginCount = 0;
 
   for (const p of products) {
     const stock = p.stock || 0;
@@ -242,7 +420,10 @@ export function computeInventorySummary(products: readonly Product[]): Inventory
     totalUnits += stock;
     costValue += stock * cost;
     retailValue += stock * price;
-    marginSum += calculateMarginPercent(price, cost);
+    if (cost > 0 && price > 0) {
+      marginSum += calculateMarginPercent(price, cost);
+      marginCount++;
+    }
 
     const status = resolveProductStockStatus(p);
     if (status === 'out') outCount++;
@@ -261,7 +442,7 @@ export function computeInventorySummary(products: readonly Product[]): Inventory
     costValue: round2(costValue),
     retailValue: round2(retailValue),
     projectedProfit: round2(retailValue - costValue),
-    averageMarginPercent: totalSkus > 0 ? round2(marginSum / totalSkus) : 0,
+    averageMarginPercent: marginCount > 0 ? round2(marginSum / marginCount) : 0,
   };
 }
 
@@ -311,7 +492,6 @@ export function pruneEmptyMatrixVariants(
  */
 export function groupVariantsBySize(variants?: readonly ProductVariant[]): SizeVariantGroup[] {
   if (!variants || variants.length === 0) return [];
-  const order = new Map<string, number>(AVAILABLE_SIZES.map((s, idx) => [s, idx]));
   const buckets = new Map<string, ProductVariant[]>();
 
   for (const variant of variants) {
@@ -322,11 +502,7 @@ export function groupVariantsBySize(variants?: readonly ProductVariant[]): SizeV
   }
 
   return Array.from(buckets.entries())
-    .sort(([a], [b]) => {
-      const rankA = order.get(a) ?? 99;
-      const rankB = order.get(b) ?? 99;
-      return rankA !== rankB ? rankA - rankB : a.localeCompare(b, 'es');
-    })
+    .sort(([a], [b]) => compareGarmentSizes(a, b))
     .map(([size, items]) => {
       const sortedItems = [...items].sort((a, b) => a.color.localeCompare(b.color, 'es'));
       const totalStock = sortedItems.reduce((sum, v) => sum + (v.stock || 0), 0);
@@ -508,6 +684,7 @@ export function getCategoryIcon(category: string): string {
     Casacas: 'checkroom',
     Pantalones: 'straighten',
     Polos: 'dry_cleaning',
+    Poleras: 'apparel',
     Jeans: 'style',
     Accesorios: 'diamond',
     Calzado: 'steps',

@@ -5,6 +5,15 @@ import { RouterOutlet } from '@angular/router';
   selector: 'app-inventory-layout',
   standalone: true,
   imports: [RouterOutlet],
-  template: '<router-outlet />'
+  template: '<router-outlet />',
+  styles: [
+    `
+      :host {
+        display: block;
+        height: 100%;
+        min-height: 0;
+      }
+    `,
+  ],
 })
 export class InventoryLayoutComponent {}

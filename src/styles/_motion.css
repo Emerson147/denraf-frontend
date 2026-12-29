@@ -533,6 +533,28 @@ html[data-motion-scheme="standard"],
   animation: m3FadeThroughIn var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-standard) both;
 }
 
+/* Smooth CSS Grid 0fr -> 1fr Expandable Surface Morph (Zero scroll jump) */
+.m3-accordion-morph {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--md-sys-motion-duration-medium1, 250ms) var(--md-sys-motion-easing-emphasized-decelerate),
+    opacity var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard);
+}
+
+.m3-accordion-morph.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m3-accordion-morph {
+    transition-duration: var(--md-sys-motion-duration-short2, 100ms);
+    transition-timing-function: linear;
+  }
+}
+
 /* --- 9. AMBIENT AURORA GLOW (Compositor-Only GPU Radial Cloud Orbs) --- */
 /* Uses dedicated .m3-aurora-layer/.m3-aurora-orb elements so M3 .state-layer/.card-interactive ::before stays untouched */
 @keyframes m3AuroraOrbOne {

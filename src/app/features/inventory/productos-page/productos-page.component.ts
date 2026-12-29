@@ -14,6 +14,7 @@ import { CommonModule } from '@angular/common';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 import { ProductService } from '../../../core/services/product.service';
+import { BackendAuthService } from '../../../core/services/backend-auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ExportService } from '../../../core/services/export.service';
 import { StageOverlayService } from '../../../core/dialog/stage-overlay.service';
@@ -29,7 +30,6 @@ import {
   M3ButtonGroupComponent,
   M3ButtonGroupOption,
 } from '../../../shared/components/button/button-group.component';
-import { M3ChipComponent } from '../../../shared/components/chip/chip.component';
 import { M3CheckboxComponent } from '../../../shared/components/checkbox/checkbox.component';
 import { M3DialogComponent } from '../../../shared/components/dialog/dialog.component';
 import { M3LoadingIndicatorComponent } from '../../../shared/components/progress/loading-indicator.component';
@@ -45,6 +45,7 @@ import {
   getCategoryIcon,
   getProductMarginPercent,
   groupVariantsBySize,
+  hasValidProductImage,
   paginateProducts,
   resolveColorSwatch,
   resolveProductStockStatus,
@@ -56,7 +57,12 @@ import {
   ProductSavePayload,
 } from '../ui/product-form-modal/product-form-modal.component';
 
-export type ProductVtName = 'product-form-transform' | 'product-archive-transform';
+export type ProductVtName =
+  | 'product-form-transform'
+  | 'product-archive-transform'
+  | 'products-filters-transform';
+
+export type CatalogStatusFilter = 'active' | 'archived';
 
 const VIEW_MODE_OPTIONS: M3ButtonGroupOption[] = [
   { id: 'list', label: 'Lista', icon: 'table_rows', iconOnly: true },
@@ -72,19 +78,21 @@ const PAGE_SIZE_OPTIONS: M3ButtonGroupOption[] = [
 const STOCK_STATUS_OPTIONS: readonly {
   readonly id: ProductStockStatus;
   readonly label: string;
+  readonly shortLabel: string;
   readonly icon: string;
 }[] = [
-  { id: 'all', label: 'Todos', icon: 'inventory_2' },
-  { id: 'healthy', label: 'Saludable', icon: 'check_circle' },
-  { id: 'low', label: 'Stock Bajo', icon: 'warning' },
-  { id: 'out', label: 'Agotado', icon: 'block' },
+  { id: 'all', label: 'Todos', shortLabel: 'Todos', icon: 'inventory_2' },
+  { id: 'healthy', label: 'Saludable', shortLabel: 'OK', icon: 'check_circle' },
+  { id: 'low', label: 'Stock Bajo', shortLabel: 'Bajo', icon: 'warning' },
+  { id: 'out', label: 'Agotado', shortLabel: 'Agot.', icon: 'block' },
 ];
 
 /**
  * M3 Expressive Inventory Products Catalog.
- * Owns real-time KPIs, dynamic category & stock-health filters, sortable table with
- * inline variant quick-stock adjustments, fashion-retail 4:5 portrait grid, functional
- * batch export/archive actions, and Container Transform dialogs.
+ * Features a viewport-locked desktop console, compact 4-column balance strip,
+ * single primary Stock Health glider + M3 Container Transform Filters popover
+ * (Category, Active/Archived catalog scope, Missing-cost audit), live variant
+ * stock steppers, RBAC read-only mode for VENDOR, and backend-confirmed mutations.
  */
 @Component({
   selector: 'app-productos-page',
@@ -98,7 +106,6 @@ const STOCK_STATUS_OPTIONS: readonly {
     M3CardComponent,
     M3ButtonComponent,
     M3ButtonGroupComponent,
-    M3ChipComponent,
     M3CheckboxComponent,
     M3DialogComponent,
     M3LoadingIndicatorComponent,
@@ -110,6 +117,7 @@ const STOCK_STATUS_OPTIONS: readonly {
 })
 export class ProductosPageComponent {
   readonly productService = inject(ProductService);
+  private readonly authService = inject(BackendAuthService, { optional: true });
   private readonly toast = inject(ToastService);
   private readonly exportService = inject(ExportService);
   private readonly stageOverlay = inject(StageOverlayService);
@@ -121,9 +129,16 @@ export class ProductosPageComponent {
   readonly stockStatusOptions = STOCK_STATUS_OPTIONS;
 
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('filtersAnchor') filtersAnchor?: ElementRef<HTMLElement>;
 
   private readonly searchSubject = new Subject<string>();
   private readonly debouncedSearch = signal('');
+
+  // RBAC: POST/PUT/PATCH/DELETE /api/productos/** are ADMIN-only in Spring SecurityConfig
+  readonly canManageProducts = computed(() => {
+    const user = this.authService?.currentUser?.();
+    return !user || user.rol === 'ADMIN';
+  });
 
   // Catalog, filters, sorting, and view state
   readonly products = this.productService.products;
@@ -132,10 +147,18 @@ export class ProductosPageComponent {
   readonly searchQuery = signal('');
   readonly selectedCategory = signal<string | null>(null);
   readonly selectedStockStatus = signal<ProductStockStatus>('all');
+  readonly catalogStatusFilter = signal<CatalogStatusFilter>('active');
+  readonly onlyMissingCost = signal(false);
   readonly sortField = signal<ProductSortField>('name');
   readonly sortDirection = signal<ProductSortDirection>('asc');
   readonly expandedTableProductId = signal<string | null>(null);
   readonly updatingVariantKey = signal<string | null>(null);
+  readonly reactivatingId = signal<string | null>(null);
+  readonly isSavingProduct = signal(false);
+
+  // Filters Popover + Container Transform
+  readonly filtersPopoverOpen = signal(false);
+  readonly filtersTriggerSource = signal<'desktop' | 'mobile'>('desktop');
 
   // Pagination
   readonly currentPage = signal(1);
@@ -155,54 +178,123 @@ export class ProductosPageComponent {
   readonly archiveTriggerId = signal<string | null>(null);
   readonly isArchiving = signal(false);
 
-  // Real-time domain computations
-  readonly summary = computed(() => computeInventorySummary(this.products()));
+  // Active vs Archived catalog slices
+  readonly activeCatalogProducts = computed(() =>
+    this.products().filter((p) => p.status !== 'archived')
+  );
+
+  readonly archivedCatalogProducts = computed(() =>
+    this.products().filter((p) => p.status === 'archived')
+  );
+
+  readonly scopedProducts = computed(() =>
+    this.catalogStatusFilter() === 'archived'
+      ? this.archivedCatalogProducts()
+      : this.activeCatalogProducts()
+  );
+
+  readonly missingCostCount = computed(
+    () => this.activeCatalogProducts().filter((p) => (p.cost || 0) <= 0).length
+  );
+
+  // Real-time operational KPIs strictly over active catalog
+  readonly summary = computed(() => computeInventorySummary(this.activeCatalogProducts()));
+
+  readonly activeCategoriesCount = computed(() => {
+    const cats = new Set(
+      this.activeCatalogProducts()
+        .map((p) => p.category)
+        .filter((c): c is string => Boolean(c && c.trim()))
+    );
+    return cats.size;
+  });
 
   readonly headerSubtitle = computed(() => {
     const s = this.summary();
-    return `${s.totalSkus} prendas · ${s.totalUnits} unidades · ${s.totalVariants} variantes`;
+    const archivedCount = this.archivedCatalogProducts().length;
+    const archivedPart = archivedCount > 0 ? ` · ${archivedCount} archivadas` : '';
+    return `${s.totalSkus} prendas · ${s.totalUnits} unidades · ${s.totalVariants} variantes${archivedPart}`;
   });
 
   readonly alertTotalCount = computed(() => this.summary().lowCount + this.summary().outCount);
 
+  readonly costSharePercent = computed(() => {
+    const retail = this.summary().retailValue;
+    if (retail <= 0) return 0;
+    return Math.min(100, Math.max(0, Math.round((this.summary().costValue / retail) * 100)));
+  });
+
+  readonly healthDistribution = computed(() => {
+    const s = this.summary();
+    const total = s.totalSkus;
+    if (total <= 0) {
+      return { healthy: 0, low: 0, out: 0 };
+    }
+    return {
+      healthy: Math.round((s.healthyCount / total) * 100),
+      low: Math.round((s.lowCount / total) * 100),
+      out: Math.round((s.outCount / total) * 100),
+    };
+  });
+
   readonly categories = computed(() => {
     const cats = new Set(
-      this.products()
+      this.scopedProducts()
         .map((p) => p.category)
         .filter((c): c is string => Boolean(c && c.trim()))
     );
     return Array.from(cats).sort((a, b) => a.localeCompare(b, 'es'));
   });
 
-  private readonly categoryAndSearchFiltered = computed(() =>
-    filterProducts(
-      this.products(),
+  readonly stockStatusIndex = computed(() => {
+    const idx = STOCK_STATUS_OPTIONS.findIndex((o) => o.id === this.selectedStockStatus());
+    return idx >= 0 ? idx : 0;
+  });
+
+  private readonly preStockFiltered = computed(() => {
+    let result = filterProducts(
+      this.scopedProducts(),
       this.selectedCategory(),
       null,
       this.debouncedSearch(),
       'all'
-    )
-  );
+    );
+    if (this.onlyMissingCost()) {
+      result = result.filter((p) => (p.cost || 0) <= 0);
+    }
+    return result;
+  });
 
-  readonly stockCounts = computed(() =>
-    computeStockStatusCounts(this.categoryAndSearchFiltered())
-  );
+  readonly stockCounts = computed(() => computeStockStatusCounts(this.preStockFiltered()));
 
   readonly filteredProducts = computed(() => {
-    const filtered = filterProducts(
-      this.products(),
+    let filtered = filterProducts(
+      this.scopedProducts(),
       this.selectedCategory(),
       null,
       this.debouncedSearch(),
       this.selectedStockStatus()
     );
+    if (this.onlyMissingCost()) {
+      filtered = filtered.filter((p) => (p.cost || 0) <= 0);
+    }
     return sortProducts(filtered, this.sortField(), this.sortDirection());
+  });
+
+  readonly secondaryFilterCount = computed(() => {
+    let count = 0;
+    if (this.selectedCategory() !== null) count++;
+    if (this.catalogStatusFilter() === 'archived') count++;
+    if (this.onlyMissingCost()) count++;
+    return count;
   });
 
   readonly hasActiveFilters = computed(
     () =>
       this.selectedCategory() !== null ||
       this.selectedStockStatus() !== 'all' ||
+      this.catalogStatusFilter() === 'archived' ||
+      this.onlyMissingCost() ||
       this.searchQuery().trim().length > 0
   );
 
@@ -274,6 +366,11 @@ export class ProductosPageComponent {
 
   @HostListener('window:keydown.escape', ['$event'])
   onEscapeKey(event: Event): void {
+    if (this.filtersPopoverOpen()) {
+      event.preventDefault();
+      this.closeFiltersPopover();
+      return;
+    }
     if (this.isDialogOpen() || this.archiveDialogOpen()) return;
     if (this.searchQuery().trim().length > 0) {
       event.preventDefault();
@@ -281,11 +378,22 @@ export class ProductosPageComponent {
     }
   }
 
+  @HostListener('document:pointerdown', ['$event'])
+  onDocumentPointerDown(event: PointerEvent): void {
+    if (!this.filtersPopoverOpen()) return;
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (this.filtersAnchor?.nativeElement.contains(target)) return;
+    if (target.closest('[data-products-filters-trigger]')) return;
+    this.closeFiltersPopover();
+  }
+
   private runContainerTransform(
     vtName: ProductVtName,
     mutate: () => void,
     onDone?: () => void,
-    isExiting = false
+    isExiting = false,
+    rootClass?: string
   ): void {
     this.activeVt.set(vtName);
     this.appRef.tick();
@@ -296,7 +404,33 @@ export class ProductosPageComponent {
         this.activeVt.set(null);
         onDone?.();
       },
-      { isExiting }
+      { isExiting, rootClass }
+    );
+  }
+
+  toggleFiltersPopover(source: 'desktop' | 'mobile' = 'desktop'): void {
+    if (this.filtersPopoverOpen()) {
+      this.closeFiltersPopover();
+      return;
+    }
+    this.filtersTriggerSource.set(source);
+    this.runContainerTransform(
+      'products-filters-transform',
+      () => this.filtersPopoverOpen.set(true),
+      undefined,
+      false,
+      'vt-notif-popover'
+    );
+  }
+
+  closeFiltersPopover(): void {
+    if (!this.filtersPopoverOpen()) return;
+    this.runContainerTransform(
+      'products-filters-transform',
+      () => this.filtersPopoverOpen.set(false),
+      undefined,
+      true,
+      'vt-notif-popover'
     );
   }
 
@@ -343,6 +477,10 @@ export class ProductosPageComponent {
     }
   }
 
+  firstPage(): void {
+    this.currentPage.set(1);
+  }
+
   nextPage(): void {
     if (this.currentPage() < this.totalPages()) {
       this.currentPage.update((p) => p + 1);
@@ -353,6 +491,10 @@ export class ProductosPageComponent {
     if (this.currentPage() > 1) {
       this.currentPage.update((p) => p - 1);
     }
+  }
+
+  lastPage(): void {
+    this.currentPage.set(this.totalPages());
   }
 
   applyCategory(category: string | null): void {
@@ -369,7 +511,35 @@ export class ProductosPageComponent {
     this.currentPage.set(1);
   }
 
+  setCatalogStatusFilter(status: CatalogStatusFilter): void {
+    if (this.catalogStatusFilter() === status) return;
+    this.catalogStatusFilter.set(status);
+    this.selectedCategory.set(null);
+    this.selectedProducts.set([]);
+    this.expandedTableProductId.set(null);
+    this.currentPage.set(1);
+  }
+
+  toggleMissingCostFilter(onlyMissing?: boolean): void {
+    const next = onlyMissing !== undefined ? onlyMissing : !this.onlyMissingCost();
+    this.onlyMissingCost.set(next);
+    if (next && this.catalogStatusFilter() === 'archived') {
+      this.catalogStatusFilter.set('active');
+    }
+    this.currentPage.set(1);
+  }
+
+  resetSecondaryFilters(): void {
+    this.selectedCategory.set(null);
+    this.catalogStatusFilter.set('active');
+    this.onlyMissingCost.set(false);
+    this.currentPage.set(1);
+  }
+
   toggleAlertsFilter(): void {
+    if (this.catalogStatusFilter() === 'archived') {
+      this.catalogStatusFilter.set('active');
+    }
     const current = this.selectedStockStatus();
     if (current === 'low' || current === 'out') {
       this.applyStockStatus('all');
@@ -403,12 +573,15 @@ export class ProductosPageComponent {
   clearFilters(): void {
     this.selectedCategory.set(null);
     this.selectedStockStatus.set('all');
+    this.catalogStatusFilter.set('active');
+    this.onlyMissingCost.set(false);
     this.searchQuery.set('');
     this.debouncedSearch.set('');
     this.currentPage.set(1);
   }
 
   toggleSelection(productId: string): void {
+    if (!this.canManageProducts()) return;
     const current = this.selectedProducts();
     if (current.includes(productId)) {
       this.selectedProducts.set(current.filter((id) => id !== productId));
@@ -418,6 +591,7 @@ export class ProductosPageComponent {
   }
 
   toggleAllSelection(): void {
+    if (!this.canManageProducts()) return;
     const currentPaginated = this.paginatedProducts().map((p) => p.id);
     const selected = this.selectedProducts();
     const allVisibleSelected = currentPaginated.every((id) => selected.includes(id));
@@ -434,7 +608,7 @@ export class ProductosPageComponent {
   }
 
   openCreate(): void {
-    if (this.isDialogOpen()) return;
+    if (!this.canManageProducts() || this.isDialogOpen()) return;
     this.editingProduct.set(null);
     this.isDuplicateMode.set(false);
     this.formInitialStep.set('INFO');
@@ -445,7 +619,7 @@ export class ProductosPageComponent {
   }
 
   openEdit(productId: string, triggerKey?: string, initialStep: ProductFormStep = 'INFO'): void {
-    if (this.isDialogOpen()) return;
+    if (!this.canManageProducts() || this.isDialogOpen()) return;
     const product = this.products().find((p) => p.id === productId);
     if (!product) return;
     this.editingProduct.set(product);
@@ -458,7 +632,7 @@ export class ProductosPageComponent {
   }
 
   openDuplicate(productId: string, triggerKey?: string): void {
-    if (this.isDialogOpen()) return;
+    if (!this.canManageProducts() || this.isDialogOpen()) return;
     const product = this.products().find((p) => p.id === productId);
     if (!product) return;
     this.editingProduct.set(product);
@@ -485,19 +659,35 @@ export class ProductosPageComponent {
     );
   }
 
-  onProductSaved(payload: ProductSavePayload): void {
-    if (payload.editingId) {
-      const success = this.productService.updateProduct(payload.editingId, payload.data);
-      if (success) {
+  async onProductSaved(payload: ProductSavePayload): Promise<void> {
+    if (!this.canManageProducts() || this.isSavingProduct()) return;
+    this.isSavingProduct.set(true);
+    try {
+      if (payload.editingId) {
+        if (this.productService.updateProductAsync) {
+          await this.productService.updateProductAsync(payload.editingId, payload.data);
+        } else {
+          this.productService.updateProduct(payload.editingId, payload.data);
+        }
         this.toast.success('Prenda actualizada');
         this.closeDialog();
-      }
-    } else {
-      const created = this.productService.addProduct(payload.data);
-      if (created) {
+      } else {
+        if (this.productService.createProductAsync) {
+          await this.productService.createProductAsync(payload.data);
+        } else {
+          this.productService.addProduct(payload.data);
+        }
         this.toast.success('Nueva prenda registrada');
         this.closeDialog();
       }
+    } catch (error) {
+      const msg =
+        error instanceof Error && error.message
+          ? error.message
+          : 'No se pudo guardar la prenda en el servidor.';
+      this.toast.error(msg);
+    } finally {
+      this.isSavingProduct.set(false);
     }
   }
 
@@ -514,7 +704,7 @@ export class ProductosPageComponent {
       event.preventDefault();
       if (product.variants && product.variants.length > 0) {
         this.toggleTableRow(product.id);
-      } else {
+      } else if (this.canManageProducts()) {
         this.openEdit(product.id);
       }
     }
@@ -525,6 +715,7 @@ export class ProductosPageComponent {
     variant: ProductVariant,
     delta: number
   ): Promise<void> {
+    if (!this.canManageProducts()) return;
     if (delta < 0 && variant.stock <= 0) return;
     const key = `${product.id}:${variant.id}`;
     if (this.updatingVariantKey() === key) return;
@@ -545,8 +736,21 @@ export class ProductosPageComponent {
     }
   }
 
+  async reactivateProduct(product: Product): Promise<void> {
+    if (!this.canManageProducts() || this.reactivatingId()) return;
+    this.reactivatingId.set(product.id);
+    try {
+      const restored = await this.productService.reactivateProduct(product.id);
+      if (restored) {
+        this.toast.success(`"${product.name}" reactivada en el catálogo activo`);
+      }
+    } finally {
+      this.reactivatingId.set(null);
+    }
+  }
+
   requestArchiveSingle(product: Product, triggerKey?: string): void {
-    if (this.archiveDialogOpen()) return;
+    if (!this.canManageProducts() || this.archiveDialogOpen()) return;
     this.archiveTargets.set([product]);
     this.archiveTriggerId.set(triggerKey ?? `table:${product.id}`);
     this.runContainerTransform('product-archive-transform', () => {
@@ -555,6 +759,7 @@ export class ProductosPageComponent {
   }
 
   requestArchiveBulk(): void {
+    if (!this.canManageProducts()) return;
     const targets = this.selectedProductObjects();
     if (targets.length === 0 || this.archiveDialogOpen()) return;
     this.archiveTargets.set(targets);
@@ -621,7 +826,7 @@ export class ProductosPageComponent {
   }
 
   countProductsByCategory(category: string): number {
-    return this.products().filter((p) => p.category === category).length;
+    return this.scopedProducts().filter((p) => p.category === category).length;
   }
 
   stockStatusCount(status: ProductStockStatus): number {
@@ -634,6 +839,14 @@ export class ProductosPageComponent {
 
   productMargin(product: Product): number {
     return getProductMarginPercent(product);
+  }
+
+  hasValidImage(product: Product): boolean {
+    return hasValidProductImage(product.image);
+  }
+
+  isMissingCost(product: Product): boolean {
+    return (product.cost || 0) <= 0;
   }
 
   getCategoryIcon(category: string): string {

@@ -3,7 +3,11 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { Product, SpringPage } from '../../../core/models';
 import { ProductPort } from '../domain/product.port';
-import { mapProductDtoToDomain, ProductDto } from './product.mapper';
+import {
+  mapProductDomainToRequest,
+  mapProductDtoToDomain,
+  ProductDto,
+} from './product.mapper';
 
 /**
  * HTTP Infrastructure Adapter implementing ProductPort against Spring Boot REST API.
@@ -21,15 +25,25 @@ export class ProductHttpAdapter extends ProductPort {
   }
 
   async create(product: Product): Promise<Product> {
-    const saved = await firstValueFrom(this.api.post<ProductDto>('productos', product));
+    const payload = mapProductDomainToRequest(product);
+    const saved = await firstValueFrom(this.api.post<ProductDto>('productos', payload));
     return saved ? mapProductDtoToDomain(saved) : product;
   }
 
-  async update(id: string, product: Product): Promise<void> {
-    await firstValueFrom(this.api.put<void>(`productos/${id}`, product));
+  async update(id: string, product: Product): Promise<Product> {
+    const payload = mapProductDomainToRequest(product);
+    const saved = await firstValueFrom(this.api.put<ProductDto>(`productos/${id}`, payload));
+    return saved ? mapProductDtoToDomain(saved) : product;
   }
 
   async remove(id: string): Promise<void> {
     await firstValueFrom(this.api.delete<void>(`productos/${id}`));
+  }
+
+  async reactivate(id: string): Promise<Product> {
+    const saved = await firstValueFrom(
+      this.api.patch<ProductDto>(`productos/${id}/reactivate`, {})
+    );
+    return mapProductDtoToDomain(saved);
   }
 }

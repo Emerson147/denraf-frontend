@@ -1,0 +1,51 @@
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+
+.prod-glider {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / 4);
+  border-radius: 9999px;
+  background-color: var(--md-sys-color-primary-container);
+  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.08);
+  transition: transform 280ms cubic-bezier(0.34, 1.32, 0.64, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prod-glider {
+    transition: none;
+  }
+}
+
+.prod-card-aurora .m3-aurora-orb-1 {
+  top: -22%;
+  right: -24%;
+  width: 126%;
+}
+
+.prod-card-aurora .m3-aurora-orb-2 {
+  bottom: -24%;
+  left: -26%;
+  width: 120%;
+}
+
+.prod-card-aurora .m3-aurora-orb-3 {
+  top: 18%;
+  left: -8%;
+  width: 112%;
+}
+
+/* Prevent overlapping 48px pseudo hitboxes inside compact inline icon clusters */
+@media (pointer: fine) {
+  .compact-hit-cluster .touch-target-48::after {
+    min-inline-size: 36px;
+    min-block-size: 36px;
+  }
+}

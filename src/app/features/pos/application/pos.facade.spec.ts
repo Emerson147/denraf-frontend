@@ -72,8 +72,14 @@ class InMemoryProductPort extends ProductPort {
     this.createdProducts.push(saved);
     return saved;
   }
-  async update(): Promise<void> {}
+  async update(_id: string, product: Product): Promise<Product> {
+    return product;
+  }
   async remove(): Promise<void> {}
+  async reactivate(id: string): Promise<Product> {
+    const found = this.createdProducts.find((p) => p.id === id);
+    return found ? { ...found, status: 'active' } : ({ id, status: 'active' } as Product);
+  }
 }
 
 describe('PosFacade (Hexagonal integration with in-memory ports)', () => {

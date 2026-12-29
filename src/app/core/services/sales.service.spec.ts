@@ -59,11 +59,12 @@ describe('SalesService.cancelSale (Stock Restoration Reconciliation)', () => {
       ],
     };
 
-    const productUpdateSpy = vi.fn(async (_id: string, updated: Product) => {
+    const productUpdateSpy = vi.fn(async (_id: string, updated: Product): Promise<Product> => {
       backendProduct = {
         ...updated,
         variants: updated.variants?.map((v) => ({ ...v })),
       };
+      return backendProduct;
     });
 
     const mockProductPort: Partial<ProductPort> = {

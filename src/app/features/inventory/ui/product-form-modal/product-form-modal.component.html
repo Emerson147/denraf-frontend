@@ -11,540 +11,955 @@
   customClass="product-wizard-dialog"
   (closeRequested)="closed.emit()"
 >
-  <div class="space-y-4">
-    <!-- M3 GPU-Gliding Wizard Stepper Tabs -->
-    <div class="rounded-m3-lg bg-surface-low/80 overflow-hidden">
-      <m3-tabs
-        variant="secondary"
-        ariaLabel="Pasos de registro de prenda"
-        idPrefix="product-wizard"
-        [tabs]="stepTabs()"
-        [value]="activeModalTab()"
-        (tabChange)="onStepChange($event)"
-      />
-    </div>
+  <input #fileInput type="file" class="hidden" accept="image/*" (change)="onFileSelected($event)" />
 
-    @if (isUploadingImage()) {
-      <div class="space-y-1">
-        <div class="flex justify-between text-[11px] font-semibold text-primary">
-          <span>Subiendo fotografía a Cloudinary...</span>
-          <span class="tabular-nums">{{ uploadProgress() }}%</span>
-        </div>
-        <m3-linear-progress [value]="uploadProgress()" [wavy]="true" size="sm" ariaLabel="Subiendo imagen" />
-      </div>
-    }
-
-    <!-- FIXED-HEIGHT STEP STAGE (Eliminates vertical layout jump across Steps 1, 2, and 3) -->
-    <div class="md:h-[465px] flex flex-col">
-      <!-- STEP 1: IDENTIDAD -->
-      @if (activeModalTab() === 'INFO') {
-        <div [class]="'grid grid-cols-1 md:grid-cols-12 gap-4 flex-1 min-h-0 ' + stepMotionClass()">
-          <!-- Portrait 4:5 Photo Dropzone (Compact horizontal banner on mobile, full 4:5 on desktop) -->
-          <div class="md:col-span-5 flex flex-col">
+  <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+    <!-- LEFT PERSISTENT LOOKBOOK RAIL (4:5 Live Garment Preview across all 3 steps) -->
+    <aside class="md:col-span-4 flex flex-col">
+      <!-- Desktop 4:5 Editorial Lookbook Card -->
+      <div class="hidden md:flex flex-col rounded-m3-xl bg-surface-low border border-outline-sub/30 overflow-hidden">
+        <!-- Interactive 4:5 Photo Stage -->
+        <div
+          role="button"
+          tabindex="0"
+          (click)="fileInput.click()"
+          (keydown.enter)="fileInput.click()"
+          (keydown.space)="$event.preventDefault(); fileInput.click()"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event)"
+          aria-label="Subir o cambiar fotografía de la prenda"
+          class="relative group w-full aspect-[4/5] overflow-hidden cursor-pointer focus-ring-m3 m3-transition-emphasized"
+          [class]="isDragging() ? 'ring-2 ring-inset ring-primary scale-[0.99]' : ''"
+        >
+          @if (selectedImage()) {
+            <img
+              [src]="selectedImage()"
+              [alt]="productName() || 'Vista previa de prenda'"
+              class="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-105 m3-transition-emphasized"
+            />
             <div
-              role="button"
-              tabindex="0"
-              (click)="fileInput.click()"
-              (keydown.enter)="fileInput.click()"
-              (keydown.space)="$event.preventDefault(); fileInput.click()"
-              (dragover)="onDragOver($event)"
-              (dragleave)="onDragLeave($event)"
-              (drop)="onDrop($event)"
-              aria-label="Subir o cambiar fotografía del producto"
-              class="relative group w-full rounded-m3-xl border-2 border-dashed cursor-pointer overflow-hidden m3-transition-emphasized focus-ring-m3 flex flex-row md:flex-col items-center md:justify-center gap-3.5 md:gap-0 p-3 md:p-0 md:flex-1"
-              [class]="
-                isDragging()
-                  ? 'border-primary bg-primary-box/40 scale-[1.01]'
-                  : 'border-outline-sub/70 bg-surface-low hover:border-primary/60 hover:bg-surface-high/60'
-              "
+              class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none"
+              aria-hidden="true"
+            ></div>
+
+            <button
+              type="button"
+              (click)="clearImage($event)"
+              aria-label="Quitar fotografía"
+              class="absolute top-2.5 right-2.5 h-7 w-7 rounded-full bg-black/50 text-white hover:bg-black/75 grid place-items-center opacity-0 group-hover:opacity-100 m3-transition-fast cursor-pointer"
             >
-              <input #fileInput type="file" class="hidden" accept="image/*" (change)="onFileSelected($event)" />
+              <span class="material-symbols-rounded text-[16px]" aria-hidden="true">delete</span>
+            </button>
 
-              @if (selectedImage()) {
-                <!-- Mobile Compact Preview -->
-                <div class="md:hidden w-16 aspect-[4/5] rounded-m3-lg overflow-hidden bg-surface-high shrink-0">
-                  <img
-                    [src]="selectedImage()"
-                    class="w-full h-full object-cover object-top"
-                    [alt]="productName() || 'Vista previa de prenda'"
-                  />
-                </div>
-                <div class="md:hidden flex-1 min-w-0 text-left">
-                  <p class="text-xs font-display font-bold text-main">Fotografía cargada</p>
-                  <p class="text-[11px] text-muted mt-0.5">Toca aquí para reemplazar la foto</p>
-                </div>
-                <span class="md:hidden material-symbols-rounded text-[20px] text-primary shrink-0" aria-hidden="true">
-                  cameraswitch
-                </span>
-
-                <!-- Desktop Full 4:5 Preview -->
-                <img
-                  [src]="selectedImage()"
-                  class="hidden md:block absolute inset-0 w-full h-full object-cover object-top group-hover:scale-105 m3-transition-emphasized"
-                  [alt]="productName() || 'Vista previa de prenda'"
-                />
-                <div class="hidden md:block absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent opacity-0 group-hover:opacity-100 m3-transition-fast"></div>
-                <div class="hidden md:block absolute bottom-3.5 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 m3-transition-fast">
-                  <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-m3-full bg-surface/95 text-main text-xs font-bold shadow-m3-2">
-                    <span class="material-symbols-rounded text-[16px] text-primary" aria-hidden="true">cameraswitch</span>
-                    Cambiar foto
-                  </span>
-                </div>
-              } @else {
-                <div class="flex flex-row md:flex-col items-center md:text-center gap-3 md:gap-2.5 md:p-5 pointer-events-none">
-                  <div class="h-12 w-12 md:h-14 md:w-14 rounded-m3-xl bg-primary-box/75 text-on-primary-box grid place-items-center shrink-0">
-                    <span class="material-symbols-rounded text-[24px] md:text-[28px]" aria-hidden="true">add_a_photo</span>
-                  </div>
-                  <div class="text-left md:text-center">
-                    <p class="text-xs font-display font-bold text-main">
-                      {{ isDragging() ? 'Suelta para cargar' : 'Subir foto vertical 4:5' }}
-                    </p>
-                    <p class="text-[11px] text-muted mt-0.5">
-                      JPG, PNG o WebP · Toca o arrastra
-                    </p>
-                  </div>
-                </div>
-              }
-            </div>
-          </div>
-
-          <!-- Identity Fields -->
-          <div class="md:col-span-7 flex flex-col gap-3.5 justify-between">
-            <div class="rounded-m3-xl bg-surface-low p-4 space-y-3.5">
-              <m3-text-field
-                variant="outlined"
-                label="Nombre de la prenda *"
-                placeholder="Ej: Casaca Bomber Minimalista"
-                icon="checkroom"
-                [value]="productName()"
-                (valueChange)="productName.set($event)"
-              />
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <m3-text-field
-                  variant="outlined"
-                  label="Marca comercial"
-                  placeholder="Ej: DENRAF / VOLCAT"
-                  icon="sell"
-                  [value]="productBrand()"
-                  (valueChange)="productBrand.set($event)"
-                />
-
-                <m3-text-field
-                  variant="outlined"
-                  type="text"
-                  inputMode="numeric"
-                  label="Stock mínimo de alerta"
-                  placeholder="5"
-                  icon="notification_important"
-                  [value]="minStock().toString()"
-                  (valueChange)="updateMinStock($event)"
-                />
-              </div>
-
-              <div class="flex items-center gap-2">
-                <div class="flex-1 min-w-0">
-                  <m3-text-field
-                    variant="outlined"
-                    label="Código de barras / SKU"
-                    placeholder="Ej: BAR-123456"
-                    icon="qr_code_2"
-                    [value]="productBarcode()"
-                    (valueChange)="productBarcode.set($event)"
-                  />
-                </div>
-                <m3-button
-                  variant="tonal"
-                  size="md"
-                  icon="auto_awesome"
-                  customClass="shrink-0"
-                  (action)="generateBarcode()"
-                >
-                  Generar
-                </m3-button>
-              </div>
-            </div>
-
-            <div class="rounded-m3-xl bg-surface-low p-4 space-y-2.5 flex-1">
-              <p class="text-[11px] font-bold uppercase tracking-wider text-muted">Categoría</p>
-              <div class="flex flex-wrap gap-1.5">
-                @for (cat of categories; track cat) {
-                  <m3-chip
-                    type="filter"
-                    [icon]="getCategoryIcon(cat)"
-                    [selected]="productCategory() === cat"
-                    (action)="productCategory.set(cat)"
-                  >
-                    {{ cat }}
-                  </m3-chip>
-                }
-              </div>
-            </div>
-          </div>
-        </div>
-      }
-
-      <!-- STEP 2: MATRIZ COLOR × TALLA -->
-      @if (activeModalTab() === 'VARIANTS') {
-        <div [class]="'flex flex-col gap-3.5 flex-1 min-h-0 ' + stepMotionClass()">
-          <!-- Top Selector Row: Active Sizes + Quick Fashion Color Creator -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 shrink-0">
-            <!-- Sizes -->
-            <div class="lg:col-span-5 rounded-m3-xl bg-surface-low p-3.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
-                  1. Tallas activas
-                </p>
-                <span class="text-[11px] font-semibold text-primary tabular-nums">
-                  {{ activeSizes().length }} {{ activeSizes().length === 1 ? 'talla' : 'tallas' }}
-                </span>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                @for (size of availableSizes; track size) {
-                  <m3-chip
-                    type="filter"
-                    [selected]="activeSizes().includes(size)"
-                    (action)="toggleSize(size)"
-                  >
-                    {{ size }}
-                  </m3-chip>
-                }
-              </div>
-            </div>
-
-            <!-- Colors (Custom fashion shades + catalog reuse) -->
-            <div class="lg:col-span-7 rounded-m3-xl bg-surface-low p-3.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
-                  2. Colores de la prenda (Madera, Sky, Camel...)
-                </p>
-                <span class="text-[11px] font-semibold text-primary tabular-nums">
-                  {{ activeMatrixColors().length }}
-                  {{ activeMatrixColors().length === 1 ? 'color' : 'colores' }}
-                </span>
-              </div>
-
-              <!-- Live Swatch Custom Color Input -->
-              <div class="flex items-center gap-2">
-                <div class="relative flex-1 min-w-0">
-                  <span
-                    class="w-3.5 h-3.5 rounded-full border border-black/20 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none m3-transition-fast"
-                    [style.background-color]="
-                      customColorDraft().trim()
-                        ? colorSwatch(customColorDraft())
-                        : 'var(--md-sys-color-outline-variant)'
-                    "
-                    aria-hidden="true"
-                  ></span>
-                  <input
-                    type="text"
-                    [value]="customColorDraft()"
-                    (input)="customColorDraft.set($any($event.target).value)"
-                    (keydown.enter)="$event.preventDefault(); addMatrixColor(customColorDraft())"
-                    placeholder="Escribe cualquier tono (ej: Madera, Sky, Palo Rosa) y Enter..."
-                    aria-label="Agregar color personalizado"
-                    class="w-full h-9 pl-8 pr-3 rounded-m3-full bg-surface-lowest text-xs font-medium text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/45"
-                  />
-                </div>
-                <m3-button
-                  variant="tonal"
-                  size="sm"
-                  icon="add"
-                  [disabled]="!customColorDraft().trim()"
-                  (action)="addMatrixColor(customColorDraft())"
-                >
-                  Agregar
-                </m3-button>
-              </div>
-
-              <!-- Quick Fashion Palette Strip (Catalog colors first + curated tones, clean touch scroll) -->
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                @for (color of suggestedColors(); track color) {
-                  @let picked = isColorActive(color);
-                  <button
-                    type="button"
-                    (click)="toggleMatrixColor(color)"
-                    [attr.aria-pressed]="picked"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-m3-full text-[11px] font-semibold whitespace-nowrap shrink-0 m3-transition-fast focus-ring-m3 cursor-pointer border"
-                    [class]="
-                      picked
-                        ? 'bg-primary-box/85 text-on-primary-box border-primary/55'
-                        : 'bg-surface-lowest text-muted border-outline-sub/45 hover:text-main'
-                    "
-                  >
-                    <span
-                      class="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
-                      [style.background-color]="colorSwatch(color)"
-                      aria-hidden="true"
-                    ></span>
-                    <span>{{ color }}</span>
-                  </button>
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- Color × Size Interactive Stock Matrix -->
-          <div class="rounded-m3-xl bg-surface-low flex-1 min-h-0 flex flex-col overflow-hidden">
-            <div class="px-3.5 sm:px-4 py-2.5 border-b border-outline-sub/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
-              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
-                  3. Matriz de stock
-                </p>
-                <span class="px-2 py-0.5 rounded-m3-full bg-primary-box/80 text-on-primary-box text-[11px] font-bold tabular-nums">
-                  @if (activeVariantsCount() > 0) {
-                    {{ activeVariantsCount() }} activas · {{ totalStock() }} uds.
-                  } @else {
-                    {{ totalStock() }} uds.
-                  }
-                </span>
-                <span class="hidden md:inline text-[11px] text-muted">
-                  · Las celdas en 0 no se guardan
-                </span>
-              </div>
-
-              <!-- Quick Bulk Stock Fill -->
-              <div class="flex items-center gap-1.5">
-                <span class="text-[11px] text-muted hidden sm:inline">Llenar todo con:</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  [value]="bulkStockDraft()"
-                  (input)="bulkStockDraft.set($any($event.target).value)"
-                  (keydown.enter)="$event.preventDefault(); fillAllVariantsStock()"
-                  aria-label="Cantidad masiva para todas las variantes"
-                  class="w-11 h-7 text-center text-xs font-bold tabular-nums rounded-m3-sm bg-surface-lowest text-main focus:outline-none focus:ring-2 focus:ring-primary/45"
-                />
-                <m3-button
-                  variant="tonal"
-                  size="sm"
-                  icon="done_all"
-                  (action)="fillAllVariantsStock()"
-                >
-                  Aplicar
-                </m3-button>
-              </div>
-            </div>
-
-            <div class="flex-1 min-h-0 overflow-auto m3-scrollbar">
-              <table class="w-full text-left border-collapse">
-                <thead class="sticky top-0 z-10 bg-surface-low">
-                  <tr class="border-b border-outline-sub/35 text-[11px] font-bold uppercase tracking-wider text-muted">
-                    <th class="pl-3 sm:pl-4 pr-2 py-2.5 min-w-[96px] sm:min-w-[140px]">Color</th>
-                    @for (size of activeSizes(); track size) {
-                      <th class="px-1 sm:px-2 py-2.5 text-center w-[54px] sm:w-[74px]">{{ size }}</th>
-                    }
-                    <th class="px-2 sm:px-3 py-2.5 text-right w-[46px] sm:w-[68px]">Tot.</th>
-                    <th class="pr-2 sm:pr-3 py-2.5 w-8 sm:w-10"></th>
-                  </tr>
-                </thead>
-
-                <tbody class="divide-y divide-outline-sub/25">
-                  @for (color of activeMatrixColors(); track color) {
-                    <tr class="hover:bg-surface-high/35 m3-transition-fast">
-                      <td class="pl-3 sm:pl-4 pr-2 py-2">
-                        <div class="flex items-center gap-2">
-                          <span
-                            class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border border-black/20 shrink-0 shadow-xs"
-                            [style.background-color]="colorSwatch(color)"
-                            aria-hidden="true"
-                          ></span>
-                          <span class="text-xs font-display font-bold text-main whitespace-nowrap">
-                            {{ color }}
-                          </span>
-                        </div>
-                      </td>
-
-                      @for (size of activeSizes(); track size) {
-                        @let cellStock = getCellStock(color, size);
-                        <td class="px-1 sm:px-1.5 py-2 text-center">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            [value]="cellStock"
-                            (input)="setCellStock(color, size, $any($event.target).value)"
-                            (focus)="$any($event.target).select()"
-                            [attr.aria-label]="'Stock para ' + color + ' talla ' + size"
-                            class="w-11 sm:w-14 h-8 text-center text-xs font-bold tabular-nums rounded-m3-md border m3-transition-fast focus:outline-none focus:ring-2 focus:ring-primary/50"
-                            [class]="
-                              cellStock > 0
-                                ? 'bg-primary-box/50 border-primary/40 text-main'
-                                : 'bg-surface-lowest border-outline-sub/35 text-muted/50'
-                            "
-                          />
-                        </td>
-                      }
-
-                      <td class="px-2 sm:px-3 py-2 text-right">
-                        <span class="text-xs font-display font-bold text-main tabular-nums">
-                          {{ rowTotalStock(color) }}
-                        </span>
-                      </td>
-
-                      <td class="pr-1.5 sm:pr-2 py-2 text-right">
-                        <m3-button
-                          variant="text"
-                          size="sm"
-                          [iconOnly]="true"
-                          icon="close"
-                          [disabled]="activeMatrixColors().length <= 1"
-                          [ariaLabel]="'Quitar color ' + color"
-                          (action)="removeMatrixColor(color)"
-                        />
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-
-                <tfoot class="sticky bottom-0 bg-surface-low border-t border-outline-sub/40">
-                  <tr class="text-[11px] font-bold text-muted">
-                    <td class="pl-3 sm:pl-4 pr-2 py-2 uppercase tracking-wider">Subtotal</td>
-                    @for (size of activeSizes(); track size) {
-                      <td class="px-1 sm:px-2 py-2 text-center tabular-nums text-main">
-                        {{ columnTotalStock(size) }}
-                      </td>
-                    }
-                    <td class="px-2 sm:px-3 py-2 text-right tabular-nums text-primary">
-                      {{ totalStock() }}
-                    </td>
-                    <td></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
-        </div>
-      }
-
-      <!-- STEP 3: PRECIOS Y MARGEN -->
-      @if (activeModalTab() === 'FINANCE') {
-        <div [class]="'grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 ' + stepMotionClass()">
-          <!-- Product Summary Preview (Horizontal compact header on mobile, vertical card on desktop) -->
-          <div class="lg:col-span-5 rounded-m3-xl bg-surface-low p-3.5 lg:p-5 flex flex-row lg:flex-col items-center lg:justify-center text-left lg:text-center gap-3.5 lg:gap-3">
-            <div class="w-14 lg:w-32 aspect-[4/5] rounded-m3-lg lg:rounded-m3-xl overflow-hidden bg-surface-high shadow-m3-1 shrink-0">
-              @if (selectedImage()) {
-                <img [src]="selectedImage()" [alt]="productName() || 'Prenda'" class="w-full h-full object-cover object-top" />
-              } @else {
-                <div class="w-full h-full hero-mesh-m3 grid place-items-center">
-                  <span class="material-symbols-rounded text-[24px] lg:text-[38px] text-primary/45" aria-hidden="true">checkroom</span>
-                </div>
-              }
-            </div>
-
-            <div class="min-w-0 flex-1 lg:flex-initial lg:w-full space-y-1">
-              <h3 class="text-sm lg:text-base font-display font-bold text-main truncate">
-                {{ productName().trim() || 'Prenda sin nombre' }}
-              </h3>
-              <p class="text-[11px] lg:text-xs text-muted truncate">
-                {{ productCategory() }} · {{ effectiveVariantsToSave().length }}
-                {{ effectiveVariantsToSave().length === 1 ? 'variante' : 'variantes' }}
-              </p>
-              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full bg-primary-box/80 text-on-primary-box text-[11px] font-bold tabular-nums">
-                <span class="material-symbols-rounded text-[13px]" aria-hidden="true">inventory_2</span>
-                {{ totalStock() }} uds. · Mín. {{ minStock() }}
+            <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 m3-transition-fast">
+              <span class="inline-flex items-center gap-1 px-3 py-1 rounded-m3-full bg-surface/95 text-main text-[11px] font-bold shadow-m3-level2 whitespace-nowrap">
+                <span class="material-symbols-rounded text-[14px] text-primary" aria-hidden="true">cameraswitch</span>
+                Cambiar foto
               </span>
             </div>
-
-            @if (totalStock() > 0 && costPrice() > 0) {
-              <div class="hidden lg:grid w-full grid-cols-2 gap-2 pt-2 border-t border-outline-sub/35 text-left">
-                <div class="rounded-m3-lg bg-surface-lowest px-3 py-2">
-                  <p class="text-[10px] font-bold uppercase tracking-wider text-muted">Inversión lote</p>
-                  <p class="text-xs font-display font-bold text-main tabular-nums mt-0.5">
-                    S/ {{ totalCostInvestment() | number: '1.2-2' }}
-                  </p>
-                </div>
-                <div class="rounded-m3-lg bg-surface-lowest px-3 py-2">
-                  <p class="text-[10px] font-bold uppercase tracking-wider text-muted">Venta potencial</p>
-                  <p class="text-xs font-display font-bold text-primary tabular-nums mt-0.5">
-                    S/ {{ totalRetailPotential() | number: '1.2-2' }}
-                  </p>
-                </div>
-              </div>
-            }
-          </div>
-
-          <!-- Cost, Price, Quick Markup & Monochromatic OKLCH Profit Hero -->
-          <div class="lg:col-span-7 flex flex-col gap-3.5 justify-between">
-            <div class="rounded-m3-xl bg-surface-low p-4 space-y-3">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <m3-text-field
-                  variant="outlined"
-                  type="text"
-                  inputMode="decimal"
-                  prefix="S/"
-                  icon="shopping_bag"
-                  label="Costo de compra *"
-                  placeholder="0.00"
-                  [value]="costInputText()"
-                  (valueChange)="updateCost($event)"
-                />
-
-                <m3-text-field
-                  variant="outlined"
-                  type="text"
-                  inputMode="decimal"
-                  prefix="S/"
-                  icon="payments"
-                  label="Precio de venta *"
-                  placeholder="0.00"
-                  [value]="saleInputText()"
-                  (valueChange)="updateSale($event)"
-                />
-              </div>
-
-              <!-- Quick Markup Suggesters -->
-              <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                <span class="text-[11px] font-semibold text-muted mr-1">Sugerir margen:</span>
-                @for (pct of quickMarkupPercents; track pct) {
-                  <m3-chip
-                    type="assist"
-                    icon="trending_up"
-                    [disabled]="costPrice() <= 0"
-                    (action)="applyMarkupPercent(pct)"
-                  >
-                    +{{ pct }}%
-                  </m3-chip>
-                }
-              </div>
-            </div>
-
-            <div class="relative rounded-m3-xl p-6 overflow-hidden text-center m3-aurora-glow product-profit-aurora flex-1 flex flex-col items-center justify-center">
+          } @else {
+            <div class="absolute inset-0 hero-mesh-m3 m3-aurora-glow prod-modal-aurora grid place-items-center p-5 text-center">
               <div class="m3-aurora-layer" aria-hidden="true">
                 <div class="m3-aurora-orb m3-aurora-orb-1"></div>
                 <div class="m3-aurora-orb m3-aurora-orb-2"></div>
                 <div class="m3-aurora-orb m3-aurora-orb-3"></div>
               </div>
-              <div class="relative z-10 flex flex-col items-center gap-1.5">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
-                  Ganancia neta por prenda
-                </p>
-                <p
-                  class="text-4xl font-display font-bold tabular-nums leading-none"
-                  [class]="profit() > 0 ? 'text-main' : 'text-error'"
+              <div class="relative z-10 flex flex-col items-center gap-2.5 pointer-events-none">
+                <div class="h-12 w-12 rounded-full bg-surface/90 text-primary grid place-items-center shadow-m3-level1 group-hover:scale-105 m3-transition-fast">
+                  <span class="material-symbols-rounded text-[24px]" aria-hidden="true">add_a_photo</span>
+                </div>
+                <div>
+                  <p class="text-xs font-display font-bold text-main">
+                    {{ isDragging() ? 'Suelta para cargar' : 'Subir foto 4:5' }}
+                  </p>
+                  <p class="text-[11px] text-muted mt-0.5">JPG, PNG o WebP</p>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- Live Stock Badge Overlay -->
+          <span
+            class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full text-[11px] font-bold tabular-nums shadow-m3-level1"
+            [class]="totalStock() > 0 ? 'bg-surface/92 text-main' : 'bg-surface/85 text-muted'"
+          >
+            {{ totalStock() }} uds.
+          </span>
+        </div>
+
+        <!-- Live Catalog Card Preview Footer -->
+        <div class="p-3.5 bg-surface-lowest/95 border-t border-outline-sub/25 space-y-1.5">
+          @if (isUploadingImage()) {
+            <div class="space-y-1 pb-1.5">
+              <div class="flex justify-between text-[10px] font-semibold text-primary">
+                <span>Subiendo imagen...</span>
+                <span class="tabular-nums">{{ uploadProgress() }}%</span>
+              </div>
+              <m3-linear-progress [value]="uploadProgress()" [wavy]="true" size="sm" ariaLabel="Subiendo imagen" />
+            </div>
+          }
+
+          <p class="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
+            {{ productCategory() || 'General' }} · {{ productBrand().trim() || 'DENRAF' }}
+          </p>
+          <p
+            class="text-sm font-display font-bold leading-snug line-clamp-2 min-h-[2.25rem]"
+            [class]="productName().trim() ? 'text-main' : 'text-muted/60'"
+          >
+            {{ productName().trim() || 'Nombre de tu prenda' }}
+          </p>
+
+          <div class="pt-1 flex items-center justify-between gap-2">
+            <span class="text-base font-display font-bold text-main tabular-nums">
+              S/ {{ salePrice() | number: '1.2-2' }}
+            </span>
+
+            @if (profit() > 0 && costPrice() > 0) {
+              <span class="px-2 py-0.5 rounded-m3-full bg-success-box/85 text-on-success-box text-[10px] font-bold tabular-nums">
+                +{{ margin() }}%
+              </span>
+            } @else if (salePrice() > 0 && costPrice() <= 0) {
+              <span class="px-2 py-0.5 rounded-m3-full bg-warning-box/85 text-on-warning-box text-[10px] font-bold">
+                Falta costo
+              </span>
+            }
+          </div>
+
+          <p class="text-[11px] text-muted tabular-nums">
+            {{ activeSizes().length }} {{ activeSizes().length === 1 ? 'talla' : 'tallas' }} ·
+            {{ activeMatrixColors().length }} {{ activeMatrixColors().length === 1 ? 'color' : 'colores' }} ·
+            Mín. {{ minStock() }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Mobile Compact Lookbook Strip -->
+      <div
+        role="button"
+        tabindex="0"
+        (click)="fileInput.click()"
+        (keydown.enter)="fileInput.click()"
+        class="md:hidden flex items-center gap-3 p-2.5 rounded-m3-xl bg-surface-low border border-outline-sub/30 cursor-pointer"
+      >
+        <div class="w-12 aspect-[4/5] rounded-m3-md overflow-hidden bg-surface-high shrink-0 grid place-items-center">
+          @if (selectedImage()) {
+            <img [src]="selectedImage()" [alt]="productName() || 'Prenda'" class="w-full h-full object-cover object-top" />
+          } @else {
+            <div class="w-full h-full hero-mesh-m3 grid place-items-center">
+              <span class="material-symbols-rounded text-[20px] text-primary" aria-hidden="true">add_a_photo</span>
+            </div>
+          }
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-display font-bold text-main truncate">
+            {{ productName().trim() || 'Nueva prenda' }}
+          </p>
+          <p class="text-[11px] text-muted truncate tabular-nums">
+            {{ productCategory() }} · S/ {{ salePrice() | number: '1.2-2' }} · {{ totalStock() }} uds.
+          </p>
+        </div>
+        <span class="material-symbols-rounded text-[18px] text-primary shrink-0" aria-hidden="true">
+          {{ selectedImage() ? 'cameraswitch' : 'upload' }}
+        </span>
+      </div>
+    </aside>
+
+    <!-- RIGHT CLEAN BORDERLESS EDITOR (View Transitions + Shape Morphing + Zero Scroll) -->
+    <div class="md:col-span-8 flex flex-col gap-4 min-w-0">
+      <!-- Expressive Numbered Pill Stepper with Spring Glider -->
+      <nav
+        role="tablist"
+        aria-label="Pasos de registro de prenda"
+        class="relative grid grid-cols-3 items-center p-1 rounded-m3-full bg-surface-lowest border border-outline-sub/35 shrink-0"
+      >
+        <span
+          class="wizard-step-glider"
+          [style.transform]="'translateX(' + activeStepIndex() * 100 + '%)'"
+          aria-hidden="true"
+        ></span>
+
+        @for (step of wizardSteps; track step.id) {
+          @let active = activeModalTab() === step.id;
+          @let completed = isStepComplete(step.id);
+
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="active"
+            (click)="onStepChange(step.id)"
+            class="relative z-10 flex items-center justify-center gap-1.5 h-9 px-2 rounded-m3-full text-xs font-semibold leading-none cursor-pointer transition-colors duration-200 focus-ring-m3 min-w-0"
+            [class]="active ? 'text-on-primary-box' : 'text-muted hover:text-main'"
+          >
+            <span
+              class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold leading-none tabular-nums shrink-0 m3-transition-fast"
+              [class]="
+                active
+                  ? 'bg-primary text-on-primary'
+                  : completed
+                    ? 'bg-success-box text-on-success-box'
+                    : 'bg-surface-high text-muted'
+              "
+            >
+              @if (completed && !active) {
+                <span class="material-symbols-rounded text-[13px] leading-none" aria-hidden="true">check</span>
+              } @else {
+                {{ step.number }}
+              }
+            </span>
+            <span class="truncate leading-none">{{ step.label }}</span>
+            @if (step.id === 'VARIANTS' && totalStock() > 0) {
+              <span class="hidden sm:inline text-[11px] leading-none opacity-75 tabular-nums">({{ totalStock() }})</span>
+            }
+          </button>
+        }
+      </nav>
+
+      <!-- VIEW-TRANSITION STEP STAGE (Balanced Height across Steps) -->
+      <div
+        class="md:min-h-[416px] flex flex-col min-h-0"
+        [style.view-transition-name]="isSwitchingStep() ? 'product-wizard-stage' : null"
+      >
+        <!-- STEP 1: IDENTIDAD (Clean Proportions + M3 Shape-Morphing Categories) -->
+        @if (activeModalTab() === 'INFO') {
+          <div class="flex flex-col gap-3.5 flex-1">
+            <m3-text-field
+              variant="outlined"
+              label="Nombre de la prenda *"
+              placeholder="Ej: Casaca Bomber Minimalista"
+              icon="checkroom"
+              [value]="productName()"
+              (valueChange)="productName.set($event)"
+            />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <m3-text-field
+                variant="outlined"
+                label="Marca comercial"
+                placeholder="Ej: DENRAF / VOLCAT"
+                icon="sell"
+                [value]="productBrand()"
+                (valueChange)="productBrand.set($event)"
+              />
+
+              <m3-text-field
+                variant="outlined"
+                type="text"
+                inputMode="numeric"
+                label="Alerta stock mín."
+                placeholder="5"
+                icon="notification_important"
+                [value]="minStock().toString()"
+                (valueChange)="updateMinStock($event)"
+              />
+            </div>
+
+            <!-- SKU Field with Inline Tucked "Generar" Pill -->
+            <div class="relative sku-inline-field">
+              <m3-text-field
+                variant="outlined"
+                label="Código de barras / SKU"
+                placeholder="Ej: BAR-123456"
+                icon="qr_code_2"
+                [value]="productBarcode()"
+                (valueChange)="productBarcode.set($event)"
+              />
+              <button
+                type="button"
+                (click)="generateBarcode()"
+                class="m3-shape-morph absolute right-2.5 top-1/2 -translate-y-1/2 z-10 inline-flex items-center gap-1 h-9 px-3 bg-primary-box/80 hover:bg-primary-box text-on-primary-box text-xs font-semibold cursor-pointer focus-ring-m3"
+              >
+                <span class="material-symbols-rounded text-[15px]" aria-hidden="true">autorenew</span>
+                <span>Generar</span>
+              </button>
+            </div>
+
+            <!-- Categoría: Clean Borderless M3 Expressive Shape-Morphing Pills with Icons -->
+            <div class="pt-3 border-t border-outline-sub/25 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold text-muted">Categoría</p>
+                <span class="text-[11px] text-muted">Define la escala sugerida de tallas</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                @for (cat of availableCategories(); track cat) {
+                  @let selected = productCategory() === cat;
+                  <button
+                    type="button"
+                    (click)="selectCategory(cat)"
+                    [attr.aria-pressed]="selected"
+                    class="m3-shape-morph inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold cursor-pointer focus-ring-m3"
+                    [class]="
+                      selected
+                        ? 'bg-primary text-on-primary shadow-m3-level1'
+                        : 'bg-surface-lowest text-main hover:bg-surface-high'
+                    "
+                  >
+                    <span
+                      class="material-symbols-rounded text-[15px] shrink-0"
+                      [class]="selected ? 'text-on-primary' : 'text-primary/75'"
+                      aria-hidden="true"
+                    >
+                      {{ getCategoryIcon(cat) }}
+                    </span>
+                    <span>{{ cat }}</span>
+                  </button>
+                }
+
+                <button
+                  type="button"
+                  (click)="toggleCustomCategory()"
+                  [attr.aria-expanded]="showCustomCategoryInput()"
+                  [attr.aria-pressed]="showCustomCategoryInput()"
+                  class="m3-shape-morph inline-flex items-center gap-1 h-8 px-3 text-xs font-semibold border border-dashed cursor-pointer focus-ring-m3"
+                  [class]="
+                    showCustomCategoryInput()
+                      ? 'bg-primary-box text-on-primary-box border-primary/55'
+                      : 'text-on-primary-box bg-primary-box/35 hover:bg-primary-box/75 border-primary/45'
+                  "
                 >
-                  {{ profit() >= 0 ? '+ ' : '' }}S/ {{ profit() | number: '1.2-2' }}
-                </p>
-                <span
-                  class="mt-1 inline-flex items-center gap-1 px-3 py-1 rounded-m3-full text-xs font-bold tabular-nums"
-                  [class]="profit() > 0 ? 'bg-success-box/85 text-on-success-box' : 'bg-error-box/85 text-on-error-box'"
-                >
-                  <span class="material-symbols-rounded text-[15px]" aria-hidden="true">
-                    {{ profit() > 0 ? 'trending_up' : 'warning' }}
+                  <span
+                    class="material-symbols-rounded text-[15px] m3-transition-fast"
+                    [class.rotate-45]="showCustomCategoryInput()"
+                    aria-hidden="true"
+                  >
+                    add
                   </span>
-                  <span>{{ profit() > 0 ? margin() + '% margen' : 'El precio debe superar el costo' }}</span>
-                </span>
+                  <span>{{ showCustomCategoryInput() ? 'Cancelar' : 'Nueva' }}</span>
+                </button>
+              </div>
+
+              <!-- Smooth Grid 0fr -> 1fr Accordion (reuses .m3-accordion-morph from _motion.css) -->
+              <div
+                class="m3-accordion-morph"
+                [class.is-open]="showCustomCategoryInput()"
+                [attr.inert]="showCustomCategoryInput() ? null : ''"
+              >
+                <div class="overflow-hidden">
+                  <div class="pt-1 flex items-center gap-2 rounded-m3-lg bg-surface-low/80 border border-outline-sub/25 px-3 py-2">
+                    <span class="material-symbols-rounded text-[17px] text-primary shrink-0" aria-hidden="true">
+                      label
+                    </span>
+                    <input
+                      #customCategoryInput
+                      type="text"
+                      [value]="customCategoryDraft()"
+                      (input)="customCategoryDraft.set($any($event.target).value)"
+                      (keydown.enter)="$event.preventDefault(); addCustomCategory(customCategoryDraft())"
+                      (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); closeCustomCategory()"
+                      placeholder="Nombre de categoría (ej: Poleras, Buzos)..."
+                      aria-label="Nueva categoría personalizada"
+                      class="flex-1 min-w-0 h-8 px-3 rounded-m3-full bg-surface-lowest border border-outline-sub/35 text-xs font-medium text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                    <m3-button
+                      variant="filled"
+                      size="sm"
+                      icon="check"
+                      [disabled]="!customCategoryDraft().trim()"
+                      (action)="addCustomCategory(customCategoryDraft())"
+                    >
+                      Crear
+                    </m3-button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- Actionable Validation Banner when Submit is Disabled -->
-            @if (validationIssue(); as issue) {
+            <!-- Quiet Readiness & Next-Step Context Card (Fills space with real live data) -->
+            <div class="mt-auto rounded-m3-xl bg-surface-low/85 border border-outline-sub/25 p-3 space-y-2.5">
+              <button
+                type="button"
+                (click)="onStepChange('VARIANTS')"
+                class="w-full flex items-center justify-between gap-3 text-left group cursor-pointer focus-ring-m3 rounded-m3-lg"
+              >
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-8 h-8 rounded-m3-md bg-primary-box/70 text-on-primary-box grid place-items-center shrink-0" aria-hidden="true">
+                    <span class="material-symbols-rounded text-[17px]">straighten</span>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-[11px] text-muted leading-tight">Escala sugerida para {{ productCategory() }}</p>
+                    <p class="text-xs font-display font-bold text-main truncate mt-0.5">
+                      {{ activePresetSummary() }}
+                    </p>
+                  </div>
+                </div>
+                <span class="material-symbols-rounded text-[18px] text-muted group-hover:text-primary group-hover:translate-x-0.5 m3-transition-fast shrink-0" aria-hidden="true">
+                  arrow_forward
+                </span>
+              </button>
+
+              <div class="pt-2 border-t border-outline-sub/20 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                <span
+                  class="inline-flex items-center gap-1 font-medium"
+                  [class]="productName().trim() ? 'text-success' : 'text-muted'"
+                >
+                  <span class="material-symbols-rounded text-[14px]" aria-hidden="true">
+                    {{ productName().trim() ? 'check_circle' : 'radio_button_unchecked' }}
+                  </span>
+                  Nombre
+                </span>
+
+                <span
+                  class="inline-flex items-center gap-1 font-medium"
+                  [class]="selectedImage() ? 'text-success' : 'text-muted'"
+                >
+                  <span class="material-symbols-rounded text-[14px]" aria-hidden="true">
+                    {{ selectedImage() ? 'check_circle' : 'radio_button_unchecked' }}
+                  </span>
+                  {{ selectedImage() ? 'Foto 4:5 lista' : 'Foto opcional' }}
+                </span>
+
+                <span
+                  class="inline-flex items-center gap-1 font-medium"
+                  [class]="productBarcode().trim() ? 'text-success' : 'text-muted'"
+                >
+                  <span class="material-symbols-rounded text-[14px]" aria-hidden="true">
+                    {{ productBarcode().trim() ? 'check_circle' : 'autorenew' }}
+                  </span>
+                  {{ productBarcode().trim() ? 'SKU asignado' : 'SKU auto al guardar' }}
+                </span>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- STEP 2: MATRIZ COLOR × TALLA -->
+        @if (activeModalTab() === 'VARIANTS') {
+          <div class="flex flex-col gap-2.5 flex-1 md:h-[436px] min-h-0">
+            <!-- M3 Expressive Connected Scale Selector (Native Expand & Squeeze Morph) + Shape-Morphing Size Pills -->
+            <div class="space-y-2 shrink-0">
+              <div class="overflow-x-auto no-scrollbar pb-0.5">
+                <m3-button-group
+                  variant="connected"
+                  size="xs"
+                  ariaLabel="Escala de tallas"
+                  [options]="sizePresetGroupOptions"
+                  [value]="[selectedSizePreset()]"
+                  (selectionChange)="onSizePresetSelection($event)"
+                />
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                @for (size of displayedSizeOptions(); track size) {
+                  @let active = activeSizes().includes(size);
+                  <button
+                    type="button"
+                    (click)="toggleSize(size)"
+                    [attr.aria-pressed]="active"
+                    class="m3-shape-morph h-7 min-w-[34px] px-2.5 text-xs font-bold cursor-pointer focus-ring-m3"
+                    [class]="
+                      active
+                        ? 'bg-primary text-on-primary shadow-m3-level1'
+                        : 'bg-surface-lowest text-muted hover:text-main hover:bg-surface-high'
+                    "
+                  >
+                    {{ size }}
+                  </button>
+                }
+
+                @if (!showCustomSizeInput()) {
+                  <button
+                    type="button"
+                    (click)="showCustomSizeInput.set(true)"
+                    class="m3-shape-morph inline-flex items-center gap-0.5 h-7 px-2.5 text-[11px] font-semibold text-on-primary-box bg-primary-box/60 hover:bg-primary-box cursor-pointer focus-ring-m3"
+                  >
+                    <span class="material-symbols-rounded text-[14px]" aria-hidden="true">add</span>
+                    <span>Otra</span>
+                  </button>
+                } @else {
+                  <div class="inline-flex items-center gap-1">
+                    <input
+                      type="text"
+                      [value]="customSizeDraft()"
+                      (input)="customSizeDraft.set($any($event.target).value)"
+                      (keydown.enter)="$event.preventDefault(); addCustomSize(customSizeDraft())"
+                      placeholder="Ej: 34C, Pack x4"
+                      aria-label="Talla personalizada"
+                      class="w-28 h-7 px-2.5 rounded-m3-full bg-surface-lowest border border-primary/50 text-xs text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                    <button
+                      type="button"
+                      [disabled]="!customSizeDraft().trim()"
+                      (click)="addCustomSize(customSizeDraft())"
+                      aria-label="Confirmar talla personalizada"
+                      class="h-7 w-7 rounded-full bg-primary text-on-primary grid place-items-center disabled:opacity-40 cursor-pointer"
+                    >
+                      <span class="material-symbols-rounded text-[15px]" aria-hidden="true">check</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="showCustomSizeInput.set(false); customSizeDraft.set('')"
+                      aria-label="Cancelar talla personalizada"
+                      class="h-7 w-7 rounded-full text-muted hover:bg-surface-low grid place-items-center cursor-pointer"
+                    >
+                      <span class="material-symbols-rounded text-[15px]" aria-hidden="true">close</span>
+                    </button>
+                  </div>
+                }
+              </div>
+
+              <!-- Live Swatch Custom Color Input + Palette -->
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2">
+                  <div class="relative flex-1 min-w-0">
+                    <span
+                      class="w-3.5 h-3.5 rounded-full border border-black/20 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none m3-transition-fast"
+                      [style.background-color]="
+                        customColorDraft().trim()
+                          ? colorSwatch(customColorDraft())
+                          : 'var(--md-sys-color-outline-variant)'
+                      "
+                      aria-hidden="true"
+                    ></span>
+                    <input
+                      type="text"
+                      [value]="customColorDraft()"
+                      (input)="customColorDraft.set($any($event.target).value)"
+                      (keydown.enter)="$event.preventDefault(); addMatrixColor(customColorDraft())"
+                      placeholder="Buscar o agregar color (Musgo, Camel, Old Green)..."
+                      aria-label="Agregar color personalizado"
+                      class="w-full h-8 pl-8 pr-3 rounded-m3-full bg-surface-lowest border border-outline-sub/30 text-xs font-medium text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/45"
+                    />
+                  </div>
+                  <m3-button
+                    variant="tonal"
+                    size="sm"
+                    icon="add"
+                    [disabled]="!customColorDraft().trim()"
+                    (action)="addMatrixColor(customColorDraft())"
+                  >
+                    Agregar
+                  </m3-button>
+                </div>
+
+                <!-- Scrollable Color Strip with Mouse-Wheel Support + Nav Chevrons -->
+                <div class="relative flex items-center gap-1 min-w-0">
+                  @if (canScrollColorsLeft()) {
+                    <button
+                      type="button"
+                      (click)="scrollColorStrip(-1)"
+                      aria-label="Ver colores anteriores"
+                      class="w-6 h-6 rounded-full bg-surface-lowest border border-outline-sub/35 text-main hover:bg-primary-box hover:text-on-primary-box grid place-items-center shrink-0 cursor-pointer shadow-m3-level1 m3-transition-fast"
+                    >
+                      <span class="material-symbols-rounded text-[15px]" aria-hidden="true">chevron_left</span>
+                    </button>
+                  }
+
+                  <div
+                    #colorStrip
+                    (wheel)="onColorStripWheel($event)"
+                    (scroll)="updateColorStripScroll()"
+                    class="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 scroll-smooth"
+                  >
+                    @for (color of filteredSuggestedColors(); track color) {
+                      @let picked = isColorActive(color);
+                      <button
+                        type="button"
+                        (click)="toggleMatrixColor(color)"
+                        [attr.aria-pressed]="picked"
+                        class="m3-shape-morph inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 focus-ring-m3 cursor-pointer"
+                        [class]="
+                          picked
+                            ? 'bg-primary-box text-on-primary-box'
+                            : 'bg-surface-lowest text-muted hover:text-main hover:bg-surface-high'
+                        "
+                      >
+                        <span
+                          class="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                          [style.background-color]="colorSwatch(color)"
+                          aria-hidden="true"
+                        ></span>
+                        <span>{{ color }}</span>
+                      </button>
+                    } @empty {
+                      @if (customColorDraft().trim()) {
+                        <button
+                          type="button"
+                          (click)="addMatrixColor(customColorDraft())"
+                          class="m3-shape-morph inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 bg-primary-box/70 text-on-primary-box hover:bg-primary-box focus-ring-m3 cursor-pointer"
+                        >
+                          <span
+                            class="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                            [style.background-color]="colorSwatch(customColorDraft())"
+                            aria-hidden="true"
+                          ></span>
+                          <span>Crear «{{ customColorDraft().trim() }}»</span>
+                        </button>
+                      }
+                    }
+
+                    @if (customColorDraft().trim() && filteredSuggestedColors().length > 0 && !exactFilteredColorMatch()) {
+                      <button
+                        type="button"
+                        (click)="addMatrixColor(customColorDraft())"
+                        class="m3-shape-morph inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 bg-primary-box/45 text-on-primary-box hover:bg-primary-box border border-dashed border-primary/40 focus-ring-m3 cursor-pointer"
+                      >
+                        <span class="material-symbols-rounded text-[13px]" aria-hidden="true">add</span>
+                        <span>Crear «{{ customColorDraft().trim() }}»</span>
+                      </button>
+                    }
+                  </div>
+
+                  @if (canScrollColorsRight()) {
+                    <button
+                      type="button"
+                      (click)="scrollColorStrip(1)"
+                      aria-label="Ver más colores"
+                      class="w-6 h-6 rounded-full bg-surface-lowest border border-outline-sub/35 text-main hover:bg-primary-box hover:text-on-primary-box grid place-items-center shrink-0 cursor-pointer shadow-m3-level1 m3-transition-fast"
+                    >
+                      <span class="material-symbols-rounded text-[15px]" aria-hidden="true">chevron_right</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Color × Size Matrix Card (Scrollable Rows + Pinned Bottom Subtotal Strip) -->
+            <div class="rounded-m3-xl bg-surface-lowest border border-outline-sub/25 flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div class="px-3.5 py-2 border-b border-outline-sub/25 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold text-main">Matriz de stock</span>
+                  <span class="px-2 py-0.5 rounded-m3-full bg-primary-box/80 text-on-primary-box text-[11px] font-bold tabular-nums">
+                    {{ totalStock() }} uds.
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] text-muted hidden sm:inline">Llenar todo:</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    [value]="bulkStockDraft()"
+                    (input)="bulkStockDraft.set($any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault(); fillAllVariantsStock()"
+                    aria-label="Cantidad masiva para todas las variantes"
+                    class="w-11 h-7 text-center text-xs font-bold tabular-nums rounded-m3-sm bg-surface-low text-main focus:outline-none focus:ring-2 focus:ring-primary/45"
+                  />
+                  <m3-button
+                    variant="tonal"
+                    size="sm"
+                    icon="done_all"
+                    (action)="fillAllVariantsStock()"
+                  >
+                    Aplicar
+                  </m3-button>
+                </div>
+              </div>
+
+              <div class="flex-1 min-h-0 overflow-y-auto overflow-x-auto m3-scrollbar">
+                <table class="w-full text-left border-collapse">
+                  <thead class="sticky top-0 z-10 bg-surface-lowest">
+                    <tr class="border-b border-outline-sub/25 text-[11px] font-bold text-muted">
+                      <th class="sticky left-0 z-20 bg-surface-lowest pl-3.5 pr-2 py-2 min-w-[96px] border-r border-outline-sub/15">Color</th>
+                      @for (size of activeSizes(); track size) {
+                        <th class="px-1 py-2 text-center w-[50px]">{{ size }}</th>
+                      }
+                      <th class="px-2 py-2 text-right w-[44px]">Tot.</th>
+                      <th class="pr-2 py-2 w-8"></th>
+                    </tr>
+                  </thead>
+
+                  <tbody class="divide-y divide-outline-sub/15">
+                    @for (color of activeMatrixColors(); track color) {
+                      <tr class="group hover:bg-surface-low/65 m3-transition-fast">
+                        <td class="sticky left-0 z-10 bg-surface-lowest group-hover:bg-surface-low pl-3.5 pr-2 py-2 border-r border-outline-sub/15 m3-transition-fast">
+                          <div class="flex items-center gap-2">
+                            <span
+                              class="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                              [style.background-color]="colorSwatch(color)"
+                              aria-hidden="true"
+                            ></span>
+                            <span class="text-xs font-display font-bold text-main whitespace-nowrap">
+                              {{ color }}
+                            </span>
+                          </div>
+                        </td>
+
+                        @for (size of activeSizes(); track size) {
+                          @let cellStock = getCellStock(color, size);
+                          <td class="px-1 py-2 text-center">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              [value]="cellStock"
+                              (input)="setCellStock(color, size, $any($event.target).value)"
+                              (focus)="$any($event.target).select()"
+                              [attr.aria-label]="'Stock para ' + color + ' talla ' + size"
+                              class="w-11 h-7 text-center text-xs font-bold tabular-nums rounded-m3-md border m3-transition-fast focus:outline-none focus:ring-2 focus:ring-primary/50"
+                              [class]="
+                                cellStock > 0
+                                  ? 'bg-primary-box/55 border-primary/40 text-main'
+                                  : 'bg-surface-low/80 border-outline-sub/30 text-muted/55'
+                              "
+                            />
+                          </td>
+                        }
+
+                        <td class="px-2 py-2 text-right">
+                          <span class="text-xs font-display font-bold text-main tabular-nums">
+                            {{ rowTotalStock(color) }}
+                          </span>
+                        </td>
+
+                        <td class="matrix-compact-hit pr-1.5 py-2 text-right">
+                          <m3-button
+                            variant="text"
+                            size="sm"
+                            [iconOnly]="true"
+                            icon="close"
+                            [disabled]="activeMatrixColors().length <= 1"
+                            [ariaLabel]="'Quitar color ' + color"
+                            (action)="removeMatrixColor(color)"
+                          />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Pinned Bottom Subtotal & Guidance Strip -->
+              <div class="shrink-0 px-3.5 py-2 bg-surface-low/80 border-t border-outline-sub/25 flex items-center justify-between gap-3 text-[11px] tabular-nums">
+                <span class="text-muted shrink-0">
+                  @if (activeVariantsCount() > 0) {
+                    <strong class="text-main">{{ activeVariantsCount() }}</strong> con stock
+                  } @else {
+                    Celdas en 0 se omiten
+                  }
+                </span>
+                <div class="flex items-center gap-2.5 font-bold overflow-x-auto no-scrollbar min-w-0">
+                  @for (size of activeSizes(); track size) {
+                    <span class="text-muted whitespace-nowrap shrink-0">
+                      {{ size }}: <strong class="text-main">{{ columnTotalStock(size) }}</strong>
+                    </span>
+                  }
+                </div>
+                <span class="text-primary font-bold whitespace-nowrap shrink-0">Total: {{ totalStock() }}</span>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- STEP 3: PRECIOS Y RENTABILIDAD -->
+        @if (activeModalTab() === 'FINANCE') {
+          <div class="flex flex-col gap-3 flex-1">
+            <!-- Primary Price Inputs -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
+              <m3-text-field
+                variant="outlined"
+                type="text"
+                inputMode="decimal"
+                prefix="S/"
+                icon="shopping_bag"
+                label="Costo por unidad *"
+                placeholder="0.00"
+                [value]="costInputText()"
+                (valueChange)="updateCost($event)"
+              />
+
+              <m3-text-field
+                variant="outlined"
+                type="text"
+                inputMode="decimal"
+                prefix="S/"
+                icon="payments"
+                label="Precio de venta *"
+                placeholder="0.00"
+                [errorText]="salePriceError()"
+                [value]="saleInputText()"
+                (valueChange)="updateSale($event)"
+              />
+            </div>
+
+            <!-- Inline Controls Row: Quick Margin Morph Pills + Optional Pack-Cost Morph Toggle -->
+            <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-muted mr-0.5">Margen:</span>
+                @for (pct of quickMarkupPercents; track pct) {
+                  <button
+                    type="button"
+                    [disabled]="costPrice() <= 0"
+                    (click)="applyMarkupPercent(pct)"
+                    class="m3-shape-morph h-7 px-2.5 text-xs font-semibold bg-surface-lowest text-main hover:bg-primary-box hover:text-on-primary-box disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus-ring-m3"
+                  >
+                    +{{ pct }}%
+                  </button>
+                }
+              </div>
+
+              <button
+                type="button"
+                (click)="togglePackCostMode()"
+                [attr.aria-pressed]="packCostMode()"
+                class="m3-shape-morph inline-flex items-center gap-1 h-7 px-3 text-[11px] font-semibold cursor-pointer focus-ring-m3"
+                [class]="
+                  packCostMode()
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-lowest text-muted hover:text-main hover:bg-surface-high'
+                "
+              >
+                <span class="material-symbols-rounded text-[14px]" aria-hidden="true">package_2</span>
+                <span>Compré por paquete</span>
+              </button>
+            </div>
+
+            <!-- Smooth Grid 0fr -> 1fr Pack-to-Unit Cost Morph Accordion (from src/styles/_motion.css) -->
+            <div class="m3-accordion-morph shrink-0" [class.is-open]="packCostMode()">
+              <div class="overflow-hidden">
+                <div class="rounded-m3-xl bg-surface-low px-3.5 py-2.5 flex flex-wrap items-center gap-2.5">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-semibold text-muted">Paquete S/</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      [value]="packTotalCostText()"
+                      (input)="updatePackTotalCost($any($event.target).value)"
+                      placeholder="28.00"
+                      aria-label="Costo total del paquete"
+                      class="w-20 h-7 px-2.5 rounded-m3-md bg-surface-lowest border border-outline-sub/35 text-xs font-bold text-main tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/45"
+                    />
+                  </div>
+
+                  <span class="text-xs font-bold text-muted">÷</span>
+
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-semibold text-muted">Trae</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      [value]="packUnitsText()"
+                      (input)="updatePackUnits($any($event.target).value)"
+                      placeholder="4"
+                      aria-label="Cantidad de unidades vendibles por paquete"
+                      class="w-14 h-7 text-center rounded-m3-md bg-surface-lowest border border-outline-sub/35 text-xs font-bold text-main tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/45"
+                    />
+                    <span class="text-[11px] text-muted">uds. vendibles</span>
+                  </div>
+
+                  @if (calculatedPackUnitCost() > 0) {
+                    <span class="ml-auto text-xs font-display font-bold text-primary tabular-nums">
+                      = S/ {{ calculatedPackUnitCost() | number: '1.2-2' }} c/u
+                    </span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Single Calm M3 Expressive Profitability Surface -->
+            <div class="rounded-m3-xl bg-surface-lowest p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 border border-outline-sub/25">
+              <!-- Top Hero Row -->
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="text-xs font-semibold text-muted">Ganancia neta por unidad</p>
+                  <p
+                    class="mt-0.5 text-3xl font-display font-bold tabular-nums leading-tight"
+                    [class]="profit() > 0 ? 'text-main' : costPrice() > 0 || salePrice() > 0 ? 'text-error' : 'text-muted/65'"
+                  >
+                    {{ profit() >= 0 ? '+ ' : '' }}S/ {{ profit() | number: '1.2-2' }}
+                  </p>
+                </div>
+
+                <div class="flex flex-col items-end gap-1">
+                  @if (profit() > 0) {
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-m3-full bg-success-box/85 text-on-success-box text-xs font-bold tabular-nums">
+                      <span class="material-symbols-rounded text-[15px]" aria-hidden="true">trending_up</span>
+                      <span>{{ margin() }}% margen</span>
+                    </span>
+                    @if (markupOverCost() > 0) {
+                      <span class="text-[11px] text-muted tabular-nums">
+                        +{{ markupOverCost() | number: '1.0-1' }}% sobre costo
+                      </span>
+                    }
+                  } @else if (costPrice() > 0 || salePrice() > 0) {
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-m3-full bg-error-box/85 text-on-error-box text-xs font-bold">
+                      <span class="material-symbols-rounded text-[15px]" aria-hidden="true">warning</span>
+                      <span>Precio debe superar el costo</span>
+                    </span>
+                  } @else {
+                    <span class="px-2.5 py-1 rounded-m3-full bg-surface-low text-muted text-[11px] font-semibold">
+                      Ingresa costo y precio
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <!-- Thin Proportion Bar -->
+              <div class="space-y-1.5">
+                <div class="h-1.5 w-full rounded-full bg-surface-high overflow-hidden flex gap-0.5" aria-hidden="true">
+                  @if (costShareOfPrice() > 0) {
+                    <div
+                      class="h-full rounded-full bg-outline/45 m3-transition-emphasized"
+                      [style.width.%]="costShareOfPrice()"
+                    ></div>
+                  }
+                  @if (profitShareOfPrice() > 0) {
+                    <div
+                      class="h-full rounded-full bg-primary m3-transition-emphasized"
+                      [style.width.%]="profitShareOfPrice()"
+                    ></div>
+                  }
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-muted tabular-nums">
+                  <span>Costo {{ costShareOfPrice() }}%</span>
+                  <span [class]="profit() > 0 ? 'text-primary font-semibold' : ''">
+                    Ganancia {{ profitShareOfPrice() }}%
+                  </span>
+                </div>
+              </div>
+
+              <!-- Plain Typographic Lot Valuation Row -->
+              <div class="grid grid-cols-3 gap-3 pt-3 border-t border-outline-sub/25">
+                <div class="min-w-0">
+                  <p class="text-[11px] text-muted truncate">Inversión ({{ totalStock() }} uds.)</p>
+                  <p class="mt-0.5 text-sm sm:text-base font-display font-bold text-main tabular-nums truncate">
+                    S/ {{ totalCostInvestment() | number: '1.2-2' }}
+                  </p>
+                </div>
+
+                <div class="min-w-0">
+                  <p class="text-[11px] text-muted truncate">Venta potencial</p>
+                  <p class="mt-0.5 text-sm sm:text-base font-display font-bold text-primary tabular-nums truncate">
+                    S/ {{ totalRetailPotential() | number: '1.2-2' }}
+                  </p>
+                </div>
+
+                <div class="min-w-0">
+                  <p class="text-[11px] text-muted truncate">Utilidad lote</p>
+                  <p
+                    class="mt-0.5 text-sm sm:text-base font-display font-bold tabular-nums truncate"
+                    [class]="totalLotProfit() > 0 ? 'text-success' : 'text-muted'"
+                  >
+                    +S/ {{ totalLotProfit() | number: '1.2-2' }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Quiet 1-Line Operational Footnote -->
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted tabular-nums">
+                <span>
+                  @if (taxPercent() > 0) {
+                    IGV {{ taxPercent() }}% incl.: <strong class="text-main">S/ {{ unitIgv() | number: '1.2-2' }}</strong>
+                  } @else {
+                    Exonerado de IGV (0%)
+                  }
+                </span>
+                @if (breakEvenUnits() > 0 && profit() > 0) {
+                  <span>
+                    Recuperas inversión en <strong class="text-main">{{ breakEvenUnits() }} {{ breakEvenUnits() === 1 ? 'prenda' : 'prendas' }}</strong>
+                  </span>
+                }
+              </div>
+            </div>
+
+            <!-- Actionable Validation Banner -->
+            @if (showValidationBanner() && validationIssue(); as issue) {
               <button
                 type="button"
                 (click)="onStepChange(issue.targetStep)"
-                class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-m3-lg bg-warning-box/70 text-on-warning-box text-xs font-semibold m3-transition-fast hover:bg-warning-box cursor-pointer focus-ring-m3"
+                class="w-full shrink-0 flex items-center justify-between gap-2 px-3.5 py-2 rounded-m3-lg bg-warning-box/80 text-on-warning-box text-xs font-semibold m3-transition-fast hover:bg-warning-box cursor-pointer focus-ring-m3"
               >
                 <span class="inline-flex items-center gap-2 min-w-0">
-                  <span class="material-symbols-rounded text-[17px] shrink-0" aria-hidden="true">info</span>
+                  <span class="material-symbols-rounded text-[16px] shrink-0" aria-hidden="true">info</span>
                   <span class="truncate">{{ issue.message }}</span>
                 </span>
                 @if (issue.targetStep !== 'FINANCE') {
@@ -556,12 +971,12 @@
               </button>
             }
           </div>
-        </div>
-      }
+        }
+      </div>
     </div>
   </div>
 
-  <!-- Balanced Wizard Footer Navigation (Left: Cancel/Back, Right: Next/Save) -->
+  <!-- Balanced Wizard Footer Navigation -->
   <div dialog-actions-start>
     <m3-button
       variant="text"
@@ -583,9 +998,10 @@
         variant="filled"
         size="sm"
         icon="arrow_forward"
+        [iconTrailing]="true"
         (action)="onStepChange(activeModalTab() === 'INFO' ? 'VARIANTS' : 'FINANCE')"
       >
-        Siguiente
+        {{ nextStepLabel() }}
       </m3-button>
     } @else {
       <m3-button

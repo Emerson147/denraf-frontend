@@ -15,7 +15,10 @@ import {
   resolveProductStockStatus,
   sortProducts,
 } from './product.rules';
-import { mapProductDtoToDomain } from '../infrastructure/product.mapper';
+import {
+  mapProductDomainToRequest,
+  mapProductDtoToDomain,
+} from '../infrastructure/product.mapper';
 
 describe('product.rules & product.mapper', () => {
   it('sums variant stock over base stock when variants exist', () => {
@@ -134,6 +137,11 @@ describe('product.rules & product.mapper', () => {
     expect(resolveColorSwatch('Sky')).toBe('#7dd3fc');
     expect(resolveColorSwatch('Azul Sky')).toBe('#7dd3fc');
     expect(resolveColorSwatch('Palo Rosa')).toBe('#d49a9a');
+    expect(resolveColorSwatch('Old Green')).toBe('#4f6246');
+    expect(resolveColorSwatch('Cargo Old Green')).toBe('#4f6246');
+    expect(resolveColorSwatch('Musgo')).toBe('#4d7c0f');
+    expect(resolveColorSwatch('Verde Musgo')).toBe('#4d6b38');
+    expect(resolveColorSwatch('Camel')).toBe('#c19a6b');
     expect(resolveColorSwatch('TonoExotico99')).toMatch(/^hsl\(\d+ 42% 52%\)$/);
     expect(resolveColorSwatch('')).toBe('var(--md-sys-color-primary)');
 
@@ -201,5 +209,46 @@ describe('product.rules & product.mapper', () => {
     expect(groups[0].variants.map((v) => v.color)).toEqual(['Blanco', 'Negro']);
     expect(groups[1].totalStock).toBe(2);
     expect(groups[2].totalStock).toBe(3);
+  });
+
+  it('maps backend inactive status to archived and strips placeholder image + empty variant IDs on write', () => {
+    const archived = mapProductDtoToDomain({
+      id: 'p-arch',
+      name: 'Prenda Historica',
+      category: 'Poleras',
+      price: 80,
+      cost: 0,
+      stock: 1,
+      status: 'inactive',
+      variants: [{ id: 'v1', size: 'S', color: 'Negro', stock: 1 }],
+    });
+    expect(archived.status).toBe('archived');
+
+    const payload = mapProductDomainToRequest({
+      ...archived,
+      image: '/images/placeholder-product.svg',
+      variants: [
+        { id: 'v1', size: 'S', color: 'Negro', stock: 1 },
+        { id: undefined as unknown as string, size: 'M', color: 'Blanco', stock: 2 },
+      ],
+    });
+    expect(payload.status).toBe('inactive');
+    expect(payload.image).toBeNull();
+    expect(payload.variants[0].id).toBe('v1');
+    expect('id' in payload.variants[1]).toBe(false);
+
+    // Zero-cost hot-sale product does not artificially inflate averageMarginPercent to 100%
+    const summaryWithHotSale = computeInventorySummary([
+      archived,
+      mapProductDtoToDomain({
+        id: 'p-cost',
+        name: 'Casaca',
+        category: 'Casacas',
+        price: 100,
+        cost: 50,
+        stock: 2,
+      }),
+    ]);
+    expect(summaryWithHotSale.averageMarginPercent).toBe(50);
   });
 });

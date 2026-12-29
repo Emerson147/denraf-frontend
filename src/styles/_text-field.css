@@ -51,21 +51,21 @@
     inset 0 1px 1px color-mix(in srgb, var(--md-sys-color-shadow) 3%, transparent);
 }
 
-/* --- 2. OUTLINED VARIANT (Sleek Structured Boundary) --- */
+/* --- 2. OUTLINED VARIANT (Crisp Elevated Surface + Structured Boundary) --- */
 .m3-text-field-outlined .m3-text-field-container {
-  background-color: transparent;
-  border: 1.5px solid var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid color-mix(in oklch, var(--md-sys-color-outline-variant) 85%, transparent);
 }
 
 /* Hover state on outlined */
 .m3-text-field-outlined:not(.is-disabled) .m3-text-field-container:hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-low) 40%, transparent);
-  border-color: var(--md-sys-color-outline);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border-color: color-mix(in oklch, var(--md-sys-color-outline) 70%, var(--md-sys-color-primary));
 }
 
 /* Focus glow on outlined */
 .m3-text-field-outlined.is-focused .m3-text-field-container {
-  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-lowest) 70%, transparent);
+  background-color: var(--md-sys-color-surface-container-lowest);
   border-color: var(--md-sys-color-primary);
   box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--md-sys-color-primary) 20%, transparent);
 }

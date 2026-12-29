@@ -38,3 +38,56 @@
   --md-sys-shape-extra-extra-large: var(--md-sys-shape-corner-extra-extra-large);
   --md-sys-shape-full: var(--md-sys-shape-corner-full);
 }
+
+/* =========================================================
+   M3 EXPRESSIVE BOUNDED SHAPE MORPHING UTILITY
+   Uses bounded pill radius (16px) instead of 9999px to eliminate
+   the CSS interpolation dead-zone (9999px -> 16px = invisible stall).
+   ========================================================= */
+.m3-shape-morph {
+  border-radius: var(--md-comp-chip-shape-pill, 16px);
+  transition:
+    border-radius var(--md-sys-motion-spring-fast-spatial-duration, 350ms) var(--md-sys-motion-spring-fast-spatial-linear, cubic-bezier(0.42, 1.67, 0.21, 0.9)),
+    background-color var(--md-sys-motion-spring-fast-effects-duration, 150ms) var(--md-sys-motion-spring-fast-effects-curve, cubic-bezier(0.31, 0.94, 0.34, 1)),
+    color var(--md-sys-motion-spring-fast-effects-duration, 150ms) var(--md-sys-motion-spring-fast-effects-curve, cubic-bezier(0.31, 0.94, 0.34, 1)),
+    border-color var(--md-sys-motion-duration-short4, 200ms) var(--md-sys-motion-easing-standard);
+}
+
+@keyframes m3ShapeMorphRelease {
+  0% {
+    border-radius: var(--md-sys-shape-corner-small, 8px);
+  }
+  100% {
+    border-radius: var(--md-sys-shape-corner-medium, 12px);
+  }
+}
+
+.m3-shape-morph[aria-pressed='true'],
+.m3-shape-morph[aria-checked='true'],
+.m3-shape-morph.is-selected {
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  animation: m3ShapeMorphRelease var(--md-sys-motion-spring-fast-spatial-duration, 350ms) var(--md-sys-motion-spring-fast-spatial-linear, cubic-bezier(0.42, 1.67, 0.21, 0.9)) both;
+}
+
+.m3-shape-morph:active:not(:disabled) {
+  border-radius: var(--md-sys-shape-corner-small, 8px);
+  animation: none;
+  transition-duration: 75ms, 150ms, 150ms, 150ms;
+  transition-timing-function:
+    cubic-bezier(0.2, 0, 0, 1),
+    var(--md-sys-motion-spring-fast-effects-curve, cubic-bezier(0.31, 0.94, 0.34, 1)),
+    var(--md-sys-motion-spring-fast-effects-curve, cubic-bezier(0.31, 0.94, 0.34, 1)),
+    var(--md-sys-motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m3-shape-morph {
+    transition-duration: var(--md-sys-motion-duration-short2, 100ms);
+    transition-timing-function: linear;
+  }
+  .m3-shape-morph[aria-pressed='true'],
+  .m3-shape-morph[aria-checked='true'],
+  .m3-shape-morph.is-selected {
+    animation: none;
+  }
+}

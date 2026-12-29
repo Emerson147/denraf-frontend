@@ -98,8 +98,11 @@ describe('ProductosPageComponent (Fase 2B.4 M3 Expressive)', () => {
     forceSync: ReturnType<typeof vi.fn>;
     updateStockAsync: ReturnType<typeof vi.fn>;
     updateProduct: ReturnType<typeof vi.fn>;
+    updateProductAsync: ReturnType<typeof vi.fn>;
+    createProductAsync: ReturnType<typeof vi.fn>;
     addProduct: ReturnType<typeof vi.fn>;
     deleteProduct: ReturnType<typeof vi.fn>;
+    reactivateProduct: ReturnType<typeof vi.fn>;
   };
   let toastMock: {
     success: ReturnType<typeof vi.fn>;
@@ -122,10 +125,19 @@ describe('ProductosPageComponent (Fase 2B.4 M3 Expressive)', () => {
       forceSync: vi.fn().mockResolvedValue(undefined),
       updateStockAsync: vi.fn().mockResolvedValue(true),
       updateProduct: vi.fn().mockReturnValue(true),
+      updateProductAsync: vi.fn().mockResolvedValue(SAMPLE_PRODUCTS[0]),
+      createProductAsync: vi.fn().mockResolvedValue(SAMPLE_PRODUCTS[0]),
       addProduct: vi.fn().mockReturnValue(SAMPLE_PRODUCTS[0]),
       deleteProduct: vi.fn().mockImplementation(async (id: string) => {
         productsSig.update((list) => list.filter((p) => p.id !== id));
         return true;
+      }),
+      reactivateProduct: vi.fn().mockImplementation(async (id: string) => {
+        const target = productsSig().find((p) => p.id === id);
+        if (!target) return null;
+        const restored = { ...target, status: 'active' as const };
+        productsSig.update((list) => list.map((p) => (p.id === id ? restored : p)));
+        return restored;
       }),
     };
 
@@ -250,5 +262,46 @@ describe('ProductosPageComponent (Fase 2B.4 M3 Expressive)', () => {
     expect(comp.isDialogOpen()).toBe(true);
     expect(comp.formInitialStep()).toBe('VARIANTS');
     expect(comp.isDuplicateMode()).toBe(false);
+  });
+
+  it('filters archived products, reactivates them, and audits missing-cost items', async () => {
+    productsSig.set([
+      ...SAMPLE_PRODUCTS,
+      {
+        ...SAMPLE_PRODUCTS[2],
+        id: 'prod-hot',
+        name: 'Polera Bordado',
+        category: 'Poleras',
+        cost: 0,
+        price: 80,
+        stock: 1,
+        status: 'active',
+      },
+      {
+        ...SAMPLE_PRODUCTS[0],
+        id: 'prod-arch',
+        name: 'Casaca Archivada',
+        status: 'archived',
+      },
+    ]);
+
+    const fixture = TestBed.createComponent(ProductosPageComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    // Active summary excludes archived items and flags missing cost
+    expect(comp.summary().totalSkus).toBe(4);
+    expect(comp.missingCostCount()).toBe(1);
+
+    comp.toggleMissingCostFilter(true);
+    expect(comp.filteredProducts().map((p) => p.id)).toEqual(['prod-hot']);
+
+    comp.clearFilters();
+    comp.setCatalogStatusFilter('archived');
+    expect(comp.filteredProducts().map((p) => p.id)).toEqual(['prod-arch']);
+
+    await comp.reactivateProduct(comp.filteredProducts()[0]);
+    expect(productServiceMock.reactivateProduct).toHaveBeenCalledWith('prod-arch');
+    expect(comp.archivedCatalogProducts()).toHaveLength(0);
   });
 });

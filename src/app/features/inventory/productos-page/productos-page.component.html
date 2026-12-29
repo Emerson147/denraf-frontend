@@ -1,201 +1,363 @@
-<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
+<div class="w-full lg:h-full lg:min-h-0 lg:overflow-hidden flex flex-col gap-3 sm:gap-3.5 p-3.5 sm:p-5 lg:px-6 lg:py-4 pb-24 lg:pb-4">
   <!-- Compact M3 Expressive Header -->
-  <app-ui-page-header
-    title="Catálogo de Productos"
-    [subtitle]="headerSubtitle()"
-    materialIcon="inventory_2"
-    [compact]="true"
-  >
-    <app-ui-export-menu type="inventory" [data]="exportData()" />
-
-    <m3-button
-      variant="tonal"
-      size="sm"
-      [iconOnly]="true"
-      icon="refresh"
-      [loading]="productService.isSyncing()"
-      ariaLabel="Sincronizar catálogo con el servidor"
-      (action)="syncCatalog()"
-    />
-
-    <m3-button
-      variant="filled"
-      size="sm"
-      icon="add"
-      [invisible]="isDialogOpen() && formTriggerId() === 'create'"
-      [viewTransitionName]="
-        activeVt() === 'product-form-transform' && !isDialogOpen() && formTriggerId() === 'create'
-          ? 'product-form-transform'
-          : null
-      "
-      (action)="openCreate()"
+  <div class="shrink-0">
+    <app-ui-page-header
+      title="Catálogo de Productos"
+      [subtitle]="headerSubtitle()"
+      materialIcon="inventory_2"
+      [compact]="true"
     >
-      Nuevo SKU
-    </m3-button>
-  </app-ui-page-header>
+      <app-ui-export-menu type="inventory" [data]="exportData()" />
 
-  <!-- 4 Real-Time Inventory KPIs (2x2 Mobile Bento -> 4 Cols Desktop, Borderless Filled) -->
+      <m3-button
+        variant="tonal"
+        size="sm"
+        [iconOnly]="true"
+        icon="refresh"
+        [loading]="productService.isSyncing()"
+        ariaLabel="Sincronizar catálogo con el servidor"
+        (action)="syncCatalog()"
+      />
+
+      @if (canManageProducts()) {
+        <m3-button
+          variant="filled"
+          size="sm"
+          icon="add"
+          [invisible]="isDialogOpen() && formTriggerId() === 'create'"
+          [viewTransitionName]="
+            activeVt() === 'product-form-transform' && !isDialogOpen() && formTriggerId() === 'create'
+              ? 'product-form-transform'
+              : null
+          "
+          (action)="openCreate()"
+        >
+          Nuevo SKU
+        </m3-button>
+      } @else {
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-m3-full bg-surface-high text-muted text-xs font-semibold">
+          <span class="material-symbols-rounded text-[15px]" aria-hidden="true">visibility</span>
+          Solo lectura
+        </span>
+      }
+    </app-ui-page-header>
+  </div>
+
+  <!-- Merchandising Showroom KPI Cards (Asymmetric Role-Driven Cards — Distinct from Ledger Strip) -->
   <section
     aria-label="Indicadores de inventario"
-    class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4"
+    class="shrink-0 grid grid-cols-2 xl:grid-cols-[1.35fr_1.15fr_0.9fr_1fr] gap-2.5 sm:gap-3"
   >
-    <!-- KPI 1: Catálogo Activo -->
-    <m3-card variant="filled" surface="low" padding="sm">
+    <!-- Card 1 (Protagonista): Capital Invertido vs Venta Potencial -->
+    <div class="rounded-m3-xl bg-primary-box/45 border border-primary/15 px-3.5 py-3 sm:px-4 flex flex-col justify-between gap-2 min-w-0">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-muted truncate">
-            Catálogo Activo
-          </p>
-          <p class="mt-1 text-xl sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
-            {{ summary().totalSkus }}
-          </p>
-          <p class="mt-1 text-[11px] text-muted truncate tabular-nums">
-            {{ summary().totalVariants }} variantes · {{ categories().length }} cat.
+          <p class="text-[11px] font-semibold text-on-primary-box/80 truncate">Capital invertido</p>
+          <p class="mt-0.5 text-lg sm:text-2xl font-display font-bold text-main tabular-nums tracking-tight leading-tight truncate">
+            S/ {{ summary().costValue | number: '1.0-0' }}
           </p>
         </div>
-        <div class="w-10 h-10 rounded-m3-lg bg-primary-box/75 text-on-primary-box grid place-items-center shrink-0">
-          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">inventory_2</span>
+        <span class="w-8 h-8 rounded-full bg-primary/15 text-primary grid place-items-center shrink-0" aria-hidden="true">
+          <span class="material-symbols-rounded text-[18px]">account_balance_wallet</span>
+        </span>
+      </div>
+
+      <div class="space-y-1">
+        <div class="h-1.5 w-full rounded-full bg-primary/15 overflow-hidden" aria-hidden="true">
+          <div
+            class="h-full rounded-full bg-primary m3-transition-emphasized"
+            [style.width.%]="costSharePercent()"
+          ></div>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] tabular-nums">
+          <span class="text-muted truncate">Venta pot. S/ {{ summary().retailValue | number: '1.0-0' }}</span>
+          <span class="font-semibold text-primary shrink-0">+S/ {{ summary().projectedProfit | number: '1.0-0' }}</span>
         </div>
       </div>
-    </m3-card>
+    </div>
 
-    <!-- KPI 2: Existencias & Alertas (Interactive Filter) -->
-    <m3-card
-      variant="filled"
-      surface="low"
-      padding="sm"
-      [interactive]="alertTotalCount() > 0"
-      [customClass]="
-        selectedStockStatus() === 'low' || selectedStockStatus() === 'out'
-          ? 'ring-2 ring-error/45'
-          : ''
+    <!-- Card 2 (Interactiva): Pulso de Stock con barra tri-color -->
+    <button
+      type="button"
+      [disabled]="alertTotalCount() === 0"
+      (click)="toggleAlertsFilter()"
+      class="rounded-m3-xl bg-surface-low px-3.5 py-3 sm:px-4 flex flex-col justify-between gap-2 text-left min-w-0 m3-transition-fast focus-ring-m3"
+      [class]="
+        alertTotalCount() > 0
+          ? (selectedStockStatus() === 'low' || selectedStockStatus() === 'out'
+              ? 'ring-2 ring-error/45 bg-error-box/20 cursor-pointer'
+              : 'hover:bg-surface-high/60 cursor-pointer')
+          : 'cursor-default'
       "
-      (action)="toggleAlertsFilter()"
     >
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-muted truncate">
-            Existencias
-          </p>
-          <p class="mt-1 text-xl sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
+          <p class="text-[11px] font-semibold text-muted truncate">Existencias</p>
+          <p class="mt-0.5 text-lg sm:text-2xl font-display font-bold text-main tabular-nums tracking-tight leading-tight">
             {{ summary().totalUnits }}
             <span class="text-xs font-semibold text-muted">uds.</span>
           </p>
-          <p
-            class="mt-1 text-[11px] truncate tabular-nums"
-            [class]="alertTotalCount() > 0 ? 'text-error font-semibold' : 'text-muted'"
-          >
-            @if (alertTotalCount() > 0) {
-              {{ summary().lowCount }} bajos · {{ summary().outCount }} agotados
-            } @else {
-              Sin alertas de quiebre
-            }
-          </p>
         </div>
-        <div
-          class="w-10 h-10 rounded-m3-lg grid place-items-center shrink-0"
+        <span
+          class="w-8 h-8 rounded-full grid place-items-center shrink-0"
           [class]="
             alertTotalCount() > 0
               ? 'bg-error-box/85 text-on-error-box'
               : 'bg-success-box/80 text-on-success-box'
           "
+          aria-hidden="true"
         >
-          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">
+          <span class="material-symbols-rounded text-[18px]">
             {{ alertTotalCount() > 0 ? 'notifications_active' : 'verified' }}
           </span>
-        </div>
+        </span>
       </div>
-    </m3-card>
 
-    <!-- KPI 3: Capital Invertido -->
-    <m3-card variant="filled" surface="low" padding="sm">
+      <div class="space-y-1">
+        <div class="h-1.5 w-full rounded-full bg-surface-high overflow-hidden flex gap-0.5" aria-hidden="true">
+          @if (healthDistribution().healthy > 0) {
+            <span class="h-full bg-success m3-transition-emphasized" [style.width.%]="healthDistribution().healthy"></span>
+          }
+          @if (healthDistribution().low > 0) {
+            <span class="h-full bg-warning m3-transition-emphasized" [style.width.%]="healthDistribution().low"></span>
+          }
+          @if (healthDistribution().out > 0) {
+            <span class="h-full bg-error m3-transition-emphasized" [style.width.%]="healthDistribution().out"></span>
+          }
+        </div>
+        <p
+          class="text-[10px] sm:text-[11px] tabular-nums truncate"
+          [class]="alertTotalCount() > 0 ? 'text-error font-semibold' : 'text-muted'"
+        >
+          @if (alertTotalCount() > 0) {
+            {{ summary().lowCount }} bajos · {{ summary().outCount }} agotados
+          } @else {
+            Catálogo sin quiebres
+          }
+        </p>
+      </div>
+    </button>
+
+    <!-- Card 3: Surtido Activo -->
+    <div class="rounded-m3-xl bg-surface-low px-3.5 py-3 sm:px-4 flex flex-col justify-between gap-2 min-w-0">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-muted truncate">
-            Capital Invertido
-          </p>
-          <p class="mt-1 text-xl sm:text-2xl font-display font-bold text-main tabular-nums leading-tight truncate">
-            S/ {{ summary().costValue | number: '1.0-0' }}
-          </p>
-          <p class="mt-1 text-[11px] text-muted truncate tabular-nums">
-            Venta pot. S/ {{ summary().retailValue | number: '1.0-0' }}
+          <p class="text-[11px] font-semibold text-muted truncate">Surtido activo</p>
+          <p class="mt-0.5 text-lg sm:text-2xl font-display font-bold text-main tabular-nums tracking-tight leading-tight">
+            {{ summary().totalSkus }}
+            <span class="text-xs font-semibold text-muted">SKUs</span>
           </p>
         </div>
-        <div class="w-10 h-10 rounded-m3-lg bg-sec-box/80 text-on-sec-box grid place-items-center shrink-0">
-          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">account_balance_wallet</span>
-        </div>
+        <span class="w-8 h-8 rounded-full bg-sec-box/80 text-on-sec-box grid place-items-center shrink-0" aria-hidden="true">
+          <span class="material-symbols-rounded text-[18px]">checkroom</span>
+        </span>
       </div>
-    </m3-card>
 
-    <!-- KPI 4: Margen Promedio -->
-    <m3-card variant="filled" surface="low" padding="sm">
+      <p class="text-[10px] sm:text-[11px] text-muted tabular-nums truncate">
+        {{ summary().totalVariants }} variantes · {{ activeCategoriesCount() }} cat.
+      </p>
+    </div>
+
+    <!-- Card 4: Rentabilidad Real & Auditoría de Costo -->
+    <div class="rounded-m3-xl bg-surface-low px-3.5 py-3 sm:px-4 flex flex-col justify-between gap-2 min-w-0">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-muted truncate">
-            Margen Promedio
-          </p>
-          <p class="mt-1 text-xl sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
+          <p class="text-[11px] font-semibold text-muted truncate">Margen real</p>
+          <p class="mt-0.5 text-lg sm:text-2xl font-display font-bold text-main tabular-nums tracking-tight leading-tight">
             {{ summary().averageMarginPercent | number: '1.1-1' }}%
           </p>
-          <p class="mt-1 text-[11px] text-muted truncate tabular-nums">
-            Gan. proy. S/ {{ summary().projectedProfit | number: '1.0-0' }}
-          </p>
         </div>
-        <div class="w-10 h-10 rounded-m3-lg bg-tertiary-box/80 text-on-tertiary-box grid place-items-center shrink-0">
-          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">trending_up</span>
-        </div>
+        <span class="w-8 h-8 rounded-full bg-tertiary-box/80 text-on-tertiary-box grid place-items-center shrink-0" aria-hidden="true">
+          <span class="material-symbols-rounded text-[18px]">trending_up</span>
+        </span>
       </div>
-    </m3-card>
+
+      <div class="flex items-center justify-between gap-1.5 min-w-0">
+        @if (missingCostCount() > 0) {
+          <button
+            type="button"
+            (click)="toggleMissingCostFilter()"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-m3-full text-[10px] sm:text-[11px] font-bold cursor-pointer m3-transition-fast truncate"
+            [class]="
+              onlyMissingCost()
+                ? 'bg-warning-box text-on-warning-box ring-1 ring-on-warning-box/25'
+                : 'bg-warning-box/75 text-on-warning-box hover:bg-warning-box'
+            "
+          >
+            <span class="material-symbols-rounded text-[13px] shrink-0" aria-hidden="true">edit</span>
+            <span class="truncate">{{ missingCostCount() }} sin costo</span>
+          </button>
+        } @else {
+          <p class="text-[10px] sm:text-[11px] text-muted truncate">Sobre costo registrado</p>
+        }
+      </div>
+    </div>
   </section>
 
-  <!-- Main Catalog Canvas -->
-  <m3-card variant="filled" surface="low" padding="none" customClass="overflow-hidden">
-    <!-- Filter & Search Toolbar -->
-    <div class="p-3.5 sm:p-4 space-y-3 border-b border-outline-sub/35">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <!-- Search Pill [F2] -->
-        <div class="relative flex-1 max-w-md">
-          <span
-            class="material-symbols-rounded text-[19px] text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            aria-hidden="true"
-          >
-            search
-          </span>
-          <input
-            #searchInput
-            type="search"
-            [value]="searchQuery()"
-            (input)="onSearchChange($any($event.target).value)"
-            placeholder="Buscar prenda, categoría, marca o SKU [F2]..."
-            aria-label="Buscar productos en el catálogo"
-            class="w-full h-10 pl-10 pr-9 rounded-m3-full bg-surface-lowest text-sm text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/45 m3-transition-fast"
-          />
-          @if (searchQuery()) {
+  <!-- Main Viewport-Locked Catalog Canvas -->
+  <m3-card
+    variant="filled"
+    surface="low"
+    shape="xl"
+    padding="none"
+    customClass="flex-1 min-h-0 flex flex-col overflow-visible"
+  >
+    <!-- Streamlined Filter & Search Toolbar (Search + Single Glider + M3 Filters Popover) -->
+    <div class="relative z-30 p-3 sm:px-4 sm:py-2.5 border-b border-outline-sub/30 rounded-t-m3-xl shrink-0 space-y-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Search Pill [F2] + Mobile Filters Trigger -->
+        <div class="flex items-center gap-2 w-full sm:flex-1 sm:min-w-[210px] sm:max-w-sm">
+          <div class="relative flex-1 min-w-0 group">
+            <span
+              class="material-symbols-rounded text-[18px] text-muted group-focus-within:text-primary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none m3-transition-fast"
+              aria-hidden="true"
+            >
+              search
+            </span>
+            <input
+              #searchInput
+              type="search"
+              [value]="searchQuery()"
+              (input)="onSearchChange($any($event.target).value)"
+              placeholder="Buscar prenda, categoría, marca o SKU [F2]..."
+              aria-label="Buscar productos en el catálogo"
+              class="w-full h-9 pl-9 pr-8 rounded-m3-full bg-surface-lowest hover:bg-surface-high/60 focus:bg-surface-lowest text-xs sm:text-sm text-main placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/40 m3-transition-fast"
+            />
+            @if (searchQuery()) {
+              <button
+                type="button"
+                (click)="onSearchChange('')"
+                aria-label="Limpiar búsqueda"
+                class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high m3-transition-fast cursor-pointer focus-ring-m3"
+              >
+                <span class="material-symbols-rounded text-[16px]" aria-hidden="true">close</span>
+              </button>
+            }
+          </div>
+
+          <!-- Mobile Filters Trigger -->
+          <div class="sm:hidden shrink-0">
             <button
               type="button"
-              (click)="onSearchChange('')"
-              aria-label="Limpiar búsqueda"
-              class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-high m3-transition-fast cursor-pointer focus-ring-m3"
+              data-products-filters-trigger
+              (click)="toggleFiltersPopover('mobile')"
+              [attr.aria-expanded]="filtersPopoverOpen()"
+              aria-haspopup="dialog"
+              [class.invisible]="filtersPopoverOpen() && filtersTriggerSource() === 'mobile'"
+              [style.view-transition-name]="
+                activeVt() === 'products-filters-transform' &&
+                !filtersPopoverOpen() &&
+                filtersTriggerSource() === 'mobile'
+                  ? 'products-filters-transform'
+                  : null
+              "
+              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+              [class]="
+                secondaryFilterCount() > 0 || filtersPopoverOpen()
+                  ? 'bg-primary-box text-on-primary-box'
+                  : 'bg-surface-lowest text-main border border-outline-sub/40 hover:bg-surface-high'
+              "
             >
-              <span class="material-symbols-rounded text-[16px]" aria-hidden="true">close</span>
+              <span class="material-symbols-rounded text-[17px]" aria-hidden="true">tune</span>
+              <span>Filtros</span>
+              @if (secondaryFilterCount() > 0) {
+                <span class="h-4 min-w-4 px-1 rounded-full bg-primary text-on-primary text-[10px] font-bold grid place-items-center tabular-nums">
+                  {{ secondaryFilterCount() }}
+                </span>
+              }
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Stock Health Glider Pill (With Semantic Icons) -->
+        <div
+          role="radiogroup"
+          aria-label="Filtrar por estado de stock"
+          class="relative order-3 xl:order-2 w-full xl:w-auto xl:min-w-[424px] grid grid-cols-4 p-0.5 rounded-m3-full bg-surface-lowest border border-outline-sub/35 shrink-0"
+        >
+          <span
+            class="prod-glider"
+            [style.transform]="'translateX(' + stockStatusIndex() * 100 + '%)'"
+            aria-hidden="true"
+          ></span>
+          @for (opt of stockStatusOptions; track opt.id) {
+            @let active = selectedStockStatus() === opt.id;
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="active"
+              (click)="applyStockStatus(opt.id)"
+              class="relative z-10 inline-flex items-center justify-center gap-1 h-7 px-1.5 sm:px-2.5 rounded-m3-full text-[11px] font-semibold cursor-pointer transition-colors duration-200 focus-ring-m3 min-w-0"
+              [class]="active ? 'text-on-primary-box' : 'text-muted hover:text-main'"
+            >
+              <span
+                class="hidden sm:inline material-symbols-rounded text-[14px] shrink-0"
+                [class]="
+                  !active && opt.id === 'low'
+                    ? 'text-warning'
+                    : !active && opt.id === 'out'
+                      ? 'text-error'
+                      : !active && opt.id === 'healthy'
+                        ? 'text-success'
+                        : ''
+                "
+                aria-hidden="true"
+              >
+                {{ opt.icon }}
+              </span>
+              <span class="hidden sm:inline truncate">{{ opt.label }}</span>
+              <span class="sm:hidden truncate">{{ opt.shortLabel }}</span>
+              <span class="text-[10px] opacity-75 tabular-nums shrink-0">{{ stockStatusCount(opt.id) }}</span>
             </button>
           }
         </div>
 
-        <div class="flex items-center justify-between sm:justify-end gap-2">
+        <!-- Desktop Filters Trigger + View Switcher + Anchored Popover -->
+        <div #filtersAnchor class="order-2 xl:order-3 w-full sm:w-auto sm:relative sm:ml-auto flex items-center justify-end gap-2">
+          <button
+            type="button"
+            (click)="toggleFiltersPopover('desktop')"
+            [attr.aria-expanded]="filtersPopoverOpen()"
+            aria-haspopup="dialog"
+            [class.invisible]="filtersPopoverOpen() && filtersTriggerSource() === 'desktop'"
+            [style.view-transition-name]="
+              activeVt() === 'products-filters-transform' &&
+              !filtersPopoverOpen() &&
+              filtersTriggerSource() === 'desktop'
+                ? 'products-filters-transform'
+                : null
+            "
+            class="hidden sm:inline-flex items-center gap-1.5 h-8 px-3.5 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+            [class]="
+              secondaryFilterCount() > 0 || filtersPopoverOpen()
+                ? 'bg-primary-box text-on-primary-box'
+                : 'bg-surface-lowest text-main border border-outline-sub/40 hover:bg-surface-high'
+            "
+          >
+            <span class="material-symbols-rounded text-[16px]" aria-hidden="true">tune</span>
+            <span>Filtros</span>
+            @if (secondaryFilterCount() > 0) {
+              <span class="h-4 min-w-4 px-1 rounded-full bg-primary text-on-primary text-[10px] font-bold grid place-items-center tabular-nums">
+                {{ secondaryFilterCount() }}
+              </span>
+            }
+          </button>
+
           @if (hasActiveFilters()) {
-            <m3-button
-              variant="text"
-              size="sm"
-              icon="filter_alt_off"
-              (action)="clearFilters()"
-            >
-              Limpiar
-            </m3-button>
+            <div class="hidden sm:block shrink-0">
+              <m3-button
+                variant="text"
+                size="sm"
+                icon="filter_alt_off"
+                (action)="clearFilters()"
+              >
+                Limpiar
+              </m3-button>
+            </div>
           }
 
           <!-- Desktop List / Portrait Grid Switcher -->
-          <div class="hidden sm:inline-block">
+          <div class="hidden sm:inline-block shrink-0">
             <m3-button-group
               variant="connected"
               size="sm"
@@ -205,657 +367,953 @@
               (selectionChange)="onViewModeSelection($event)"
             />
           </div>
+
+          <!-- Anchored M3 Expressive Filters Popover (Container Transform Expand) -->
+          @if (filtersPopoverOpen()) {
+            <div
+              role="dialog"
+              aria-label="Filtros avanzados del catálogo"
+              [style.view-transition-name]="
+                activeVt() === 'products-filters-transform' ? 'products-filters-transform' : null
+              "
+              class="absolute left-0 right-0 sm:left-auto sm:right-0 top-[calc(100%+8px)] z-50 sm:w-[356px] rounded-m3-xl bg-surface-high border border-outline-sub/55 shadow-xl p-4 space-y-4"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-rounded text-[18px] text-primary" aria-hidden="true">tune</span>
+                  <h3 class="text-xs font-display font-bold text-main">Filtrar catálogo</h3>
+                </div>
+                <button
+                  type="button"
+                  (click)="closeFiltersPopover()"
+                  aria-label="Cerrar filtros"
+                  class="h-7 w-7 rounded-full grid place-items-center text-muted hover:text-main hover:bg-surface-low cursor-pointer m3-transition-fast"
+                >
+                  <span class="material-symbols-rounded text-[17px]" aria-hidden="true">close</span>
+                </button>
+              </div>
+
+              <!-- Facet 1: Categoría -->
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold text-muted">Categoría</p>
+                <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Filtrar por categoría">
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="selectedCategory() === null"
+                    (click)="applyCategory(null)"
+                    class="inline-flex items-center gap-1 h-7 px-3 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                    [class]="
+                      selectedCategory() === null
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface-lowest text-main hover:bg-surface-low'
+                    "
+                  >
+                    Todas
+                  </button>
+                  @for (cat of categories(); track cat) {
+                    @let active = selectedCategory() === cat;
+                    <button
+                      type="button"
+                      role="radio"
+                      [attr.aria-checked]="active"
+                      (click)="applyCategory(cat)"
+                      class="inline-flex items-center gap-1 h-7 px-3 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                      [class]="
+                        active
+                          ? 'bg-primary text-on-primary'
+                          : 'bg-surface-lowest text-main hover:bg-surface-low'
+                      "
+                    >
+                      <span>{{ cat }}</span>
+                      <span class="text-[10px] opacity-80 tabular-nums">{{ countProductsByCategory(cat) }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <!-- Facet 2: Estado del catálogo (Activas / Archivadas) -->
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold text-muted">Estado del catálogo</p>
+                <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Estado del catálogo">
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="catalogStatusFilter() === 'active'"
+                    (click)="setCatalogStatusFilter('active')"
+                    class="inline-flex items-center gap-1 h-7 px-3 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                    [class]="
+                      catalogStatusFilter() === 'active'
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface-lowest text-main hover:bg-surface-low'
+                    "
+                  >
+                    <span>Activas</span>
+                    <span class="text-[10px] opacity-80 tabular-nums">{{ activeCatalogProducts().length }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="catalogStatusFilter() === 'archived'"
+                    (click)="setCatalogStatusFilter('archived')"
+                    class="inline-flex items-center gap-1 h-7 px-3 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                    [class]="
+                      catalogStatusFilter() === 'archived'
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface-lowest text-main hover:bg-surface-low'
+                    "
+                  >
+                    <span>Archivadas</span>
+                    <span class="text-[10px] opacity-80 tabular-nums">{{ archivedCatalogProducts().length }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Facet 3: Auditoría de costo (Venta en caliente) -->
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold text-muted">Auditoría de costo</p>
+                <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Filtrar por costo registrado">
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="!onlyMissingCost()"
+                    (click)="toggleMissingCostFilter(false)"
+                    class="inline-flex items-center gap-1 h-7 px-3 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                    [class]="
+                      !onlyMissingCost()
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface-lowest text-main hover:bg-surface-low'
+                    "
+                  >
+                    Todas
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="onlyMissingCost()"
+                    (click)="toggleMissingCostFilter(true)"
+                    class="inline-flex items-center gap-1 h-7 px-3 rounded-m3-full text-xs font-semibold cursor-pointer m3-transition-fast focus-ring-m3"
+                    [class]="
+                      onlyMissingCost()
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface-lowest text-main hover:bg-surface-low'
+                    "
+                  >
+                    <span>Solo sin costo</span>
+                    <span class="text-[10px] opacity-80 tabular-nums">{{ missingCostCount() }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pt-2.5 border-t border-outline-sub/35 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  [disabled]="secondaryFilterCount() === 0"
+                  (click)="resetSecondaryFilters()"
+                  class="text-xs font-semibold text-primary disabled:text-muted/50 disabled:cursor-not-allowed cursor-pointer hover:underline"
+                >
+                  Restablecer
+                </button>
+                <m3-button variant="filled" size="sm" (action)="closeFiltersPopover()">
+                  Listo
+                </m3-button>
+              </div>
+            </div>
+          }
         </div>
       </div>
 
-      <!-- Stock Health Chips + Dynamic Category Chips -->
-      <div class="flex flex-wrap items-center gap-1.5">
-        @for (opt of stockStatusOptions; track opt.id) {
-          <m3-chip
-            type="filter"
-            [icon]="opt.icon"
-            [selected]="selectedStockStatus() === opt.id"
-            [count]="stockStatusCount(opt.id)"
-            (action)="applyStockStatus(opt.id)"
-          >
-            {{ opt.label }}
-          </m3-chip>
-        }
-
-        @if (categories().length > 0) {
-          <span class="hidden sm:inline-block h-5 w-px bg-outline-sub/50 mx-1" aria-hidden="true"></span>
-
-          <m3-chip
-            type="filter"
-            icon="apps"
-            [selected]="selectedCategory() === null"
-            (action)="applyCategory(null)"
-          >
-            Todas las categorías
-          </m3-chip>
-
-          @for (cat of categories(); track cat) {
-            <m3-chip
-              type="filter"
-              [icon]="getCategoryIcon(cat)"
-              [selected]="selectedCategory() === cat"
-              [count]="countProductsByCategory(cat)"
-              (action)="applyCategory(cat)"
+      <!-- Removable Active Secondary Filter Pills -->
+      @if (secondaryFilterCount() > 0) {
+        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+          @if (selectedCategory(); as activeCat) {
+            <button
+              type="button"
+              (click)="applyCategory(null)"
+              class="inline-flex items-center gap-1 h-6 pl-2.5 pr-1.5 rounded-m3-full bg-primary-box/70 text-on-primary-box text-[11px] font-semibold cursor-pointer hover:bg-primary-box m3-transition-fast"
             >
-              {{ cat }}
-            </m3-chip>
+              <span>Categoría: {{ activeCat }}</span>
+              <span class="material-symbols-rounded text-[14px]" aria-hidden="true">close</span>
+            </button>
           }
-        }
-      </div>
+
+          @if (catalogStatusFilter() === 'archived') {
+            <button
+              type="button"
+              (click)="setCatalogStatusFilter('active')"
+              class="inline-flex items-center gap-1 h-6 pl-2.5 pr-1.5 rounded-m3-full bg-sec-box text-on-sec-box text-[11px] font-semibold cursor-pointer hover:opacity-90 m3-transition-fast"
+            >
+              <span>Viendo archivadas</span>
+              <span class="material-symbols-rounded text-[14px]" aria-hidden="true">close</span>
+            </button>
+          }
+
+          @if (onlyMissingCost()) {
+            <button
+              type="button"
+              (click)="toggleMissingCostFilter(false)"
+              class="inline-flex items-center gap-1 h-6 pl-2.5 pr-1.5 rounded-m3-full bg-warning-box/85 text-on-warning-box text-[11px] font-semibold cursor-pointer hover:bg-warning-box m3-transition-fast"
+            >
+              <span>Solo sin costo</span>
+              <span class="material-symbols-rounded text-[14px]" aria-hidden="true">close</span>
+            </button>
+          }
+
+          <button
+            type="button"
+            (click)="clearFilters()"
+            class="sm:hidden text-[11px] font-semibold text-primary ml-1 cursor-pointer"
+          >
+            Limpiar todo
+          </button>
+        </div>
+      }
     </div>
 
-    <!-- Loading Skeleton State -->
+    <!-- Loading / Empty / Content Stage -->
     @if (productService.isLoading() && products().length === 0) {
-      <div class="py-16 grid place-items-center gap-3" role="status" aria-live="polite">
+      <div class="flex-1 py-16 grid place-items-center gap-3" role="status" aria-live="polite">
         <m3-loading-indicator size="md" ariaLabel="Cargando catálogo de productos" />
         <p class="text-xs font-semibold text-muted">Cargando inventario...</p>
       </div>
     } @else if (paginatedProducts().length === 0) {
-      <app-ui-empty-state
-        icon="inventory_2"
-        [title]="hasActiveFilters() ? 'Sin resultados con estos filtros' : 'Tu catálogo está vacío'"
-        [description]="
-          hasActiveFilters()
-            ? 'Prueba cambiando el estado de stock, la categoría o el término de búsqueda.'
-            : 'Registra tu primera prenda con tallas, colores y precios para vender desde el POS.'
-        "
-        [actionLabel]="hasActiveFilters() ? 'Limpiar filtros' : 'Crear primera prenda'"
-        [actionIcon]="hasActiveFilters() ? 'filter_alt_off' : 'add'"
-        (actionClick)="hasActiveFilters() ? clearFilters() : openCreate()"
-      />
+      <div class="flex-1 grid place-items-center py-8">
+        <app-ui-empty-state
+          [icon]="catalogStatusFilter() === 'archived' ? 'inventory' : 'inventory_2'"
+          [title]="
+            catalogStatusFilter() === 'archived'
+              ? 'No hay prendas archivadas'
+              : hasActiveFilters()
+                ? 'Sin resultados con estos filtros'
+                : 'Tu catálogo está vacío'
+          "
+          [description]="
+            catalogStatusFilter() === 'archived'
+              ? 'Las prendas archivadas con ventas registradas aparecerán aquí para consultarlas o reactivarlas.'
+              : hasActiveFilters()
+                ? 'Prueba cambiando el estado de stock, la categoría o el término de búsqueda.'
+                : 'Registra tu primera prenda con tallas, colores y precios para vender desde el POS.'
+          "
+          [actionLabel]="
+            hasActiveFilters()
+              ? 'Limpiar filtros'
+              : canManageProducts()
+                ? 'Crear primera prenda'
+                : ''
+          "
+          [actionIcon]="hasActiveFilters() ? 'filter_alt_off' : 'add'"
+          (actionClick)="hasActiveFilters() ? clearFilters() : openCreate()"
+        />
+      </div>
     } @else {
-      <div [style.view-transition-name]="isSwitchingViewMode() ? 'catalog-view-stage' : null">
-      <!-- DESKTOP SORTABLE TABLE (viewMode === 'list') -->
-      @if (viewMode() === 'list') {
-        <div class="hidden sm:block overflow-x-auto m3-scrollbar">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-outline-sub/40 text-[11px] font-bold uppercase tracking-wider text-muted">
-                <th class="pl-4 pr-2 py-3.5 w-12 text-center">
-                  <m3-checkbox
-                    [checked]="isAllVisibleSelected()"
-                    [indeterminate]="isSomeVisibleSelected()"
-                    ariaLabel="Seleccionar todos los productos visibles"
-                    (changed)="toggleAllSelection()"
+      <div
+        class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden m3-scrollbar"
+        [style.view-transition-name]="isSwitchingViewMode() ? 'catalog-view-stage' : null"
+      >
+        <!-- DESKTOP SORTABLE TABLE (viewMode === 'list') -->
+        @if (viewMode() === 'list') {
+          <div class="hidden sm:block overflow-x-auto m3-scrollbar">
+            <table class="w-full text-left border-collapse">
+              <thead class="sticky top-0 z-10 bg-surface-low">
+                <tr class="border-b border-outline-sub/40 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  @if (canManageProducts() && catalogStatusFilter() === 'active') {
+                    <th class="pl-4 pr-2 py-3 w-12 text-center">
+                      <m3-checkbox
+                        [checked]="isAllVisibleSelected()"
+                        [indeterminate]="isSomeVisibleSelected()"
+                        ariaLabel="Seleccionar todos los productos visibles"
+                        (changed)="toggleAllSelection()"
+                      />
+                    </th>
+                  }
+
+                  <th class="px-3.5 py-3" [attr.aria-sort]="ariaSort('name')">
+                    <button
+                      type="button"
+                      (click)="toggleSort('name')"
+                      class="inline-flex items-center gap-1 hover:text-main m3-transition-fast focus-ring-m3 rounded-m3-sm cursor-pointer uppercase"
+                    >
+                      <span>Producto</span>
+                      <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
+                        {{ sortIcon('name') }}
+                      </span>
+                    </button>
+                  </th>
+
+                  <th class="px-3 py-3" [attr.aria-sort]="ariaSort('stock')">
+                    <button
+                      type="button"
+                      (click)="toggleSort('stock')"
+                      class="inline-flex items-center gap-1 hover:text-main m3-transition-fast focus-ring-m3 rounded-m3-sm cursor-pointer uppercase"
+                    >
+                      <span>Stock</span>
+                      <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
+                        {{ sortIcon('stock') }}
+                      </span>
+                    </button>
+                  </th>
+
+                  <th class="px-3 py-3 text-right" [attr.aria-sort]="ariaSort('price')">
+                    <button
+                      type="button"
+                      (click)="toggleSort('price')"
+                      class="inline-flex items-center justify-end gap-1 ml-auto hover:text-main m3-transition-fast focus-ring-m3 rounded-m3-sm cursor-pointer uppercase"
+                    >
+                      <span>Precio / Margen</span>
+                      <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
+                        {{ sortIcon('price') }}
+                      </span>
+                    </button>
+                  </th>
+
+                  <th
+                    class="px-3 py-3 text-right hidden lg:table-cell"
+                    [attr.aria-sort]="ariaSort('value')"
+                  >
+                    <button
+                      type="button"
+                      (click)="toggleSort('value')"
+                      class="inline-flex items-center justify-end gap-1 ml-auto hover:text-main m3-transition-fast focus-ring-m3 rounded-m3-sm cursor-pointer uppercase"
+                    >
+                      <span>Valor Costo</span>
+                      <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
+                        {{ sortIcon('value') }}
+                      </span>
+                    </button>
+                  </th>
+
+                  @if (canManageProducts()) {
+                    <th class="pl-3 pr-5 py-3 text-right">Acciones</th>
+                  }
+                </tr>
+              </thead>
+
+              <tbody class="divide-y divide-outline-sub/25">
+                @for (product of paginatedProducts(); track product.id) {
+                  @let status = productStockStatus(product);
+                  @let marginPct = productMargin(product);
+                  @let missingCost = isMissingCost(product);
+                  @let isExpanded = expandedTableProductId() === product.id;
+                  @let isChecked = selectedProducts().includes(product.id);
+                  @let isArchived = product.status === 'archived';
+
+                  <tr
+                    tabindex="0"
+                    (keydown)="onRowKeydown($event, product)"
+                    class="group m3-transition-fast focus-visible:outline-none focus-visible:bg-primary-box/20"
+                    [class]="isChecked ? 'bg-primary-box/15' : 'hover:bg-surface-high/45'"
+                  >
+                    <!-- Checkbox (ADMIN active catalog only) -->
+                    @if (canManageProducts() && catalogStatusFilter() === 'active') {
+                      <td class="pl-4 pr-2 py-2.5 text-center" (click)="$event.stopPropagation()">
+                        <m3-checkbox
+                          [checked]="isChecked"
+                          [ariaLabel]="'Seleccionar ' + product.name"
+                          (changed)="toggleSelection(product.id)"
+                        />
+                      </td>
+                    }
+
+                    <!-- Product Info with 4:5 Portrait Thumbnail or Clean Boutique Fallback -->
+                    <td class="px-3.5 py-2.5">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <button
+                          type="button"
+                          [disabled]="!canManageProducts()"
+                          (click)="openEdit(product.id)"
+                          class="w-11 h-14 rounded-m3-md bg-surface-high overflow-hidden shrink-0 focus-ring-m3 border border-outline-sub/30"
+                          [class]="canManageProducts() ? 'cursor-pointer' : 'cursor-default'"
+                          [attr.aria-label]="'Editar ' + product.name"
+                        >
+                          @if (hasValidImage(product)) {
+                            <img
+                              [src]="product.image"
+                              appImageFallback
+                              [alt]="product.name"
+                              [style.view-transition-name]="productThumbVtName(product.id, 'list')"
+                              class="vt-prod-thumb w-full h-full object-cover object-top group-hover:scale-105 m3-transition-emphasized"
+                            />
+                          } @else {
+                            <div
+                              [style.view-transition-name]="productThumbVtName(product.id, 'list')"
+                              class="w-full h-full bg-primary-box/35 grid place-items-center"
+                            >
+                              <span class="material-symbols-rounded text-[20px] text-primary/70" aria-hidden="true">
+                                checkroom
+                              </span>
+                            </div>
+                          }
+                        </button>
+
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <button
+                              type="button"
+                              [disabled]="!canManageProducts()"
+                              (click)="openEdit(product.id)"
+                              class="text-left text-sm font-display font-bold text-main m3-transition-fast truncate block max-w-[260px] lg:max-w-[340px] focus-ring-m3 rounded-m3-sm"
+                              [class]="canManageProducts() ? 'hover:text-primary cursor-pointer' : 'cursor-default'"
+                            >
+                              {{ product.name }}
+                            </button>
+                            @if (isArchived) {
+                              <span class="px-2 py-0.5 rounded-m3-full bg-sec-box text-on-sec-box text-[10px] font-bold shrink-0">
+                                Archivada
+                              </span>
+                            }
+                          </div>
+                          <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+                            <span class="font-semibold text-main/75">{{ product.category }}</span>
+                            <span>·</span>
+                            <span>{{ product.brand || 'DENRAF' }}</span>
+                            @if (product.barcode) {
+                              <span class="hidden xl:inline">·</span>
+                              <span class="hidden xl:inline font-mono text-[10px]">{{ product.barcode }}</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+
+                    <!-- Stock Status & Expandable Variant Trigger -->
+                    <td class="px-3 py-2.5">
+                      <div class="flex flex-col items-start gap-1">
+                        <span
+                          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-m3-full text-xs font-bold tabular-nums"
+                          [class]="
+                            status === 'out'
+                              ? 'bg-error-box/85 text-on-error-box'
+                              : status === 'low'
+                                ? 'bg-warning-box/85 text-on-warning-box'
+                                : 'bg-success-box/80 text-on-success-box'
+                          "
+                        >
+                          <span class="material-symbols-rounded text-[14px]" aria-hidden="true">
+                            {{
+                              status === 'out'
+                                ? 'block'
+                                : status === 'low'
+                                  ? 'warning'
+                                  : 'check_circle'
+                            }}
+                          </span>
+                          {{ product.stock }} uds.
+                        </span>
+
+                        @if (product.variants && product.variants.length > 0) {
+                          <button
+                            type="button"
+                            (click)="toggleTableRow(product.id)"
+                            [attr.aria-expanded]="isExpanded"
+                            class="inline-flex items-center gap-1 text-[11px] font-semibold text-muted hover:text-primary m3-transition-fast cursor-pointer focus-ring-m3 rounded-m3-sm px-1 -ml-1"
+                          >
+                            <span>
+                              {{ product.variants.length }}
+                              {{ product.variants.length === 1 ? 'variante' : 'variantes' }}
+                            </span>
+                            <span
+                              class="material-symbols-rounded text-[15px] m3-transition-fast"
+                              [class.rotate-180]="isExpanded"
+                              aria-hidden="true"
+                            >
+                              expand_more
+                            </span>
+                          </button>
+                        }
+                      </div>
+                    </td>
+
+                    <!-- Price & Margin (Flags missing cost instead of fake 100%) -->
+                    <td class="px-3 py-2.5 text-right">
+                      <div class="flex flex-col items-end gap-0.5">
+                        <span class="text-sm font-display font-bold text-main tabular-nums">
+                          S/ {{ product.price | number: '1.2-2' }}
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                          @if (missingCost) {
+                            @if (canManageProducts()) {
+                              <button
+                                type="button"
+                                (click)="openEdit(product.id, 'table:' + product.id, 'FINANCE')"
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-m3-sm bg-warning-box/85 text-on-warning-box text-[10px] font-bold hover:bg-warning-box cursor-pointer m3-transition-fast"
+                              >
+                                <span class="material-symbols-rounded text-[12px]" aria-hidden="true">edit</span>
+                                Sin costo
+                              </button>
+                            } @else {
+                              <span class="px-1.5 py-0.5 rounded-m3-sm bg-warning-box/80 text-on-warning-box text-[10px] font-bold">
+                                Sin costo
+                              </span>
+                            }
+                          } @else {
+                            <span class="text-[11px] text-muted tabular-nums">
+                              Costo S/ {{ product.cost | number: '1.2-2' }}
+                            </span>
+                            <span
+                              class="px-1.5 py-0.5 rounded-m3-sm text-[10px] font-bold tabular-nums"
+                              [class]="
+                                marginPct >= 30
+                                  ? 'bg-success-box/75 text-on-success-box'
+                                  : marginPct > 0
+                                    ? 'bg-sec-box/80 text-on-sec-box'
+                                    : 'bg-error-box/80 text-on-error-box'
+                              "
+                            >
+                              {{ marginPct | number: '1.0-0' }}%
+                            </span>
+                          }
+                        </div>
+                      </div>
+                    </td>
+
+                    <!-- Cost Valuation -->
+                    <td class="px-3 py-2.5 text-right hidden lg:table-cell">
+                      <div class="flex flex-col items-end gap-0.5">
+                        <span class="text-sm font-semibold text-main tabular-nums">
+                          S/ {{ product.stock * product.cost | number: '1.2-2' }}
+                        </span>
+                        <span class="text-[11px] text-muted tabular-nums">
+                          Venta S/ {{ product.stock * product.price | number: '1.0-0' }}
+                        </span>
+                      </div>
+                    </td>
+
+                    <!-- Accessible Actions (ADMIN only) -->
+                    @if (canManageProducts()) {
+                      <td class="pl-3 pr-5 py-2.5 text-right whitespace-nowrap">
+                        @if (isArchived) {
+                          <m3-button
+                            variant="tonal"
+                            size="sm"
+                            icon="unarchive"
+                            [loading]="reactivatingId() === product.id"
+                            (action)="reactivateProduct(product)"
+                          >
+                            Reactivar
+                          </m3-button>
+                        } @else {
+                          <div class="compact-hit-cluster inline-flex items-center justify-end gap-1.5">
+                            <m3-button
+                              variant="text"
+                              size="sm"
+                              [iconOnly]="true"
+                              icon="content_copy"
+                              [invisible]="isDialogOpen() && formTriggerId() === 'dup-table:' + product.id"
+                              [viewTransitionName]="
+                                activeVt() === 'product-form-transform' &&
+                                !isDialogOpen() &&
+                                formTriggerId() === 'dup-table:' + product.id
+                                  ? 'product-form-transform'
+                                  : null
+                              "
+                              [ariaLabel]="'Duplicar ' + product.name"
+                              (action)="openDuplicate(product.id, 'dup-table:' + product.id)"
+                            />
+                            <m3-button
+                              variant="tonal"
+                              size="sm"
+                              [iconOnly]="true"
+                              icon="edit"
+                              [invisible]="isDialogOpen() && formTriggerId() === 'table:' + product.id"
+                              [viewTransitionName]="
+                                activeVt() === 'product-form-transform' &&
+                                !isDialogOpen() &&
+                                formTriggerId() === 'table:' + product.id
+                                  ? 'product-form-transform'
+                                  : null
+                              "
+                              [ariaLabel]="'Editar ' + product.name"
+                              (action)="openEdit(product.id, 'table:' + product.id)"
+                            />
+                            <m3-button
+                              variant="text"
+                              size="sm"
+                              [iconOnly]="true"
+                              icon="archive"
+                              customClass="text-error"
+                              [invisible]="
+                                archiveDialogOpen() && archiveTriggerId() === 'table:' + product.id
+                              "
+                              [viewTransitionName]="
+                                activeVt() === 'product-archive-transform' &&
+                                !archiveDialogOpen() &&
+                                archiveTriggerId() === 'table:' + product.id
+                                  ? 'product-archive-transform'
+                                  : null
+                              "
+                              [ariaLabel]="'Archivar ' + product.name"
+                              (action)="requestArchiveSingle(product, 'table:' + product.id)"
+                            />
+                          </div>
+                        }
+                      </td>
+                    }
+                  </tr>
+
+                  <!-- Expandable Size-Grouped Variant Cards -->
+                  <tr class="border-none">
+                    <td [attr.colspan]="canManageProducts() ? (catalogStatusFilter() === 'active' ? 6 : 5) : 4" class="p-0">
+                      <div
+                        class="grid m3-transition-emphasized"
+                        [style.grid-template-rows]="isExpanded ? '1fr' : '0fr'"
+                      >
+                        <div class="overflow-hidden">
+                          @if (product.variants && product.variants.length > 0) {
+                            <div class="bg-surface-lowest/75 px-5 py-4 border-b border-outline-sub/30 space-y-3">
+                              <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                  <span class="material-symbols-rounded text-[16px] text-primary" aria-hidden="true">
+                                    tune
+                                  </span>
+                                  <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
+                                    {{
+                                      canManageProducts() && !isArchived
+                                        ? 'Variantes por talla · Ajuste directo de stock'
+                                        : 'Variantes por talla'
+                                    }}
+                                  </p>
+                                  <span class="text-[11px] text-muted tabular-nums">
+                                    · Mín. alerta: {{ product.minStock || 5 }} uds.
+                                  </span>
+                                </div>
+
+                                @if (canManageProducts() && !isArchived) {
+                                  <m3-button
+                                    variant="tonal"
+                                    size="sm"
+                                    icon="add"
+                                    [invisible]="
+                                      isDialogOpen() && formTriggerId() === 'variants:' + product.id
+                                    "
+                                    [viewTransitionName]="
+                                      activeVt() === 'product-form-transform' &&
+                                      !isDialogOpen() &&
+                                      formTriggerId() === 'variants:' + product.id
+                                        ? 'product-form-transform'
+                                        : null
+                                    "
+                                    (action)="openEdit(product.id, 'variants:' + product.id, 'VARIANTS')"
+                                  >
+                                    Variantes
+                                  </m3-button>
+                                }
+                              </div>
+
+                              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                                @for (group of groupedVariants(product); track group.size) {
+                                  <div class="rounded-m3-lg bg-surface-low p-3 space-y-2">
+                                    <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-outline-sub/30">
+                                      <div class="flex items-center gap-2">
+                                        <span class="px-2.5 py-0.5 rounded-m3-full bg-primary-box/80 text-on-primary-box text-xs font-display font-bold">
+                                          Talla {{ group.size }}
+                                        </span>
+                                        <span class="text-[11px] text-muted tabular-nums">
+                                          {{ group.variants.length }}
+                                          {{ group.variants.length === 1 ? 'color' : 'colores' }}
+                                        </span>
+                                      </div>
+                                      <span
+                                        class="text-xs font-display font-bold tabular-nums"
+                                        [class]="group.totalStock <= 0 ? 'text-error' : 'text-main'"
+                                      >
+                                        {{ group.totalStock }} uds.
+                                      </span>
+                                    </div>
+
+                                    <div class="divide-y divide-outline-sub/20">
+                                      @for (variant of group.variants; track variant.id) {
+                                        @let busyKey = product.id + ':' + variant.id;
+                                        @let isBusy = updatingVariantKey() === busyKey;
+
+                                        <div class="flex items-center justify-between gap-2 py-1.5 first:pt-0.5 last:pb-0">
+                                          <div
+                                            class="flex items-center gap-2 min-w-0"
+                                            [class.opacity-60]="variant.stock <= 0"
+                                          >
+                                            <span
+                                              class="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                                              [style.background-color]="colorSwatch(variant.color)"
+                                              aria-hidden="true"
+                                            ></span>
+                                            <span class="text-xs font-semibold text-main truncate">
+                                              {{ variant.color }}
+                                            </span>
+                                            @if (variant.stock <= 0) {
+                                              <span class="px-1.5 py-0.5 rounded-m3-sm bg-error-box/80 text-on-error-box text-[10px] font-bold shrink-0">
+                                                Agotado
+                                              </span>
+                                            }
+                                          </div>
+
+                                          @if (canManageProducts() && !isArchived) {
+                                            <div class="compact-hit-cluster flex items-center gap-1.5 shrink-0">
+                                              <m3-button
+                                                variant="text"
+                                                size="sm"
+                                                [iconOnly]="true"
+                                                icon="remove"
+                                                [disabled]="variant.stock <= 0 || isBusy"
+                                                [ariaLabel]="
+                                                  'Restar 1 unidad a ' +
+                                                  product.name +
+                                                  ' ' +
+                                                  variant.size +
+                                                  ' ' +
+                                                  variant.color
+                                                "
+                                                (action)="adjustVariantStock(product, variant, -1)"
+                                              />
+                                              <span
+                                                class="min-w-[26px] text-center text-xs font-display font-bold tabular-nums"
+                                                [class]="variant.stock <= 0 ? 'text-error' : 'text-main'"
+                                              >
+                                                {{ variant.stock }}
+                                              </span>
+                                              <m3-button
+                                                variant="text"
+                                                size="sm"
+                                                [iconOnly]="true"
+                                                icon="add"
+                                                [disabled]="isBusy"
+                                                [ariaLabel]="
+                                                  'Sumar 1 unidad a ' +
+                                                  product.name +
+                                                  ' ' +
+                                                  variant.size +
+                                                  ' ' +
+                                                  variant.color
+                                                "
+                                                (action)="adjustVariantStock(product, variant, 1)"
+                                              />
+                                            </div>
+                                          } @else {
+                                            <span
+                                              class="text-xs font-display font-bold tabular-nums shrink-0"
+                                              [class]="variant.stock <= 0 ? 'text-error' : 'text-main'"
+                                            >
+                                              {{ variant.stock }} uds.
+                                            </span>
+                                          }
+                                        </div>
+                                      }
+                                    </div>
+                                  </div>
+                                }
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- FASHION RETAIL 4:5 PORTRAIT GRID (viewMode === 'grid' on desktop, always on mobile < sm) -->
+        <div
+          class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4 p-3.5 sm:p-5"
+          [class.sm:hidden]="viewMode() === 'list'"
+        >
+          @for (product of paginatedProducts(); track product.id) {
+            @let status = productStockStatus(product);
+            @let marginPct = productMargin(product);
+            @let missingCost = isMissingCost(product);
+            @let isChecked = selectedProducts().includes(product.id);
+            @let isArchived = product.status === 'archived';
+
+            <m3-card
+              variant="filled"
+              surface="surface"
+              padding="none"
+              [customClass]="
+                'overflow-hidden flex flex-col group ' + (isChecked ? 'ring-2 ring-primary' : '')
+              "
+            >
+              <!-- 4:5 Portrait Image Hero (With Living Aurora Fallback Matching POS) -->
+              <div
+                class="relative aspect-[4/5] w-full bg-surface-high overflow-hidden"
+                [class]="canManageProducts() && !isArchived ? 'cursor-pointer' : 'cursor-default'"
+                (click)="canManageProducts() && !isArchived && openEdit(product.id, 'grid:' + product.id)"
+              >
+                @if (hasValidImage(product)) {
+                  <img
+                    [src]="product.image"
+                    appImageFallback
+                    [alt]="product.name"
+                    [style.view-transition-name]="productThumbVtName(product.id, 'grid')"
+                    class="vt-prod-thumb w-full h-full object-cover object-top group-hover:scale-105 m3-transition-emphasized"
                   />
-                </th>
-
-                <th class="px-3 py-3.5" [attr.aria-sort]="ariaSort('name')">
-                  <button
-                    type="button"
-                    (click)="toggleSort('name')"
-                    class="inline-flex items-center gap-1 hover:text-main m3-transition-fast focus-ring-m3 rounded-m3-sm cursor-pointer uppercase"
+                } @else {
+                  <div
+                    [style.view-transition-name]="productThumbVtName(product.id, 'grid')"
+                    class="relative w-full h-full hero-mesh-m3 m3-aurora-glow prod-card-aurora grid place-items-center overflow-hidden"
                   >
-                    <span>Producto</span>
-                    <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
-                      {{ sortIcon('name') }}
+                    <div class="m3-aurora-layer" aria-hidden="true">
+                      <div class="m3-aurora-orb m3-aurora-orb-1"></div>
+                      <div class="m3-aurora-orb m3-aurora-orb-2"></div>
+                      <div class="m3-aurora-orb m3-aurora-orb-3"></div>
+                    </div>
+                    <span class="relative z-10 material-symbols-rounded text-[42px] text-primary/45" aria-hidden="true">
+                      checkroom
                     </span>
-                  </button>
-                </th>
+                  </div>
+                }
 
-                <th class="px-3 py-3.5" [attr.aria-sort]="ariaSort('stock')">
-                  <button
-                    type="button"
-                    (click)="toggleSort('stock')"
-                    class="inline-flex items-center gap-1 hover:text-main m3-transition-fast focus-ring-m3 rounded-m3-sm cursor-pointer uppercase"
-                  >
-                    <span>Stock</span>
-                    <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
-                      {{ sortIcon('stock') }}
-                    </span>
-                  </button>
-                </th>
+                <div
+                  class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 via-black/30 to-transparent pointer-events-none"
+                  aria-hidden="true"
+                ></div>
 
-                <th class="px-3 py-3.5 text-right" [attr.aria-sort]="ariaSort('price')">
-                  <button
-                    type="button"
-                    (click)="toggleSort('price')"
-                    class="inline-flex items-center justify-end gap-1 ml-auto hover:text-main m3-transition-fast focus-ring-m3 rounded-m3-sm cursor-pointer uppercase"
-                  >
-                    <span>Precio / Margen</span>
-                    <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
-                      {{ sortIcon('price') }}
-                    </span>
-                  </button>
-                </th>
-
-                <th
-                  class="px-3 py-3.5 text-right hidden lg:table-cell"
-                  [attr.aria-sort]="ariaSort('value')"
+                <!-- Stock / Archived Pill -->
+                <span
+                  class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full text-[11px] font-bold tabular-nums shadow-m3-level1"
+                  [class]="
+                    isArchived
+                      ? 'bg-sec-box text-on-sec-box'
+                      : status === 'out'
+                        ? 'bg-error text-on-error'
+                        : status === 'low'
+                          ? 'bg-warning-box text-on-warning-box'
+                          : 'bg-surface/92 text-main'
+                  "
                 >
-                  <button
-                    type="button"
-                    (click)="toggleSort('value')"
-                    class="inline-flex items-center justify-end gap-1 ml-auto hover:text-main m3-transition-fast focus-ring-m3 rounded-m3-sm cursor-pointer uppercase"
+                  {{ isArchived ? 'Archivada' : status === 'out' ? 'Agotado' : product.stock + ' disp.' }}
+                </span>
+
+                <!-- Batch Selection Checkbox (ADMIN active only) -->
+                @if (canManageProducts() && !isArchived) {
+                  <div
+                    class="absolute top-1.5 right-1.5 z-10 rounded-m3-md bg-surface/85 backdrop-blur-sm"
+                    (click)="$event.stopPropagation()"
                   >
-                    <span>Valor Costo</span>
-                    <span class="material-symbols-rounded text-[16px]" aria-hidden="true">
-                      {{ sortIcon('value') }}
-                    </span>
-                  </button>
-                </th>
-
-                <th class="pl-3 pr-5 py-3.5 text-right">Acciones</th>
-              </tr>
-            </thead>
-
-            <tbody class="divide-y divide-outline-sub/25">
-              @for (product of paginatedProducts(); track product.id) {
-                @let status = productStockStatus(product);
-                @let marginPct = productMargin(product);
-                @let isExpanded = expandedTableProductId() === product.id;
-                @let isChecked = selectedProducts().includes(product.id);
-
-                <tr
-                  tabindex="0"
-                  (keydown)="onRowKeydown($event, product)"
-                  class="group m3-transition-fast focus-visible:outline-none focus-visible:bg-primary-box/20"
-                  [class]="isChecked ? 'bg-primary-box/15' : 'hover:bg-surface-high/45'"
-                >
-                  <!-- Checkbox -->
-                  <td class="pl-4 pr-2 py-3 text-center" (click)="$event.stopPropagation()">
                     <m3-checkbox
                       [checked]="isChecked"
                       [ariaLabel]="'Seleccionar ' + product.name"
                       (changed)="toggleSelection(product.id)"
                     />
-                  </td>
+                  </div>
+                }
 
-                  <!-- Product Info with 4:5 Portrait Thumbnail -->
-                  <td class="px-3 py-3">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <button
-                        type="button"
-                        (click)="openEdit(product.id)"
-                        class="w-11 h-14 rounded-m3-md bg-surface-high overflow-hidden shrink-0 cursor-pointer focus-ring-m3"
-                        [attr.aria-label]="'Editar ' + product.name"
-                      >
-                        <img
-                          [src]="product.image"
-                          appImageFallback
-                          [alt]="product.name"
-                          [style.view-transition-name]="productThumbVtName(product.id, 'list')"
-                          class="vt-prod-thumb w-full h-full object-cover object-top group-hover:scale-105 m3-transition-emphasized"
-                        />
-                      </button>
+                <!-- Price + Margin / Missing Cost Overlay -->
+                <div class="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
+                  <div class="min-w-0">
+                    @if (product.barcode) {
+                      <p class="text-[10px] font-mono text-white/80 truncate">{{ product.barcode }}</p>
+                    }
+                    <p class="text-base sm:text-lg font-display font-bold text-white tabular-nums leading-tight">
+                      S/ {{ product.price | number: '1.2-2' }}
+                    </p>
+                  </div>
+                  @if (missingCost) {
+                    <span class="px-2 py-0.5 rounded-m3-full bg-warning-box text-on-warning-box text-[10px] font-bold shrink-0">
+                      Sin costo
+                    </span>
+                  } @else {
+                    <span class="px-2 py-0.5 rounded-m3-full bg-white/20 backdrop-blur-md text-[10px] font-bold text-white tabular-nums shrink-0">
+                      +{{ marginPct | number: '1.0-0' }}%
+                    </span>
+                  }
+                </div>
+              </div>
 
-                      <div class="min-w-0">
-                        <button
-                          type="button"
-                          (click)="openEdit(product.id)"
-                          class="text-left text-sm font-display font-bold text-main hover:text-primary m3-transition-fast truncate block max-w-[260px] lg:max-w-[340px] cursor-pointer focus-ring-m3 rounded-m3-sm"
-                        >
-                          {{ product.name }}
-                        </button>
-                        <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
-                          <span class="font-semibold text-main/75">{{ product.category }}</span>
-                          <span>·</span>
-                          <span>{{ product.brand || 'DENRAF' }}</span>
-                          @if (product.barcode) {
-                            <span class="hidden xl:inline">·</span>
-                            <span class="hidden xl:inline font-mono text-[10px]">{{ product.barcode }}</span>
-                          }
-                        </div>
-                      </div>
-                    </div>
-                  </td>
+              <!-- Card Footer -->
+              <div class="p-3 flex-1 flex flex-col gap-2">
+                <div class="min-w-0">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
+                    {{ product.category }} · {{ product.brand || 'DENRAF' }}
+                  </p>
+                  <h3 class="text-sm font-display font-bold text-main leading-snug line-clamp-2 mt-0.5">
+                    {{ product.name }}
+                  </h3>
+                  <p class="text-[11px] text-muted mt-0.5 tabular-nums">
+                    {{ uniqueSizesCount(product) }} tallas · {{ uniqueColorsCount(product) }} colores
+                  </p>
+                </div>
 
-                  <!-- Stock Status & Expandable Variant Trigger -->
-                  <td class="px-3 py-3">
-                    <div class="flex flex-col items-start gap-1">
-                      <span
-                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-m3-full text-xs font-bold tabular-nums"
-                        [class]="
-                          status === 'out'
-                            ? 'bg-error-box/85 text-on-error-box'
-                            : status === 'low'
-                              ? 'bg-warning-box/85 text-on-warning-box'
-                              : 'bg-success-box/80 text-on-success-box'
-                        "
-                      >
-                        <span class="material-symbols-rounded text-[14px]" aria-hidden="true">
-                          {{
-                            status === 'out'
-                              ? 'block'
-                              : status === 'low'
-                                ? 'warning'
-                                : 'check_circle'
-                          }}
-                        </span>
-                        {{ product.stock }} uds.
-                      </span>
+                <div class="mt-auto pt-2 border-t border-outline-sub/30 flex items-center justify-between gap-1">
+                  <span class="text-[11px] text-muted tabular-nums">
+                    {{ missingCost ? 'Costo pendiente' : 'Costo S/ ' + (product.cost | number: '1.0-0') }}
+                  </span>
 
-                      @if (product.variants && product.variants.length > 0) {
-                        <button
-                          type="button"
-                          (click)="toggleTableRow(product.id)"
-                          [attr.aria-expanded]="isExpanded"
-                          class="inline-flex items-center gap-1 text-[11px] font-semibold text-muted hover:text-primary m3-transition-fast cursor-pointer focus-ring-m3 rounded-m3-sm px-1 -ml-1"
-                        >
-                          <span>
-                            {{ product.variants.length }}
-                            {{ product.variants.length === 1 ? 'variante' : 'variantes' }}
-                          </span>
-                          <span
-                            class="material-symbols-rounded text-[15px] m3-transition-fast"
-                            [class.rotate-180]="isExpanded"
-                            aria-hidden="true"
-                          >
-                            expand_more
-                          </span>
-                        </button>
-                      }
-                    </div>
-                  </td>
-
-                  <!-- Price & Margin -->
-                  <td class="px-3 py-3 text-right">
-                    <div class="flex flex-col items-end gap-0.5">
-                      <span class="text-sm font-display font-bold text-main tabular-nums">
-                        S/ {{ product.price | number: '1.2-2' }}
-                      </span>
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-[11px] text-muted tabular-nums">
-                          Costo S/ {{ product.cost | number: '1.2-2' }}
-                        </span>
-                        <span
-                          class="px-1.5 py-0.5 rounded-m3-sm text-[10px] font-bold tabular-nums"
-                          [class]="
-                            marginPct >= 30
-                              ? 'bg-success-box/75 text-on-success-box'
-                              : marginPct > 0
-                                ? 'bg-sec-box/80 text-on-sec-box'
-                                : 'bg-error-box/80 text-on-error-box'
-                          "
-                        >
-                          {{ marginPct | number: '1.0-0' }}%
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-
-                  <!-- Cost Valuation -->
-                  <td class="px-3 py-3 text-right hidden lg:table-cell">
-                    <div class="flex flex-col items-end gap-0.5">
-                      <span class="text-sm font-semibold text-main tabular-nums">
-                        S/ {{ product.stock * product.cost | number: '1.2-2' }}
-                      </span>
-                      <span class="text-[11px] text-muted tabular-nums">
-                        Venta S/ {{ product.stock * product.price | number: '1.0-0' }}
-                      </span>
-                    </div>
-                  </td>
-
-                  <!-- Always-Visible Accessible Actions -->
-                  <td class="pl-3 pr-5 py-3 text-right whitespace-nowrap">
-                    <div class="inline-flex items-center justify-end gap-1">
-                      <m3-button
-                        variant="text"
-                        size="sm"
-                        [iconOnly]="true"
-                        icon="content_copy"
-                        [invisible]="isDialogOpen() && formTriggerId() === 'dup-table:' + product.id"
-                        [viewTransitionName]="
-                          activeVt() === 'product-form-transform' &&
-                          !isDialogOpen() &&
-                          formTriggerId() === 'dup-table:' + product.id
-                            ? 'product-form-transform'
-                            : null
-                        "
-                        [ariaLabel]="'Duplicar ' + product.name"
-                        (action)="openDuplicate(product.id, 'dup-table:' + product.id)"
-                      />
+                  @if (canManageProducts()) {
+                    @if (isArchived) {
                       <m3-button
                         variant="tonal"
                         size="sm"
-                        [iconOnly]="true"
-                        icon="edit"
-                        [invisible]="isDialogOpen() && formTriggerId() === 'table:' + product.id"
-                        [viewTransitionName]="
-                          activeVt() === 'product-form-transform' &&
-                          !isDialogOpen() &&
-                          formTriggerId() === 'table:' + product.id
-                            ? 'product-form-transform'
-                            : null
-                        "
-                        [ariaLabel]="'Editar ' + product.name"
-                        (action)="openEdit(product.id, 'table:' + product.id)"
-                      />
-                      <m3-button
-                        variant="text"
-                        size="sm"
-                        [iconOnly]="true"
-                        icon="archive"
-                        customClass="text-error"
-                        [invisible]="
-                          archiveDialogOpen() && archiveTriggerId() === 'table:' + product.id
-                        "
-                        [viewTransitionName]="
-                          activeVt() === 'product-archive-transform' &&
-                          !archiveDialogOpen() &&
-                          archiveTriggerId() === 'table:' + product.id
-                            ? 'product-archive-transform'
-                            : null
-                        "
-                        [ariaLabel]="'Archivar ' + product.name"
-                        (action)="requestArchiveSingle(product, 'table:' + product.id)"
-                      />
-                    </div>
-                  </td>
-                </tr>
-
-                <!-- Expandable Size-Grouped Variant Cards with Live Quick Stock Steppers -->
-                <tr class="border-none">
-                  <td colspan="6" class="p-0">
-                    <div
-                      class="grid m3-transition-emphasized"
-                      [style.grid-template-rows]="isExpanded ? '1fr' : '0fr'"
-                    >
-                      <div class="overflow-hidden">
-                        @if (product.variants && product.variants.length > 0) {
-                          <div class="bg-surface-lowest/75 px-5 py-4 border-b border-outline-sub/30 space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                              <div class="flex items-center gap-2">
-                                <span class="material-symbols-rounded text-[16px] text-primary" aria-hidden="true">
-                                  tune
-                                </span>
-                                <p class="text-[11px] font-bold uppercase tracking-wider text-muted">
-                                  Variantes por talla · Ajuste directo de stock
-                                </p>
-                                <span class="text-[11px] text-muted tabular-nums">
-                                  · Mín. alerta: {{ product.minStock || 5 }} uds.
-                                </span>
-                              </div>
-
-                              <m3-button
-                                variant="tonal"
-                                size="sm"
-                                icon="add"
-                                [invisible]="
-                                  isDialogOpen() && formTriggerId() === 'variants:' + product.id
-                                "
-                                [viewTransitionName]="
-                                  activeVt() === 'product-form-transform' &&
-                                  !isDialogOpen() &&
-                                  formTriggerId() === 'variants:' + product.id
-                                    ? 'product-form-transform'
-                                    : null
-                                "
-                                (action)="openEdit(product.id, 'variants:' + product.id, 'VARIANTS')"
-                              >
-                                Variantes
-                              </m3-button>
-                            </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                              @for (group of groupedVariants(product); track group.size) {
-                                <div class="rounded-m3-lg bg-surface-low p-3 space-y-2">
-                                  <!-- Size Group Header -->
-                                  <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-outline-sub/30">
-                                    <div class="flex items-center gap-2">
-                                      <span class="px-2.5 py-0.5 rounded-m3-full bg-primary-box/80 text-on-primary-box text-xs font-display font-bold">
-                                        Talla {{ group.size }}
-                                      </span>
-                                      <span class="text-[11px] text-muted tabular-nums">
-                                        {{ group.variants.length }}
-                                        {{ group.variants.length === 1 ? 'color' : 'colores' }}
-                                      </span>
-                                    </div>
-                                    <span
-                                      class="text-xs font-display font-bold tabular-nums"
-                                      [class]="group.totalStock <= 0 ? 'text-error' : 'text-main'"
-                                    >
-                                      {{ group.totalStock }} uds.
-                                    </span>
-                                  </div>
-
-                                  <!-- Aligned Color Rows inside this Size -->
-                                  <div class="divide-y divide-outline-sub/20">
-                                    @for (variant of group.variants; track variant.id) {
-                                      @let busyKey = product.id + ':' + variant.id;
-                                      @let isBusy = updatingVariantKey() === busyKey;
-
-                                      <div class="flex items-center justify-between gap-2 py-1.5 first:pt-0.5 last:pb-0">
-                                        <div
-                                          class="flex items-center gap-2 min-w-0"
-                                          [class.opacity-60]="variant.stock <= 0"
-                                        >
-                                          <span
-                                            class="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
-                                            [style.background-color]="colorSwatch(variant.color)"
-                                            aria-hidden="true"
-                                          ></span>
-                                          <span class="text-xs font-semibold text-main truncate">
-                                            {{ variant.color }}
-                                          </span>
-                                          @if (variant.stock <= 0) {
-                                            <span class="px-1.5 py-0.5 rounded-m3-sm bg-error-box/80 text-on-error-box text-[10px] font-bold shrink-0">
-                                              Agotado
-                                            </span>
-                                          }
-                                        </div>
-
-                                        <div class="flex items-center gap-0.5 shrink-0">
-                                          <m3-button
-                                            variant="text"
-                                            size="sm"
-                                            [iconOnly]="true"
-                                            icon="remove"
-                                            [disabled]="variant.stock <= 0 || isBusy"
-                                            [ariaLabel]="
-                                              'Restar 1 unidad a ' +
-                                              product.name +
-                                              ' ' +
-                                              variant.size +
-                                              ' ' +
-                                              variant.color
-                                            "
-                                            (action)="adjustVariantStock(product, variant, -1)"
-                                          />
-                                          <span
-                                            class="min-w-[26px] text-center text-xs font-display font-bold tabular-nums"
-                                            [class]="variant.stock <= 0 ? 'text-error' : 'text-main'"
-                                          >
-                                            {{ variant.stock }}
-                                          </span>
-                                          <m3-button
-                                            variant="text"
-                                            size="sm"
-                                            [iconOnly]="true"
-                                            icon="add"
-                                            [disabled]="isBusy"
-                                            [ariaLabel]="
-                                              'Sumar 1 unidad a ' +
-                                              product.name +
-                                              ' ' +
-                                              variant.size +
-                                              ' ' +
-                                              variant.color
-                                            "
-                                            (action)="adjustVariantStock(product, variant, 1)"
-                                          />
-                                        </div>
-                                      </div>
-                                    }
-                                  </div>
-                                </div>
-                              }
-                            </div>
-                          </div>
-                        }
+                        icon="unarchive"
+                        [loading]="reactivatingId() === product.id"
+                        (action)="reactivateProduct(product)"
+                      >
+                        Reactivar
+                      </m3-button>
+                    } @else {
+                      <div class="compact-hit-cluster flex items-center gap-1.5">
+                        <m3-button
+                          variant="text"
+                          size="sm"
+                          [iconOnly]="true"
+                          icon="content_copy"
+                          [invisible]="isDialogOpen() && formTriggerId() === 'dup-grid:' + product.id"
+                          [viewTransitionName]="
+                            activeVt() === 'product-form-transform' &&
+                            !isDialogOpen() &&
+                            formTriggerId() === 'dup-grid:' + product.id
+                              ? 'product-form-transform'
+                              : null
+                          "
+                          [ariaLabel]="'Duplicar ' + product.name"
+                          (action)="openDuplicate(product.id, 'dup-grid:' + product.id)"
+                        />
+                        <m3-button
+                          variant="tonal"
+                          size="sm"
+                          [iconOnly]="true"
+                          icon="edit"
+                          [invisible]="isDialogOpen() && formTriggerId() === 'grid:' + product.id"
+                          [viewTransitionName]="
+                            activeVt() === 'product-form-transform' &&
+                            !isDialogOpen() &&
+                            formTriggerId() === 'grid:' + product.id
+                              ? 'product-form-transform'
+                              : null
+                          "
+                          [ariaLabel]="'Editar ' + product.name"
+                          (action)="openEdit(product.id, 'grid:' + product.id)"
+                        />
+                        <m3-button
+                          variant="text"
+                          size="sm"
+                          [iconOnly]="true"
+                          icon="archive"
+                          customClass="text-error"
+                          [invisible]="
+                            archiveDialogOpen() && archiveTriggerId() === 'grid:' + product.id
+                          "
+                          [viewTransitionName]="
+                            activeVt() === 'product-archive-transform' &&
+                            !archiveDialogOpen() &&
+                            archiveTriggerId() === 'grid:' + product.id
+                              ? 'product-archive-transform'
+                              : null
+                          "
+                          [ariaLabel]="'Archivar ' + product.name"
+                          (action)="requestArchiveSingle(product, 'grid:' + product.id)"
+                        />
                       </div>
-                    </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-
-      <!-- FASHION RETAIL 4:5 PORTRAIT GRID (viewMode === 'grid' on desktop, always on mobile < sm) -->
-      <div
-        class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4 p-3.5 sm:p-5"
-        [class.sm:hidden]="viewMode() === 'list'"
-      >
-        @for (product of paginatedProducts(); track product.id) {
-          @let status = productStockStatus(product);
-          @let marginPct = productMargin(product);
-          @let isChecked = selectedProducts().includes(product.id);
-
-          <m3-card
-            variant="filled"
-            surface="surface"
-            padding="none"
-            [customClass]="
-              'overflow-hidden flex flex-col group ' + (isChecked ? 'ring-2 ring-primary' : '')
-            "
-          >
-            <!-- 4:5 Portrait Image Hero (Matching POS Visual Language) -->
-            <div
-              class="relative aspect-[4/5] w-full bg-surface-high overflow-hidden cursor-pointer"
-              (click)="openEdit(product.id, 'grid:' + product.id)"
-            >
-              <img
-                [src]="product.image"
-                appImageFallback
-                [alt]="product.name"
-                [style.view-transition-name]="productThumbVtName(product.id, 'grid')"
-                class="vt-prod-thumb w-full h-full object-cover object-top group-hover:scale-105 m3-transition-emphasized"
-              />
-
-              <div
-                class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 via-black/30 to-transparent pointer-events-none"
-                aria-hidden="true"
-              ></div>
-
-              <!-- Stock Pill -->
-              <span
-                class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-m3-full text-[11px] font-bold tabular-nums shadow-m3-1"
-                [class]="
-                  status === 'out'
-                    ? 'bg-error text-on-error'
-                    : status === 'low'
-                      ? 'bg-warning-box text-on-warning-box'
-                      : 'bg-surface/92 text-main'
-                "
-              >
-                {{ status === 'out' ? 'Agotado' : product.stock + ' disp.' }}
-              </span>
-
-              <!-- Batch Selection Checkbox -->
-              <div
-                class="absolute top-1.5 right-1.5 z-10 rounded-m3-md bg-surface/85 backdrop-blur-sm"
-                (click)="$event.stopPropagation()"
-              >
-                <m3-checkbox
-                  [checked]="isChecked"
-                  [ariaLabel]="'Seleccionar ' + product.name"
-                  (changed)="toggleSelection(product.id)"
-                />
-              </div>
-
-              <!-- Price + Barcode Overlay -->
-              <div class="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
-                <div class="min-w-0">
-                  @if (product.barcode) {
-                    <p class="text-[10px] font-mono text-white/80 truncate">{{ product.barcode }}</p>
+                    }
                   }
-                  <p class="text-base sm:text-lg font-display font-bold text-white tabular-nums leading-tight">
-                    S/ {{ product.price | number: '1.2-2' }}
-                  </p>
-                </div>
-                <span class="px-2 py-0.5 rounded-m3-full bg-white/20 backdrop-blur-md text-[10px] font-bold text-white tabular-nums shrink-0">
-                  +{{ marginPct | number: '1.0-0' }}%
-                </span>
-              </div>
-            </div>
-
-            <!-- Card Footer -->
-            <div class="p-3 flex-1 flex flex-col gap-2">
-              <div class="min-w-0">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
-                  {{ product.category }} · {{ product.brand || 'DENRAF' }}
-                </p>
-                <h3 class="text-sm font-display font-bold text-main leading-snug line-clamp-2 mt-0.5">
-                  {{ product.name }}
-                </h3>
-                <p class="text-[11px] text-muted mt-0.5 tabular-nums">
-                  {{ uniqueSizesCount(product) }} tallas · {{ uniqueColorsCount(product) }} colores
-                </p>
-              </div>
-
-              <div class="mt-auto pt-2 border-t border-outline-sub/30 flex items-center justify-between gap-1">
-                <span class="text-[11px] text-muted tabular-nums">
-                  Costo S/ {{ product.cost | number: '1.0-0' }}
-                </span>
-                <div class="flex items-center gap-0.5">
-                  <m3-button
-                    variant="text"
-                    size="sm"
-                    [iconOnly]="true"
-                    icon="content_copy"
-                    [invisible]="isDialogOpen() && formTriggerId() === 'dup-grid:' + product.id"
-                    [viewTransitionName]="
-                      activeVt() === 'product-form-transform' &&
-                      !isDialogOpen() &&
-                      formTriggerId() === 'dup-grid:' + product.id
-                        ? 'product-form-transform'
-                        : null
-                    "
-                    [ariaLabel]="'Duplicar ' + product.name"
-                    (action)="openDuplicate(product.id, 'dup-grid:' + product.id)"
-                  />
-                  <m3-button
-                    variant="tonal"
-                    size="sm"
-                    [iconOnly]="true"
-                    icon="edit"
-                    [invisible]="isDialogOpen() && formTriggerId() === 'grid:' + product.id"
-                    [viewTransitionName]="
-                      activeVt() === 'product-form-transform' &&
-                      !isDialogOpen() &&
-                      formTriggerId() === 'grid:' + product.id
-                        ? 'product-form-transform'
-                        : null
-                    "
-                    [ariaLabel]="'Editar ' + product.name"
-                    (action)="openEdit(product.id, 'grid:' + product.id)"
-                  />
-                  <m3-button
-                    variant="text"
-                    size="sm"
-                    [iconOnly]="true"
-                    icon="archive"
-                    customClass="text-error"
-                    [invisible]="
-                      archiveDialogOpen() && archiveTriggerId() === 'grid:' + product.id
-                    "
-                    [viewTransitionName]="
-                      activeVt() === 'product-archive-transform' &&
-                      !archiveDialogOpen() &&
-                      archiveTriggerId() === 'grid:' + product.id
-                        ? 'product-archive-transform'
-                        : null
-                    "
-                    [ariaLabel]="'Archivar ' + product.name"
-                    (action)="requestArchiveSingle(product, 'grid:' + product.id)"
-                  />
                 </div>
               </div>
-            </div>
-          </m3-card>
-        }
-      </div>
+            </m3-card>
+          }
+        </div>
       </div>
 
-      <!-- M3 Pagination Footer -->
-      <div class="px-4 sm:px-5 py-3.5 border-t border-outline-sub/35 flex flex-wrap items-center justify-between gap-3">
+      <!-- Pinned M3 Pagination Footer -->
+      <div class="shrink-0 px-4 sm:px-5 py-2.5 border-t border-outline-sub/35 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
           <span class="text-xs font-medium text-muted tabular-nums">
             Mostrando <strong class="text-main">{{ pageRangeLabel() }}</strong> productos
@@ -871,7 +1329,16 @@
           />
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1">
+          <m3-button
+            variant="text"
+            size="sm"
+            [iconOnly]="true"
+            icon="first_page"
+            [disabled]="currentPage() <= 1"
+            ariaLabel="Primera página"
+            (action)="firstPage()"
+          />
           <m3-button
             variant="tonal"
             size="sm"
@@ -881,7 +1348,7 @@
             ariaLabel="Página anterior"
             (action)="prevPage()"
           />
-          <span class="text-xs font-bold text-main tabular-nums px-1">
+          <span class="text-xs font-bold text-main tabular-nums px-2">
             Página {{ currentPage() }} de {{ totalPages() }}
           </span>
           <m3-button
@@ -893,18 +1360,27 @@
             ariaLabel="Página siguiente"
             (action)="nextPage()"
           />
+          <m3-button
+            variant="text"
+            size="sm"
+            [iconOnly]="true"
+            icon="last_page"
+            [disabled]="currentPage() >= totalPages()"
+            ariaLabel="Última página"
+            (action)="lastPage()"
+          />
         </div>
       </div>
     }
   </m3-card>
 </div>
 
-<!-- Functional Floating Batch Action Bar (Above Mobile Dock on < md) -->
-@if (selectedProducts().length > 0) {
+<!-- Functional Floating Batch Action Bar (ADMIN only, Above Mobile Dock on < md) -->
+@if (canManageProducts() && selectedProducts().length > 0) {
   <div
     role="region"
     aria-label="Acciones para productos seleccionados"
-    class="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface-highest text-main px-3.5 sm:px-5 py-2.5 rounded-m3-full shadow-m3-3 border border-outline-sub/45 flex items-center gap-2 sm:gap-3 max-w-[calc(100vw-1.5rem)]"
+    class="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface-highest text-main px-3.5 sm:px-5 py-2.5 rounded-m3-full shadow-m3-level3 border border-outline-sub/45 flex items-center gap-2 sm:gap-3 max-w-[calc(100vw-1.5rem)]"
   >
     <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap pl-1">
       <span class="w-6 h-6 rounded-full bg-primary text-on-primary grid place-items-center text-xs tabular-nums">
@@ -987,7 +1463,7 @@
     <p>
       @if (archiveTargets().length === 1) {
         Esta prenda se ocultará del catálogo activo y del Punto de Venta. Si tiene ventas registradas,
-        su historial contable se conservará intacto.
+        quedará archivada en el catálogo y podrás reactivarla cuando quieras.
       } @else {
         Las <strong>{{ archiveTargets().length }}</strong> prendas seleccionadas se ocultarán del catálogo
         activo y del Punto de Venta, preservando sus registros históricos de venta.

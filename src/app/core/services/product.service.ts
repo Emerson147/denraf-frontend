@@ -329,8 +329,18 @@ export class ProductService {
     updatedProducts[index] = updatedProduct;
     this.productsSignal.set(updatedProducts);
 
-    await this.productPort.update(productId, updatedProduct);
-    return true;
+    try {
+      const saved = await this.productPort.update(productId, updatedProduct);
+      if (saved?.id) {
+        this.productsSignal.update((list) =>
+          list.map((p) => (p.id === productId ? saved : p))
+        );
+      }
+      return true;
+    } catch (error) {
+      this.productsSignal.set(products);
+      throw error;
+    }
   }
 
   /**
@@ -477,38 +487,80 @@ export class ProductService {
   }
 
   /**
-   * Eliminar un producto (Soft Delete - cambia estado a 'archived')
-   * No elimina físicamente si tiene ventas asociadas
+   * Actualiza un producto esperando confirmación real del backend (incluye UUIDs reales
+   * para variantes recién agregadas y revierte ante cualquier error HTTP).
+   */
+  async updateProductAsync(id: string, updates: Partial<Product>): Promise<Product> {
+    const products = this.productsSignal();
+    const index = products.findIndex((p) => p.id === id);
+    if (index === -1) {
+      throw new Error(`Producto ${id} no encontrado`);
+    }
+
+    const candidate: Product = {
+      ...products[index],
+      ...updates,
+      id,
+      updatedAt: new Date(),
+    };
+
+    const saved = await this.productPort.update(id, candidate);
+    const resolved = saved?.id ? saved : candidate;
+    this.productsSignal.update((list) => list.map((p) => (p.id === id ? resolved : p)));
+    return resolved;
+  }
+
+  /**
+   * Archiva o elimina un producto en el backend (si tiene ventas, queda en estado 'archived';
+   * si no tiene ventas, se elimina físicamente) y sincroniza el catálogo real.
    */
   async deleteProduct(id: string): Promise<boolean> {
-    return (
-      this.errorHandler.handleSyncOperation(
-        () => {
-          const products = this.productsSignal();
-          const product = products.find((p) => p.id === id);
+    const products = this.productsSignal();
+    const product = products.find((p) => p.id === id);
+    if (!product) {
+      this.errorHandler.handleError(new Error(`Producto ${id} no encontrado`));
+      return false;
+    }
 
-          if (!product) {
-            throw new Error(`Producto ${id} no encontrado`);
-          }
+    try {
+      await this.productPort.remove(id);
+      try {
+        const refreshed = await this.productPort.fetchAll();
+        this.productsSignal.set(refreshed);
+      } catch {
+        this.productsSignal.update((list) =>
+          list.map((p) => (p.id === id ? { ...p, status: 'archived' as const } : p))
+        );
+      }
+      return true;
+    } catch (error) {
+      console.error(`❌ Error archivando producto ${id}:`, error);
+      this.errorHandler.handleError(
+        error instanceof Error ? error : new Error('No se pudo archivar el producto'),
+        'Archivado de producto'
+      );
+      return false;
+    }
+  }
 
-          // 🔄 Soft Delete local optimista
-          const updatedProduct = { ...product, status: 'archived' as const };
-          
-          // Quitamos visualmente del array para la UI
-          const filtered = products.filter((p) => p.id !== id);
-          this.productsSignal.set(filtered);
-
-          this.productPort.remove(id).catch((err) => {
-            console.error(`❌ Error eliminando producto archivado ${id}:`, err);
-          });
-          
-          console.log(`✅ Producto ${id} eliminado/archivado correctamente`);
-          return true;
-        },
-        'Archivado de producto',
-        'No se pudo archivar el producto'
-      ) || false
-    );
+  /**
+   * Reactiva un producto archivado ('inactive' -> 'active') y lo devuelve al catálogo operativo.
+   */
+  async reactivateProduct(id: string): Promise<Product | null> {
+    try {
+      const reactivated = await this.productPort.reactivate(id);
+      this.productsSignal.update((list) =>
+        list.map((p) => (p.id === id ? reactivated : p))
+      );
+      return reactivated;
+    } catch (error) {
+      console.error(`❌ Error reactivando producto ${id}:`, error);
+      this.errorHandler.handleError(
+        error instanceof Error ? error : new Error('No se pudo reactivar el producto'),
+        'Reactivación de producto'
+      );
+      return null;
+    }
   }
 
   /**

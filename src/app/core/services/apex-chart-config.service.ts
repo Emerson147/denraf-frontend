@@ -193,6 +193,7 @@ export class ApexChartConfigService {
     series: any[];
     categories: string[];
     height?: number;
+    colors?: string[];
   }): ApexOptions {
     const colors = this.getColors();
     const isDark = this.themeService.settledDarkMode();
@@ -212,7 +213,7 @@ export class ApexChartConfigService {
           enabled: false,
         },
       },
-      colors: [colors.primary, colors.accent],
+      colors: options.colors ?? [colors.primary, colors.accent],
       fill: {
         type: 'gradient',
         gradient: {
@@ -733,6 +734,10 @@ export class ApexChartConfigService {
         ...base.legend,
         show: options.showLegend ?? true,
         position: 'bottom',
+      },
+      tooltip: {
+        ...base.tooltip,
+        fillSeriesColor: false,
       },
       dataLabels: {
         enabled: false

@@ -28,7 +28,6 @@ import {
   M3ButtonGroupComponent,
   M3ButtonGroupOption,
 } from '../../shared/components/button/button-group.component';
-import { M3TabsComponent, M3TabItem } from '../../shared/components/tabs/tabs.component';
 import { M3LinearProgressComponent } from '../../shared/components/progress/linear-progress.component';
 import {
   TopProductSortKey,
@@ -52,15 +51,15 @@ export type ReportLens = 'finanzas' | 'catalogo' | 'operacion';
 export type ReportInsightsTab = 'prediccion' | 'tendencia';
 export type AbcFilterClass = 'ALL' | 'A' | 'B' | 'C';
 
-const REPORT_LENSES: M3TabItem[] = [
-  { id: 'finanzas', label: 'Finanzas y Canales', icon: 'account_balance' },
-  { id: 'catalogo', label: 'Catálogo y ABC', icon: 'checkroom' },
-  { id: 'operacion', label: 'Equipo, Ferias y Horas', icon: 'groups' },
+const REPORT_LENSES = [
+  { id: 'finanzas' as const, label: 'Finanzas y Canales', shortLabel: 'Finanzas', icon: 'account_balance' },
+  { id: 'catalogo' as const, label: 'Catálogo y ABC', shortLabel: 'Catálogo', icon: 'checkroom' },
+  { id: 'operacion' as const, label: 'Equipo, Ferias y Horas', shortLabel: 'Operación', icon: 'groups' },
 ];
 
-const INSIGHTS_TABS: M3TabItem[] = [
-  { id: 'prediccion', label: 'Próxima Feria', icon: 'auto_graph' },
-  { id: 'tendencia', label: 'Tendencia', icon: 'trending_up' },
+const INSIGHTS_TABS = [
+  { id: 'prediccion' as const, label: 'Próxima Feria', icon: 'auto_graph' },
+  { id: 'tendencia' as const, label: 'Tendencia', icon: 'trending_up' },
 ];
 
 const PRODUCT_SORT_OPTIONS: M3ButtonGroupOption[] = [
@@ -83,7 +82,6 @@ const PRODUCT_SORT_OPTIONS: M3ButtonGroupOption[] = [
     M3CardComponent,
     M3ButtonComponent,
     M3ButtonGroupComponent,
-    M3TabsComponent,
     M3LinearProgressComponent,
   ],
   templateUrl: './reports-page.component.html',
@@ -111,6 +109,46 @@ export class ReportsPageComponent implements OnInit {
   readonly activeInsightsTab = signal<ReportInsightsTab>('prediccion');
   readonly activeAbcFilter = signal<AbcFilterClass>('ALL');
   readonly productSortBy = signal<TopProductSortKey>('revenue');
+
+  readonly activeLensIndex = computed(() => {
+    const lens = this.activeLens();
+    if (lens === 'catalogo') return 1;
+    if (lens === 'operacion') return 2;
+    return 0;
+  });
+
+  readonly activeInsightsTabIndex = computed(() =>
+    this.activeInsightsTab() === 'tendencia' ? 1 : 0
+  );
+
+  lensBadge(lensId: ReportLens): string {
+    if (lensId === 'finanzas') return `${this.profitMargin().toFixed(0)}%`;
+    if (lensId === 'catalogo') return `${this.abcData().rows.length}`;
+    return `${this.vendorSalesWithPercentage().length}`;
+  }
+
+  insightsTabBadge(tabId: ReportInsightsTab): string {
+    if (tabId === 'prediccion') {
+      const days = this.nextFairPrediction().daysUntil;
+      return days === 0 ? 'Hoy' : `${days}d`;
+    }
+    return '2';
+  }
+
+  readonly activeLensSummary = computed(() => {
+    const lens = this.activeLens();
+    if (lens === 'finanzas') {
+      const methods = this.paymentBreakdown().length;
+      return `${methods} ${methods === 1 ? 'medio de pago' : 'medios de pago'} · Margen real ${this.profitMargin().toFixed(1)}%`;
+    }
+    if (lens === 'catalogo') {
+      const skus = this.abcData().rows.length;
+      const cats = this.categoryBreakdown().length;
+      return `${skus} ${skus === 1 ? 'SKU' : 'SKUs'} en Pareto · ${cats} ${cats === 1 ? 'categoría' : 'categorías'}`;
+    }
+    const fair = this.nextFairPrediction();
+    return `Próxima: ${fair.fairName} · ${fair.countdownLabel}`;
+  });
 
   ngOnInit(): void {
     this.reportService.fetchReport('semana');
@@ -201,7 +239,7 @@ export class ReportsPageComponent implements OnInit {
     };
     const label = periodMap[this.reportService.currentPeriod()] || 'Período activo';
     const count = this.reportData()?.totalVentas || 0;
-    return `${label} · ${count} ventas válidas · Análisis financiero`;
+    return `${label} · ${count} ${count === 1 ? 'venta válida' : 'ventas válidas'} · Análisis financiero`;
   });
 
   readonly weekComparison = computed(() => {
@@ -326,10 +364,39 @@ export class ReportsPageComponent implements OnInit {
     )
   );
 
-  // --- Synchronized OKLCH Palette ---
+  // --- Synchronized & Collision-Free OKLCH Chart Palette ---
+  private colorDistance(hexA: string, hexB: string): number {
+    const parse = (hex: string): [number, number, number] => {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return [128, 128, 128];
+      return [
+        parseInt(clean.slice(0, 2), 16),
+        parseInt(clean.slice(2, 4), 16),
+        parseInt(clean.slice(4, 6), 16),
+      ];
+    };
+    const [r1, g1, b1] = parse(hexA);
+    const [r2, g2, b2] = parse(hexB);
+    return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+  }
+
   readonly donutPalette = computed(() => {
     const c = this.apexConfigService.getColors();
-    return [c.primary, c.accent, c.success, c.warning, c.info, c.purple, c.amber];
+    const candidates = [c.primary, c.accent, c.warning, c.info, c.purple, c.success, c.amber];
+    const distinct: string[] = [];
+    for (const color of candidates) {
+      if (distinct.every((picked) => this.colorDistance(picked, color) >= 85)) {
+        distinct.push(color);
+      }
+    }
+    return distinct.length >= 3 ? distinct : candidates;
+  });
+
+  readonly revenueProfitColors = computed(() => {
+    const c = this.apexConfigService.getColors();
+    // Keep "Ganancia Neta" semantic green; shift "Ingresos" to accent when primary is also green
+    const isPrimaryTooCloseToSuccess = this.colorDistance(c.primary, c.success) < 95;
+    return isPrimaryTooCloseToSuccess ? [c.accent, c.success] : [c.primary, c.success];
   });
 
   sliceColor(index: number): string {
@@ -358,6 +425,7 @@ export class ReportsPageComponent implements OnInit {
         { name: 'Ganancia Neta', data: realProfitData },
       ],
       categories,
+      colors: this.revenueProfitColors(),
       height: 300,
     });
   });
@@ -386,11 +454,15 @@ export class ReportsPageComponent implements OnInit {
 
   readonly heatmapChartOptions = computed<ApexOptions>(() => {
     const matrix = this.heatmapSummary();
-    return this.apexConfigService.getHeatmapChartConfig({
+    const base = this.apexConfigService.getHeatmapChartConfig({
       series: matrix.series,
       maxValue: matrix.maxValue,
-      height: 285,
+      height: 270,
     });
+    return {
+      ...base,
+      legend: { show: false },
+    };
   });
 
   trendToneClass(trend: string): string {

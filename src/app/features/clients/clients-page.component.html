@@ -202,9 +202,9 @@
                 class="crm-mode-btn focus-ring-m3"
                 [class.is-active]="tierFilter() === 'all'"
               >
-                <span class="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">groups</span>
+                <span class="crm-mode-icon material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">groups</span>
                 <span class="truncate">Todos</span>
-                <span class="hidden sm:inline text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().total }}</span>
+                <span class="hidden sm:inline-flex crm-count-badge tabular-nums shrink-0">{{ summary().total }}</span>
               </button>
               <button
                 type="button"
@@ -214,9 +214,9 @@
                 class="crm-mode-btn focus-ring-m3"
                 [class.is-active]="tierFilter() === 'gold'"
               >
-                <span class="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">workspace_premium</span>
+                <span class="crm-mode-icon material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">workspace_premium</span>
                 <span class="truncate">VIP</span>
-                <span class="hidden sm:inline text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().vip }}</span>
+                <span class="hidden sm:inline-flex crm-count-badge tabular-nums shrink-0">{{ summary().vip }}</span>
               </button>
               <button
                 type="button"
@@ -226,10 +226,10 @@
                 class="crm-mode-btn focus-ring-m3"
                 [class.is-active]="tierFilter() === 'silver'"
               >
-                <span class="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">verified</span>
+                <span class="crm-mode-icon material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">verified</span>
                 <span class="hidden sm:inline truncate">Recurrente</span>
                 <span class="sm:hidden truncate">Rec.</span>
-                <span class="hidden sm:inline text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().recurrent }}</span>
+                <span class="hidden sm:inline-flex crm-count-badge tabular-nums shrink-0">{{ summary().recurrent }}</span>
               </button>
               <button
                 type="button"
@@ -239,9 +239,9 @@
                 class="crm-mode-btn focus-ring-m3"
                 [class.is-active]="tierFilter() === 'nuevo'"
               >
-                <span class="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">person</span>
+                <span class="crm-mode-icon material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">person</span>
                 <span class="truncate">Nuevo</span>
-                <span class="hidden sm:inline text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().nuevo }}</span>
+                <span class="hidden sm:inline-flex crm-count-badge tabular-nums shrink-0">{{ summary().nuevo }}</span>
               </button>
             </div>
 

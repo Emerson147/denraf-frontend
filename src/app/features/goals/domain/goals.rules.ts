@@ -225,7 +225,8 @@ export function formatGoalRemainingAmount(
 ): string {
   const remaining = Math.max(0, Math.ceil((Number(target) || 0) - (Number(current) || 0)));
   if (remaining <= 0) return 'Objetivo alcanzado';
-  return `Faltan ${formatGoalMetricValue(remaining, metric)}`;
+  const verb = remaining === 1 && metric !== 'revenue' && metric !== 'avg_ticket' ? 'Falta' : 'Faltan';
+  return `${verb} ${formatGoalMetricValue(remaining, metric)}`;
 }
 
 /**

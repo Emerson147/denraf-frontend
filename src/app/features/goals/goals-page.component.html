@@ -1,4 +1,4 @@
-<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
+<div class="w-full p-3.5 sm:p-6 lg:p-7 pb-24 lg:pb-7 space-y-4 sm:space-y-5">
   <!-- Compact M3 Expressive Header -->
   <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
     <app-ui-page-header [compact]="true" title="Metas y Logros" [subtitle]="headerSubtitle()"
@@ -70,7 +70,7 @@
                 [attr.stroke-dashoffset]="levelRingOffset()" />
             </svg>
             <div class="level-ring-core">
-              <span class="text-[10px] font-bold uppercase tracking-widest text-muted">Nivel</span>
+              <span class="text-[11px] font-bold uppercase tracking-widest text-muted">Nivel</span>
               <span class="text-3xl font-display font-extrabold text-main leading-none tabular-nums">
                 {{ levelMetrics().level }}
               </span>
@@ -108,7 +108,7 @@
                   <span class="material-symbols-rounded text-[13px]">local_fire_department</span>
                   }
                 </span>
-                <span class="text-[10px] font-bold">{{ day.label }}</span>
+                <span class="text-[11px] font-bold">{{ day.label }}</span>
               </div>
               }
             </div>
@@ -125,7 +125,8 @@
             <div class="passport-stat">
               <span class="eyebrow">Ventas</span>
               <p class="text-base font-display font-extrabold text-main tabular-nums mt-0.5">
-                {{ gamification.stats().totalSalesCompleted }} cerradas
+                {{ gamification.stats().totalSalesCompleted }}
+                {{ gamification.stats().totalSalesCompleted === 1 ? 'cerrada' : 'cerradas' }}
               </p>
             </div>
           </div>
@@ -181,7 +182,7 @@
 
             <div class="text-right shrink-0 tabular-nums">
               <p class="text-sm font-display font-extrabold text-main leading-none">{{ entry.points | number }}</p>
-              <p class="text-[9px] font-bold uppercase tracking-wider text-muted mt-0.5">pts</p>
+              <p class="text-[10.5px] font-bold uppercase tracking-wider text-muted mt-0.5">pts</p>
             </div>
           </div>
           } @empty {
@@ -207,19 +208,53 @@
             </p>
           </div>
 
-          <div class="compact-filter-chips flex flex-wrap items-center gap-1.5">
-            <m3-chip type="filter" icon="flag" [count]="gamification.activeGoals().length"
-              [selected]="goalFilter() === 'active'" (action)="setGoalFilter('active')">
-              Activas
-            </m3-chip>
-            <m3-chip type="filter" icon="verified" [count]="gamification.completedGoals().length"
-              [selected]="goalFilter() === 'completed'" (action)="setGoalFilter('completed')">
-              Completadas
-            </m3-chip>
-            <m3-chip type="filter" icon="apps" [count]="gamification.allGoals().length"
-              [selected]="goalFilter() === 'all'" (action)="setGoalFilter('all')">
-              Todas
-            </m3-chip>
+          <div
+            role="radiogroup"
+            aria-label="Filtrar misiones comerciales"
+            class="goals-glider-toggle w-full sm:w-auto"
+          >
+            <span
+              class="goals-glider"
+              [style.transform]="'translateX(' + goalFilterIndex() * 100 + '%)'"
+              aria-hidden="true"
+            ></span>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="goalFilter() === 'active'"
+              (click)="setGoalFilter('active')"
+              class="goals-glider-btn focus-ring-m3"
+              [class.is-active]="goalFilter() === 'active'"
+            >
+              <span class="goals-glider-icon material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">flag</span>
+              <span class="truncate">Activas</span>
+              <span class="hidden sm:inline-flex goals-glider-badge tabular-nums">{{ gamification.activeGoals().length }}</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="goalFilter() === 'completed'"
+              (click)="setGoalFilter('completed')"
+              class="goals-glider-btn focus-ring-m3"
+              [class.is-active]="goalFilter() === 'completed'"
+            >
+              <span class="goals-glider-icon material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">verified</span>
+              <span class="hidden sm:inline truncate">Completadas</span>
+              <span class="sm:hidden truncate">Listas</span>
+              <span class="hidden sm:inline-flex goals-glider-badge tabular-nums">{{ gamification.completedGoals().length }}</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="goalFilter() === 'all'"
+              (click)="setGoalFilter('all')"
+              class="goals-glider-btn focus-ring-m3"
+              [class.is-active]="goalFilter() === 'all'"
+            >
+              <span class="goals-glider-icon material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">apps</span>
+              <span class="truncate">Todas</span>
+              <span class="hidden sm:inline-flex goals-glider-badge tabular-nums">{{ gamification.allGoals().length }}</span>
+            </button>
           </div>
         </div>
 
@@ -280,7 +315,8 @@
                   </div>
 
                   @if (isAdmin()) {
-                  <m3-button variant="text" size="xs" icon="delete" [iconOnly]="true" ariaLabel="Eliminar meta"
+                  <m3-button variant="text" size="xs" icon="delete" customClass="btn-danger-text" [iconOnly]="true"
+                    ariaLabel="Eliminar meta"
                     [viewTransitionName]="activeVt() === 'goal-delete-transform' && activeDeleteTriggerId() === goal.id && !goalToDelete() ? 'goal-delete-transform' : null"
                     [invisible]="!!goalToDelete() && activeDeleteTriggerId() === goal.id"
                     (action)="requestDeleteGoal(goal)" />
@@ -319,19 +355,54 @@
             </p>
           </div>
 
-          <div class="compact-filter-chips flex flex-wrap items-center gap-1.5">
-            <m3-chip type="filter" icon="apps" [count]="gamification.allAchievements().length"
-              [selected]="achievementFilter() === 'all'" (action)="setAchievementFilter('all')">
-              Todos
-            </m3-chip>
-            <m3-chip type="filter" icon="verified" [count]="gamification.unlockedAchievements().length"
-              [selected]="achievementFilter() === 'unlocked'" (action)="setAchievementFilter('unlocked')">
-              Desbloqueados
-            </m3-chip>
-            <m3-chip type="filter" icon="hourglass_top" [count]="gamification.lockedAchievements().length"
-              [selected]="achievementFilter() === 'locked'" (action)="setAchievementFilter('locked')">
-              En progreso
-            </m3-chip>
+          <div
+            role="radiogroup"
+            aria-label="Filtrar galardones"
+            class="goals-glider-toggle w-full sm:w-auto"
+          >
+            <span
+              class="goals-glider"
+              [style.transform]="'translateX(' + achievementFilterIndex() * 100 + '%)'"
+              aria-hidden="true"
+            ></span>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="achievementFilter() === 'all'"
+              (click)="setAchievementFilter('all')"
+              class="goals-glider-btn focus-ring-m3"
+              [class.is-active]="achievementFilter() === 'all'"
+            >
+              <span class="goals-glider-icon material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">apps</span>
+              <span class="truncate">Todos</span>
+              <span class="hidden sm:inline-flex goals-glider-badge tabular-nums">{{ gamification.allAchievements().length }}</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="achievementFilter() === 'unlocked'"
+              (click)="setAchievementFilter('unlocked')"
+              class="goals-glider-btn focus-ring-m3"
+              [class.is-active]="achievementFilter() === 'unlocked'"
+            >
+              <span class="goals-glider-icon material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">verified</span>
+              <span class="hidden sm:inline truncate">Desbloqueados</span>
+              <span class="sm:hidden truncate">Logrados</span>
+              <span class="hidden sm:inline-flex goals-glider-badge tabular-nums">{{ gamification.unlockedAchievements().length }}</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="achievementFilter() === 'locked'"
+              (click)="setAchievementFilter('locked')"
+              class="goals-glider-btn focus-ring-m3"
+              [class.is-active]="achievementFilter() === 'locked'"
+            >
+              <span class="goals-glider-icon material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">hourglass_top</span>
+              <span class="hidden sm:inline truncate">En progreso</span>
+              <span class="sm:hidden truncate">En curso</span>
+              <span class="hidden sm:inline-flex goals-glider-badge tabular-nums">{{ gamification.lockedAchievements().length }}</span>
+            </button>
           </div>
         </div>
 
@@ -360,7 +431,7 @@
                 <div class="mini-bar">
                   <div class="mini-bar-fill mini-bar-fill--tier" [style.width.%]="nextPct"></div>
                 </div>
-                <p class="text-[10px] text-muted text-right">
+                <p class="text-[11px] text-muted text-right">
                   {{ nextAch.progress | number }} / {{ nextAch.requirement | number }} ({{ nextPct }}%)
                 </p>
               </div>
@@ -514,7 +585,8 @@
       <m3-button variant="text" size="sm" [disabled]="isDeleting()" (action)="cancelDeleteGoal()">
         Cancelar
       </m3-button>
-      <m3-button variant="filled" size="sm" icon="delete" [loading]="isDeleting()" (action)="confirmDeleteGoal()">
+      <m3-button variant="filled" size="sm" icon="delete" customClass="btn-danger-filled" [loading]="isDeleting()"
+        (action)="confirmDeleteGoal()">
         Eliminar
       </m3-button>
     </div>

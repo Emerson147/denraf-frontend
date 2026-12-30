@@ -1,23 +1,45 @@
 :host {
   display: block;
-  --g-ok: var(--md-sys-color-success, #16a34a);
-  --g-warn: var(--md-sys-color-warning, #d97706);
+  --g-ok: var(--md-sys-color-success);
+  --g-ok-bg: var(--md-sys-color-success-container);
+  --g-on-ok: var(--md-sys-color-on-success-container);
+  --g-warn: var(--md-sys-color-warning);
+  --g-warn-bg: var(--md-sys-color-warning-container);
+  --g-on-warn: var(--md-sys-color-on-warning-container);
   --g-err: var(--md-sys-color-error);
+  --g-err-bg: var(--md-sys-color-error-container);
+  --g-on-err: var(--md-sys-color-on-error-container);
   --g-pri: var(--md-sys-color-primary);
   --g-ter: var(--md-sys-color-tertiary);
+  --g-ter-bg: var(--md-sys-color-tertiary-container);
+  --g-on-ter: var(--md-sys-color-on-tertiary-container);
   --g-pri-box: var(--md-sys-color-primary-container);
+  --g-on-pri: var(--md-sys-color-on-primary-container);
+  --g-sec-box: var(--md-sys-color-secondary-container);
+  --g-on-sec: var(--md-sys-color-on-secondary-container);
   --g-surf: var(--md-sys-color-surface);
   --g-low: var(--md-sys-color-surface-container-low);
   --g-high: var(--md-sys-color-surface-container-high);
   --g-highest: var(--md-sys-color-surface-container-highest);
   --g-muted: var(--md-sys-color-on-surface-variant);
+  --g-main: var(--md-sys-color-on-surface);
+}
+
+/* Override unlayered .m3-btn-* colors for destructive Delete buttons */
+:host ::ng-deep .m3-btn.m3-btn-text.btn-danger-text {
+  color: var(--g-err);
+}
+
+:host ::ng-deep .m3-btn.m3-btn-filled.btn-danger-filled {
+  background-color: var(--g-err);
+  color: var(--md-sys-color-on-error);
 }
 
 .eyebrow {
-  font-size: 0.66rem;
+  font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   color: var(--g-muted);
 }
 
@@ -31,17 +53,74 @@
   background: var(--g-low);
 }
 
+.passport-card::before {
+  content: '';
+  position: absolute;
+  bottom: 18px;
+  right: -36px;
+  width: 210px;
+  height: 175px;
+  border-radius: 54% 46% 62% 38% / 46% 56% 44% 54%;
+  filter: blur(48px);
+  pointer-events: none;
+  will-change: transform, opacity;
+  --m3-aurora-opacity-low: 0.45;
+  --m3-aurora-opacity-high: 0.78;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklch, var(--g-ter) 38%, transparent) 0%,
+    color-mix(in oklch, var(--g-pri) 16%, transparent) 55%,
+    transparent 100%
+  );
+  animation: m3AuroraOrbTwo 8.6s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
 .passport-glow {
   position: absolute;
-  top: -18px;
+  top: -12px;
   left: 50%;
-  transform: translateX(-50%);
-  width: 220px;
-  height: 170px;
-  border-radius: 9999px;
-  filter: blur(46px);
+  margin-left: -135px;
+  width: 270px;
+  height: 215px;
+  border-radius: 62% 38% 54% 46% / 44% 58% 42% 56%;
+  filter: blur(44px);
   pointer-events: none;
-  background: radial-gradient(circle, color-mix(in oklch, var(--g-pri) 36%, transparent) 0%, transparent 72%);
+  will-change: transform, opacity;
+  --m3-aurora-opacity-low: 0.58;
+  --m3-aurora-opacity-high: 0.96;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklch, var(--g-pri) 52%, transparent) 0%,
+    color-mix(in oklch, var(--g-ter) 26%, transparent) 50%,
+    transparent 100%
+  );
+  animation: m3AuroraOrbOne 6.8s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+:host-context(html.dark) .passport-glow,
+:host-context(html[data-theme='dark']) .passport-glow,
+:host-context(body.dark) .passport-glow {
+  --m3-aurora-opacity-low: 0.72;
+  --m3-aurora-opacity-high: 1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklch, var(--g-pri) 66%, transparent) 0%,
+    color-mix(in oklch, var(--g-ter) 36%, transparent) 52%,
+    transparent 100%
+  );
+}
+
+:host-context(html.dark) .passport-card::before,
+:host-context(html[data-theme='dark']) .passport-card::before,
+:host-context(body.dark) .passport-card::before {
+  --m3-aurora-opacity-low: 0.58;
+  --m3-aurora-opacity-high: 0.92;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklch, var(--g-ter) 52%, transparent) 0%,
+    color-mix(in oklch, var(--g-pri) 26%, transparent) 56%,
+    transparent 100%
+  );
 }
 
 .level-ring-wrap {
@@ -113,11 +192,11 @@
 }
 
 .streak-day--lit .streak-dot {
-  background: color-mix(in oklch, var(--g-warn) 22%, transparent);
-  color: var(--g-warn);
+  background: var(--g-warn-bg);
+  color: var(--g-on-warn);
 }
 
-.streak-day--today { color: var(--md-sys-color-on-surface); }
+.streak-day--today { color: var(--g-main); }
 .streak-day--today .streak-dot { box-shadow: inset 0 0 0 1.5px var(--g-pri); }
 
 /* --- Live Team Podium --- */
@@ -128,8 +207,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in oklch, var(--g-warn) 16%, transparent);
-  color: var(--g-warn);
+  background: var(--g-warn-bg);
+  color: var(--g-on-warn);
 }
 
 .rank-row {
@@ -141,8 +220,8 @@
   background: var(--g-surf);
 }
 
-.rank-row--first { background: color-mix(in oklch, var(--g-warn) 12%, var(--g-surf)); }
-.rank-row--me { background: color-mix(in oklch, var(--g-pri-box) 30%, var(--g-surf)); }
+.rank-row--first { background: color-mix(in srgb, var(--g-warn-bg) 52%, var(--g-surf)); }
+.rank-row--me { background: color-mix(in srgb, var(--g-pri-box) 44%, var(--g-surf)); }
 
 .rank-medal {
   width: 1.9rem;
@@ -158,11 +237,92 @@
   flex-shrink: 0;
 }
 
-.rank-medal--gold { background: color-mix(in oklch, #eab308 24%, transparent); color: #ca8a04; }
-.rank-medal--silver { background: color-mix(in oklch, #64748b 22%, transparent); color: #64748b; }
-.rank-medal--bronze { background: color-mix(in oklch, #c2410c 20%, transparent); color: #c2410c; }
+.rank-medal--gold { background: var(--g-warn-bg); color: var(--g-on-warn); }
+.rank-medal--silver { background: var(--g-sec-box); color: var(--g-on-sec); }
+.rank-medal--bronze { background: var(--g-ter-bg); color: var(--g-on-ter); }
 
-/* --- Mission Cards with Radial Gauge --- */
+/* --- Expressive Borderless Gliders (Unified with Reportes & Clientes) --- */
+.goals-glider-toggle {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0.24rem;
+  border-radius: 9999px;
+  background: var(--g-low);
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.goals-glider {
+  position: absolute;
+  top: 0.24rem;
+  bottom: 0.24rem;
+  left: 0.24rem;
+  width: calc((100% - 0.48rem) / 3);
+  border-radius: 9999px;
+  background-color: var(--g-pri-box);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--g-pri) 18%, transparent);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.goals-glider-btn {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  padding: 0.42rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--g-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+
+@media (min-width: 640px) {
+  .goals-glider-btn {
+    padding: 0.44rem 0.85rem;
+  }
+}
+
+.goals-glider-btn:hover { color: var(--g-main); }
+.goals-glider-btn.is-active { color: var(--g-on-pri); }
+
+.goals-glider-icon {
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.goals-glider-btn.is-active .goals-glider-icon {
+  transform: scale(1.1);
+}
+
+.goals-glider-badge {
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.15rem;
+  padding: 0 0.38rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background: var(--g-high);
+  color: var(--g-muted);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.goals-glider-btn.is-active .goals-glider-badge {
+  background: color-mix(in srgb, var(--g-surf) 72%, transparent);
+  color: var(--g-on-pri);
+}
+
+/* --- Mission Cards with Radial Gauge (Calm M3 Surface; color lives in ring & badge) --- */
 .mission-card {
   position: relative;
   border-radius: 1.3rem;
@@ -172,18 +332,7 @@
 }
 
 .mission-card--hot {
-  background: color-mix(in oklch, var(--g-ok) 8%, var(--g-low));
-}
-
-.mission-card--hot::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.85rem;
-  bottom: 0.85rem;
-  width: 3.5px;
-  border-radius: 0 9999px 9999px 0;
-  background: var(--g-ok);
+  background: var(--g-low);
 }
 
 .mission-ring-wrap {
@@ -203,16 +352,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Chromatic Trophy Case (Bronce / Plata / Oro / Platino) --- */
-.tier--bronze { --tier-c: #c2642a; }
-.tier--silver { --tier-c: #64748b; }
-.tier--gold { --tier-c: #c98a12; }
-.tier--platinum { --tier-c: var(--g-pri); }
+/* --- Chromatic Trophy Case (Pure M3 Tonal Pairs — Zero Muddy Gray) --- */
+.tier--bronze { --tier-c: var(--g-on-ter); --tier-bg: var(--g-ter-bg); }
+.tier--silver { --tier-c: var(--g-on-sec); --tier-bg: var(--g-sec-box); }
+.tier--gold { --tier-c: var(--g-on-warn); --tier-bg: var(--g-warn-bg); }
+.tier--platinum { --tier-c: var(--g-on-pri); --tier-bg: var(--g-pri-box); }
 
 .spotlight-card {
   border-radius: 1.25rem;
   padding: 0.95rem 1.15rem;
-  background: color-mix(in oklch, var(--tier-c) 11%, var(--g-low));
+  background: color-mix(in srgb, var(--tier-bg) 24%, var(--g-low));
 }
 
 .trophy-tile {
@@ -225,10 +374,10 @@
 }
 
 .trophy-tile--unlocked {
-  background: color-mix(in oklch, var(--tier-c) 9%, var(--g-low));
+  background: var(--g-low);
 }
 
-.trophy-tile--locked { opacity: 0.72; }
+.trophy-tile--locked { opacity: 0.82; }
 .trophy-tile:hover { transform: translateY(-2px); }
 
 .trophy-emblem {
@@ -238,7 +387,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in oklch, var(--tier-c) 18%, var(--g-surf));
+  background: var(--tier-bg);
   color: var(--tier-c);
   flex-shrink: 0;
 }
@@ -246,8 +395,9 @@
 .trophy-emblem--lg { width: 2.9rem; height: 2.9rem; border-radius: 1.05rem; }
 
 .trophy-tile--locked .trophy-emblem {
-  background: var(--g-high);
-  color: var(--g-muted);
+  background: color-mix(in srgb, var(--tier-bg) 52%, var(--g-high));
+  color: var(--tier-c);
+  opacity: 0.72;
 }
 
 .tier-chip,
@@ -256,31 +406,31 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.18rem 0.55rem;
+  padding: 0.18rem 0.58rem;
   border-radius: 9999px;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .tier-chip {
-  background: color-mix(in oklch, var(--tier-c) 16%, transparent);
+  background: var(--tier-bg);
   color: var(--tier-c);
   text-transform: uppercase;
-  font-size: 0.62rem;
-  letter-spacing: 0.05em;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
 }
 
 .xp-chip {
   background: var(--g-surf);
-  color: var(--md-sys-color-on-surface);
+  color: var(--g-main);
   font-variant-numeric: tabular-nums;
 }
 
-.pill--xs { padding: 0.08rem 0.42rem; font-size: 0.62rem; }
-.pill--pri { background: var(--g-pri-box); color: var(--md-sys-color-on-primary-container); }
-.pill--up { background: color-mix(in srgb, var(--g-ok) 15%, transparent); color: var(--g-ok); }
-.pill--warn { background: color-mix(in srgb, var(--g-warn) 16%, transparent); color: var(--g-warn); }
+.pill--xs { padding: 0.08rem 0.44rem; font-size: 0.6875rem; }
+.pill--pri { background: var(--g-pri-box); color: var(--g-on-pri); }
+.pill--up { background: var(--g-ok-bg); color: var(--g-on-ok); }
+.pill--warn { background: var(--g-warn-bg); color: var(--g-on-warn); }
 .pill--flat { background: var(--g-high); color: var(--g-muted); }
 
 .mini-bar {
@@ -308,17 +458,6 @@
   flex-shrink: 0;
 }
 
-.compact-filter-chips ::ng-deep .m3-chip {
-  height: 1.75rem;
-  padding-inline: 0.6rem;
-  font-size: 0.72rem;
-  gap: 0.3rem;
-}
-
-.compact-filter-chips ::ng-deep .m3-chip .material-symbols-rounded {
-  font-size: 0.9rem;
-}
-
 .form-error-banner {
   display: flex;
   align-items: center;
@@ -327,6 +466,23 @@
   border-radius: 0.85rem;
   font-size: 0.78rem;
   font-weight: 600;
-  background: color-mix(in srgb, var(--g-err) 14%, transparent);
-  color: var(--g-err);
+  background: var(--g-err-bg);
+  color: var(--g-on-err);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .passport-glow,
+  .passport-card::before {
+    animation: none;
+  }
+
+  .goals-glider,
+  .goals-glider-icon,
+  .goals-glider-badge,
+  .level-ring-fill,
+  .mission-ring-fill,
+  .mini-bar-fill,
+  .trophy-tile {
+    transition: none;
+  }
 }

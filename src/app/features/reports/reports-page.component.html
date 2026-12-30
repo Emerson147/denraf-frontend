@@ -1,4 +1,4 @@
-<div class="w-full p-3.5 sm:p-6 lg:p-7 space-y-4">
+<div class="w-full p-3.5 sm:p-6 lg:p-7 pb-24 lg:pb-7 space-y-4">
   <!-- Compact M3 Expressive Header -->
   <header class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
     <app-ui-page-header
@@ -84,24 +84,25 @@
               </span>
             </div>
             <p class="text-xs text-muted tabular-nums">
-              {{ reportData()?.totalVentas || 0 }} ventas válidas · {{ totalProductsSold() }} prendas vendidas
+              @let salesCount = reportData()?.totalVentas || 0;
+              {{ salesCount }} {{ salesCount === 1 ? 'venta válida' : 'ventas válidas' }} · {{ totalProductsSold() }} {{ totalProductsSold() === 1 ? 'prenda vendida' : 'prendas vendidas' }}
             </p>
           </div>
 
-          <!-- P&L Formula Pillars: Costo -> Ganancia -> Ticket -->
-          <div class="xl:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <!-- P&L Formula Pillars: 2+1 compact layout on mobile, 3-col on sm+ -->
+          <div class="xl:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <div class="pnl-pillar">
               <div class="flex items-center justify-between gap-2">
-                <span class="eyebrow">Costo Mercadería</span>
+                <span class="eyebrow">Costo</span>
                 <span class="text-[11px] font-bold text-muted tabular-nums">{{ costShare() | number:'1.1-1' }}%</span>
               </div>
-              <p class="text-xl font-display font-extrabold text-main tabular-nums mt-1">
+              <p class="text-lg sm:text-xl font-display font-extrabold text-main tabular-nums mt-1">
                 S/ {{ totalCostOfGoods() | number:'1.0-0' }}
               </p>
-              <p class="text-[11px] text-muted mt-0.5">Costo directo de prendas</p>
+              <p class="hidden sm:block text-[11px] text-muted mt-0.5">Costo directo de prendas</p>
             </div>
 
-            <div class="pnl-pillar pnl-pillar--profit">
+            <div class="pnl-pillar pnl-pillar--profit col-span-2 sm:col-span-1 order-first sm:order-none">
               <div class="flex items-center justify-between gap-2">
                 <span class="eyebrow">Ganancia Neta</span>
                 <span class="pill pill--up">{{ profitMargin() | number:'1.1-1' }}%</span>
@@ -114,13 +115,13 @@
 
             <div class="pnl-pillar">
               <div class="flex items-center justify-between gap-2">
-                <span class="eyebrow">Ticket Promedio</span>
+                <span class="eyebrow">Ticket</span>
                 <span class="material-symbols-rounded text-[16px] text-primary">receipt_long</span>
               </div>
-              <p class="text-xl font-display font-extrabold text-main tabular-nums mt-1">
+              <p class="text-lg sm:text-xl font-display font-extrabold text-main tabular-nums mt-1">
                 S/ {{ reportData()?.ticketPromedio || 0 | number:'1.2-2' }}
               </p>
-              <p class="text-[11px] text-muted mt-0.5">Promedio por comprobante</p>
+              <p class="hidden sm:block text-[11px] text-muted mt-0.5">Promedio por comprobante</p>
             </div>
           </div>
         </div>
@@ -164,14 +165,39 @@
     <!-- ══════════════════════════════════════════════════════════════════ -->
     <!-- 3 FOCUSED BI ANALYTICAL LENSES (ZERO SCROLL WALL)                  -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
-    <div class="lens-bar">
-      <m3-tabs
-        [tabs]="reportLenses"
-        [value]="activeLens()"
-        variant="secondary"
-        ariaLabel="Vistas de reportes financieros"
-        (tabChange)="onLensChange($event)"
-      />
+    <!-- 3 Focused BI Analytical Lenses (Compact Expressive Glider + Live Context) -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <div
+        role="tablist"
+        aria-label="Vistas de reportes financieros"
+        class="report-lens-toggle w-full lg:w-fit"
+      >
+        <span
+          class="report-lens-glider"
+          [style.transform]="'translateX(' + activeLensIndex() * 100 + '%)'"
+          aria-hidden="true"
+        ></span>
+        @for (lens of reportLenses; track lens.id) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeLens() === lens.id"
+            (click)="onLensChange(lens.id)"
+            class="report-glider-btn focus-ring-m3"
+            [class.is-active]="activeLens() === lens.id"
+          >
+            <span class="report-glider-icon material-symbols-rounded text-[16px] shrink-0" aria-hidden="true">{{ lens.icon }}</span>
+            <span class="hidden sm:inline truncate">{{ lens.label }}</span>
+            <span class="sm:hidden truncate">{{ lens.shortLabel }}</span>
+            <span class="hidden md:inline-flex report-lens-badge tabular-nums">{{ lensBadge(lens.id) }}</span>
+          </button>
+        }
+      </div>
+
+      <p class="hidden lg:inline-flex items-center gap-1.5 text-xs font-medium text-muted tabular-nums shrink-0 pr-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+        <span>{{ activeLensSummary() }}</span>
+      </p>
     </div>
 
     <div class="lens-stage">
@@ -489,45 +515,48 @@
                 <div class="grid grid-cols-3 gap-2 mb-3">
                   <button
                     type="button"
-                    class="abc-tile abc-tile--a"
+                    class="m3-shape-morph abc-tile abc-tile--a focus-ring-m3"
                     [class.abc-tile--active]="activeAbcFilter() === 'A'"
+                    [attr.aria-pressed]="activeAbcFilter() === 'A'"
                     (click)="toggleAbcFilter('A')"
                   >
                     <span class="abc-letter">A</span>
                     <p class="text-xs font-extrabold text-main tabular-nums">
                       {{ abcSummary().A.count }} {{ abcSummary().A.count === 1 ? 'SKU' : 'SKUs' }}
                     </p>
-                    <p class="text-[10px] text-muted tabular-nums">{{ abcSummary().A.share }}%</p>
+                    <p class="text-[11px] text-muted tabular-nums">{{ abcSummary().A.share }}%</p>
                   </button>
 
                   <button
                     type="button"
-                    class="abc-tile abc-tile--b"
+                    class="m3-shape-morph abc-tile abc-tile--b focus-ring-m3"
                     [class.abc-tile--active]="activeAbcFilter() === 'B'"
+                    [attr.aria-pressed]="activeAbcFilter() === 'B'"
                     (click)="toggleAbcFilter('B')"
                   >
                     <span class="abc-letter">B</span>
                     <p class="text-xs font-extrabold text-main tabular-nums">
                       {{ abcSummary().B.count }} {{ abcSummary().B.count === 1 ? 'SKU' : 'SKUs' }}
                     </p>
-                    <p class="text-[10px] text-muted tabular-nums">{{ abcSummary().B.share }}%</p>
+                    <p class="text-[11px] text-muted tabular-nums">{{ abcSummary().B.share }}%</p>
                   </button>
 
                   <button
                     type="button"
-                    class="abc-tile abc-tile--c"
+                    class="m3-shape-morph abc-tile abc-tile--c focus-ring-m3"
                     [class.abc-tile--active]="activeAbcFilter() === 'C'"
+                    [attr.aria-pressed]="activeAbcFilter() === 'C'"
                     (click)="toggleAbcFilter('C')"
                   >
                     <span class="abc-letter">C</span>
                     <p class="text-xs font-extrabold text-main tabular-nums">
                       {{ abcSummary().C.count }} {{ abcSummary().C.count === 1 ? 'SKU' : 'SKUs' }}
                     </p>
-                    <p class="text-[10px] text-muted tabular-nums">{{ abcSummary().C.share }}%</p>
+                    <p class="text-[11px] text-muted tabular-nums">{{ abcSummary().C.share }}%</p>
                   </button>
                 </div>
 
-                <div class="space-y-1.5 max-h-[210px] overflow-y-auto pr-1">
+                <div class="space-y-1.5 max-h-[210px] overflow-y-auto m3-scrollbar pr-1">
                   @for (item of filteredAbcRows(); track item.name) {
                     <div class="abc-row">
                       <div class="flex items-center gap-2.5 min-w-0 flex-1">
@@ -604,8 +633,8 @@
                           <p class="text-sm font-extrabold text-main tabular-nums">
                             S/ {{ vendor.revenue | number:'1.0-0' }}
                           </p>
-                          <p class="text-[10px] text-muted tabular-nums">
-                            {{ vendor.count }} ventas · Ticket S/ {{ vendor.avgTicket | number:'1.0-0' }}
+                          <p class="text-[11px] text-muted tabular-nums">
+                            {{ vendor.count }} {{ vendor.count === 1 ? 'venta' : 'ventas' }} · Ticket S/ {{ vendor.avgTicket | number:'1.0-0' }}
                           </p>
                         </div>
                       </div>
@@ -620,12 +649,33 @@
 
               <!-- Fair Intelligence -->
               <m3-card variant="filled" surface="low" padding="none" class="lg:col-span-5 overflow-hidden flex flex-col">
-                <m3-tabs
-                  [tabs]="insightsTabs"
-                  [value]="activeInsightsTab()"
-                  variant="secondary"
-                  (tabChange)="onInsightsTabChange($event)"
-                />
+                <div class="p-3 pb-0">
+                  <div
+                    role="tablist"
+                    aria-label="Inteligencia de ferias"
+                    class="report-insights-toggle"
+                  >
+                    <span
+                      class="report-insights-glider"
+                      [style.transform]="'translateX(' + activeInsightsTabIndex() * 100 + '%)'"
+                      aria-hidden="true"
+                    ></span>
+                    @for (tab of insightsTabs; track tab.id) {
+                      <button
+                        type="button"
+                        role="tab"
+                        [attr.aria-selected]="activeInsightsTab() === tab.id"
+                        (click)="onInsightsTabChange(tab.id)"
+                        class="report-glider-btn focus-ring-m3"
+                        [class.is-active]="activeInsightsTab() === tab.id"
+                      >
+                        <span class="report-glider-icon material-symbols-rounded text-[16px] shrink-0" aria-hidden="true">{{ tab.icon }}</span>
+                        <span class="truncate">{{ tab.label }}</span>
+                        <span class="hidden sm:inline-flex report-lens-badge tabular-nums">{{ insightsTabBadge(tab.id) }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
 
                 <div class="p-4 sm:p-5 flex-1">
                   @if (activeInsightsTab() === 'prediccion') {
@@ -655,9 +705,6 @@
                                 {{ trendIcon(nextFairPrediction().trend) }}
                               </span>
                               {{ nextFairPrediction().trend }}
-                            </span>
-                            <span class="text-xs text-muted">
-                              Confianza: <strong class="text-main">{{ nextFairPrediction().confidence }}</strong>
                             </span>
                           </div>
                         </div>
@@ -778,17 +825,47 @@
                 </div>
               </div>
 
-              <apx-chart
-                [series]="heatmapChartOptions().series!"
-                [chart]="heatmapChartOptions().chart!"
-                [xaxis]="heatmapChartOptions().xaxis!"
-                [yaxis]="heatmapChartOptions().yaxis!"
-                [plotOptions]="heatmapChartOptions().plotOptions!"
-                [stroke]="heatmapChartOptions().stroke!"
-                [legend]="heatmapChartOptions().legend!"
-                [tooltip]="heatmapChartOptions().tooltip!"
-                [dataLabels]="heatmapChartOptions().dataLabels!"
-              ></apx-chart>
+              <!-- Fixed unclipped M3 legend + mobile swipe cue outside scroll track -->
+              <div class="flex flex-wrap items-center justify-between gap-2 mt-2 mb-1 text-[11px] text-muted">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="heatmap-swatch heatmap-swatch--empty"></span>
+                    Sin ventas
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="heatmap-swatch heatmap-swatch--low"></span>
+                    Bajo
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="heatmap-swatch heatmap-swatch--mid"></span>
+                    Medio
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="heatmap-swatch heatmap-swatch--high"></span>
+                    Pico alto
+                  </span>
+                </div>
+                <span class="md:hidden inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
+                  Desliza
+                  <span class="material-symbols-rounded text-[14px]" aria-hidden="true">arrow_forward</span>
+                </span>
+              </div>
+
+              <div class="overflow-x-auto no-scrollbar">
+                <div class="min-w-[540px]">
+                  <apx-chart
+                    [series]="heatmapChartOptions().series!"
+                    [chart]="heatmapChartOptions().chart!"
+                    [xaxis]="heatmapChartOptions().xaxis!"
+                    [yaxis]="heatmapChartOptions().yaxis!"
+                    [plotOptions]="heatmapChartOptions().plotOptions!"
+                    [stroke]="heatmapChartOptions().stroke!"
+                    [legend]="heatmapChartOptions().legend!"
+                    [tooltip]="heatmapChartOptions().tooltip!"
+                    [dataLabels]="heatmapChartOptions().dataLabels!"
+                  ></apx-chart>
+                </div>
+              </div>
             </m3-card>
           </div>
         }

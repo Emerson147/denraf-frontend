@@ -106,6 +106,20 @@ export class GoalsPageComponent implements OnInit {
   readonly goalFilter = signal<GoalStatusFilter>('active');
   readonly achievementFilter = signal<AchievementStatusFilter>('all');
 
+  readonly goalFilterIndex = computed(() => {
+    const f = this.goalFilter();
+    if (f === 'completed') return 1;
+    if (f === 'all') return 2;
+    return 0;
+  });
+
+  readonly achievementFilterIndex = computed(() => {
+    const f = this.achievementFilter();
+    if (f === 'unlocked') return 1;
+    if (f === 'locked') return 2;
+    return 0;
+  });
+
   // Dialog & Container Transform state
   readonly activeVt = signal<GoalsVtName | null>(null);
   readonly activeStageVt = signal<'goals-missions-stage' | 'goals-trophies-stage' | null>(null);

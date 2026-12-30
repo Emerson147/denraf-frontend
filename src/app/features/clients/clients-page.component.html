@@ -32,9 +32,9 @@
     </app-ui-page-header>
   </div>
 
-  <!-- Boutique Clienteling Portfolio & Actionable Retention Banner (Distinct identity from Productos & Compras) -->
+  <!-- Unified M3 Expressive Portfolio Banner (Matches Compras & Kardex family — zero redundant active/morph) -->
   <section
-    class="shrink-0 grid grid-cols-1 lg:grid-cols-[minmax(265px,1.25fr)_2fr] gap-2.5 lg:gap-3"
+    class="shrink-0 grid grid-cols-1 lg:grid-cols-[minmax(265px,1.2fr)_2fr] gap-2.5 lg:gap-3"
     aria-label="Resumen de fidelización y retención CRM"
   >
     <!-- Left Focal Portfolio Card: LTV + Composition Mix -->
@@ -64,79 +64,75 @@
       </div>
     </div>
 
-    <!-- Right Interactive 3-Segment & Retention Strip (Compact 3-Col on Mobile & Desktop) -->
-    <div class="grid grid-cols-3 gap-2 sm:gap-2.5">
-      <!-- Interactive Segment 1: VIP Gold (>= S/ 2,000) -->
-      <button
-        type="button"
-        (click)="setTierFilter('gold')"
-        [attr.aria-pressed]="tierFilter() === 'gold'"
-        class="m3-shape-morph flex flex-col justify-between gap-1 px-3 py-2.5 sm:px-4 sm:py-3 text-left min-w-0 cursor-pointer focus-ring-m3"
-        [class]="
-          tierFilter() === 'gold'
-            ? 'bg-warning-box/75 text-on-warning-box ring-2 ring-warning/50'
-            : 'bg-surface-low hover:bg-surface-high/65'
-        "
-      >
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] sm:text-xs font-semibold text-muted truncate">VIP</span>
-          <span class="hidden sm:grid w-7 h-7 rounded-full bg-warning-box/85 text-on-warning-box place-items-center shrink-0" aria-hidden="true">
-            <span class="material-symbols-rounded text-[15px]">workspace_premium</span>
+    <!-- Right Unified Read-Only 3-Column Metrics Surface (Pure data, single container with hairlines) -->
+    <div class="grid grid-cols-3 rounded-[20px] bg-surface-low divide-x divide-outline-sub/25 overflow-hidden">
+      <!-- Column 1: VIP Gold -->
+      <div class="flex flex-col justify-between gap-1.5 px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
+        <div class="flex flex-col-reverse sm:flex-row sm:items-start justify-between gap-1.5">
+          <span class="text-[11px] sm:text-xs font-medium text-muted leading-tight">VIP</span>
+          <span class="grid w-6 h-6 sm:w-8 sm:h-8 rounded-m3-md bg-warning-box/85 text-on-warning-box place-items-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-rounded text-[15px] sm:text-[16px]">workspace_premium</span>
           </span>
         </div>
-        <p class="text-lg sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
-          {{ summary().vip }}
-        </p>
-        <p class="text-[11px] sm:text-xs text-muted tabular-nums truncate">≥ S/ 2,000</p>
-      </button>
+        <div class="min-w-0">
+          <p class="text-lg sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
+            {{ summary().vip }}
+          </p>
+          <p class="text-[10.5px] sm:text-xs text-muted tabular-nums truncate mt-0.5">≥ S/ 2,000</p>
+        </div>
+      </div>
 
-      <!-- Interactive Segment 2: Recurrentes (S/ 500 – 1,999) -->
-      <button
-        type="button"
-        (click)="setTierFilter('silver')"
-        [attr.aria-pressed]="tierFilter() === 'silver'"
-        class="m3-shape-morph flex flex-col justify-between gap-1 px-3 py-2.5 sm:px-4 sm:py-3 text-left min-w-0 cursor-pointer focus-ring-m3"
-        [class]="
-          tierFilter() === 'silver'
-            ? 'bg-secondary-box text-on-secondary-box ring-2 ring-primary/40'
-            : 'bg-surface-low hover:bg-surface-high/65'
-        "
-      >
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] sm:text-xs font-semibold text-muted truncate">Recurrentes</span>
-          <span class="hidden sm:grid w-7 h-7 rounded-full bg-secondary-box text-on-secondary-box place-items-center shrink-0" aria-hidden="true">
-            <span class="material-symbols-rounded text-[15px]">verified</span>
+      <!-- Column 2: Recurrentes -->
+      <div class="flex flex-col justify-between gap-1.5 px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
+        <div class="flex flex-col-reverse sm:flex-row sm:items-start justify-between gap-1.5">
+          <span class="text-[11px] sm:text-xs font-medium text-muted leading-tight">Recurrentes</span>
+          <span class="grid w-6 h-6 sm:w-8 sm:h-8 rounded-m3-md bg-secondary-box text-on-secondary-box place-items-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-rounded text-[15px] sm:text-[16px]">verified</span>
           </span>
         </div>
-        <p class="text-lg sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
-          {{ summary().recurrent }}
-        </p>
-        <p class="text-[11px] sm:text-xs text-muted tabular-nums truncate">S/ 500 – 1,999</p>
-      </button>
+        <div class="min-w-0">
+          <p class="text-lg sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
+            {{ summary().recurrent }}
+          </p>
+          <p class="text-[10.5px] sm:text-xs text-muted tabular-nums truncate mt-0.5">S/ 500 – 1,999</p>
+        </div>
+      </div>
 
-      <!-- Interactive Segment 3: At-Risk Retention (+30 days without purchase) -->
-      <button
-        type="button"
-        (click)="setTierFilter('atRisk')"
-        [attr.aria-pressed]="tierFilter() === 'atRisk'"
-        class="m3-shape-morph flex flex-col justify-between gap-1 px-3 py-2.5 sm:px-4 sm:py-3 text-left min-w-0 cursor-pointer focus-ring-m3"
-        [class]="
-          tierFilter() === 'atRisk'
-            ? 'bg-error-box/85 text-on-error-box ring-2 ring-error/45'
-            : 'bg-surface-low hover:bg-surface-high/65'
-        "
-      >
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] sm:text-xs font-semibold text-muted truncate">Por reactivar</span>
-          <span class="hidden sm:grid w-7 h-7 rounded-full bg-error-box/85 text-on-error-box place-items-center shrink-0" aria-hidden="true">
-            <span class="material-symbols-rounded text-[15px]">notifications_active</span>
+      <!-- Column 3: Por reactivar (Quiet inline link matching Compras's "Contar →") -->
+      <div class="flex flex-col justify-between gap-1.5 px-3 py-3 sm:px-4 sm:py-3.5 min-w-0">
+        <div class="flex flex-col-reverse sm:flex-row sm:items-start justify-between gap-1.5">
+          <span class="text-[11px] sm:text-xs font-medium text-muted leading-tight">Por reactivar</span>
+          <span class="grid w-6 h-6 sm:w-8 sm:h-8 rounded-m3-md bg-error-box/85 text-on-error-box place-items-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-rounded text-[15px] sm:text-[16px]">notifications_active</span>
           </span>
         </div>
-        <p class="text-lg sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
-          {{ summary().atRisk }}
-        </p>
-        <p class="text-[11px] sm:text-xs text-muted truncate">+30 días sin visita</p>
-      </button>
+        <div class="min-w-0">
+          <p class="text-lg sm:text-2xl font-display font-bold text-main tabular-nums leading-tight">
+            {{ summary().atRisk }}
+          </p>
+          @if (tierFilter() === 'atRisk') {
+            <button
+              type="button"
+              (click)="selectSegmentTab('all')"
+              class="mt-0.5 inline-flex items-center gap-0.5 text-[10.5px] sm:text-xs font-semibold text-error hover:underline cursor-pointer focus-ring-m3 rounded"
+            >
+              <span>Quitar</span>
+              <span class="material-symbols-rounded text-[13px]" aria-hidden="true">close</span>
+            </button>
+          } @else if (summary().atRisk > 0) {
+            <button
+              type="button"
+              (click)="setTierFilter('atRisk')"
+              class="mt-0.5 inline-flex items-center gap-0.5 text-[10.5px] sm:text-xs font-semibold text-primary hover:underline cursor-pointer focus-ring-m3 rounded"
+            >
+              <span>Revisar</span>
+              <span class="material-symbols-rounded text-[13px]" aria-hidden="true">arrow_forward</span>
+            </button>
+          } @else {
+            <p class="text-[10.5px] sm:text-xs text-muted truncate mt-0.5">+30 días sin visita</p>
+          }
+        </div>
+      </div>
     </div>
   </section>
 
@@ -145,10 +141,10 @@
     <!-- LEFT: DIRECTORY SURFACE -->
     <div class="xl:col-span-8 min-w-0 lg:min-h-0 flex flex-col">
       <m3-card variant="filled" surface="low" padding="none" customClass="lg:flex-1 lg:min-h-0 flex flex-col overflow-hidden">
-        <!-- Toolbar: Search + Sort on Row 1 (Mobile) + Borderless 4-Segment Glider -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 px-3.5 sm:px-5 py-3 border-b border-outline-sub/35 shrink-0">
-          <div class="flex items-center gap-2 w-full lg:w-auto lg:flex-1 min-w-0">
-            <div class="search-shell">
+        <!-- Toolbar: Balanced 2-Row Console (Zero crowding, zero layout jump, icons on glider) -->
+        <div class="crm-toolbar">
+          <div class="crm-toolbar-top">
+            <div class="search-shell w-full">
               <span class="material-symbols-rounded text-[18px] text-[var(--md-sys-color-on-surface-variant)] shrink-0" aria-hidden="true">search</span>
               <input
                 #searchInput
@@ -174,7 +170,7 @@
               }
             </div>
 
-            <div class="shrink-0">
+            <div class="w-full sm:w-auto overflow-x-auto no-scrollbar shrink-0">
               <m3-button-group
                 [options]="sortOptions"
                 [value]="[sortField()]"
@@ -186,73 +182,81 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-2 w-full lg:w-auto shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <div
+              role="radiogroup"
+              aria-label="Filtrar por segmento de cliente"
+              class="crm-mode-toggle flex-1 min-w-0"
+              [class.is-dimmed]="tierFilter() === 'atRisk'"
+            >
+              <span
+                class="crm-glider"
+                [style.transform]="'translateX(' + tierFilterIndex() * 100 + '%)'"
+                aria-hidden="true"
+              ></span>
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="tierFilter() === 'all'"
+                (click)="selectSegmentTab('all')"
+                class="crm-mode-btn focus-ring-m3"
+                [class.is-active]="tierFilter() === 'all'"
+              >
+                <span class="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">groups</span>
+                <span class="truncate">Todos</span>
+                <span class="hidden sm:inline text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().total }}</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="tierFilter() === 'gold'"
+                (click)="selectSegmentTab('gold')"
+                class="crm-mode-btn focus-ring-m3"
+                [class.is-active]="tierFilter() === 'gold'"
+              >
+                <span class="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">workspace_premium</span>
+                <span class="truncate">VIP</span>
+                <span class="hidden sm:inline text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().vip }}</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="tierFilter() === 'silver'"
+                (click)="selectSegmentTab('silver')"
+                class="crm-mode-btn focus-ring-m3"
+                [class.is-active]="tierFilter() === 'silver'"
+              >
+                <span class="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">verified</span>
+                <span class="hidden sm:inline truncate">Recurrente</span>
+                <span class="sm:hidden truncate">Rec.</span>
+                <span class="hidden sm:inline text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().recurrent }}</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="tierFilter() === 'nuevo'"
+                (click)="selectSegmentTab('nuevo')"
+                class="crm-mode-btn focus-ring-m3"
+                [class.is-active]="tierFilter() === 'nuevo'"
+              >
+                <span class="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">person</span>
+                <span class="truncate">Nuevo</span>
+                <span class="hidden sm:inline text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().nuevo }}</span>
+              </button>
+            </div>
+
             @if (tierFilter() === 'atRisk') {
               <button
                 type="button"
                 (click)="selectSegmentTab('all')"
-                class="m3-shape-morph inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold bg-error-box text-on-error-box cursor-pointer focus-ring-m3"
+                aria-label="Quitar filtro Por reactivar"
+                class="m3-shape-morph inline-flex items-center gap-1 h-8 px-2.5 text-xs font-semibold bg-error-box text-on-error-box cursor-pointer focus-ring-m3 shrink-0"
               >
-                <span>Por reactivar ({{ summary().atRisk }})</span>
-                <span class="material-symbols-rounded text-[15px]" aria-hidden="true">close</span>
+                <span class="material-symbols-rounded text-[14px]" aria-hidden="true">notifications_active</span>
+                <span class="hidden sm:inline">Por reactivar</span>
+                <span class="tabular-nums">({{ summary().atRisk }})</span>
+                <span class="material-symbols-rounded text-[14px]" aria-hidden="true">close</span>
               </button>
-            } @else {
-              <div
-                role="radiogroup"
-                aria-label="Filtrar por segmento de cliente"
-                class="crm-mode-toggle w-full lg:w-auto lg:min-w-[305px]"
-              >
-                <span
-                  class="crm-glider"
-                  [style.transform]="'translateX(' + tierFilterIndex() * 100 + '%)'"
-                  aria-hidden="true"
-                ></span>
-                <button
-                  type="button"
-                  role="radio"
-                  [attr.aria-checked]="tierFilter() === 'all'"
-                  (click)="selectSegmentTab('all')"
-                  class="crm-mode-btn focus-ring-m3"
-                  [class.is-active]="tierFilter() === 'all'"
-                >
-                  <span class="truncate">Todos</span>
-                  <span class="text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().total }}</span>
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  [attr.aria-checked]="tierFilter() === 'gold'"
-                  (click)="selectSegmentTab('gold')"
-                  class="crm-mode-btn focus-ring-m3"
-                  [class.is-active]="tierFilter() === 'gold'"
-                >
-                  <span class="truncate">VIP</span>
-                  <span class="text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().vip }}</span>
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  [attr.aria-checked]="tierFilter() === 'silver'"
-                  (click)="selectSegmentTab('silver')"
-                  class="crm-mode-btn focus-ring-m3"
-                  [class.is-active]="tierFilter() === 'silver'"
-                >
-                  <span class="hidden sm:inline truncate">Recurrente</span>
-                  <span class="sm:hidden truncate">Rec.</span>
-                  <span class="text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().recurrent }}</span>
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  [attr.aria-checked]="tierFilter() === 'nuevo'"
-                  (click)="selectSegmentTab('nuevo')"
-                  class="crm-mode-btn focus-ring-m3"
-                  [class.is-active]="tierFilter() === 'nuevo'"
-                >
-                  <span class="truncate">Nuevo</span>
-                  <span class="text-[11px] opacity-75 tabular-nums shrink-0">{{ summary().nuevo }}</span>
-                </button>
-              </div>
             }
           </div>
         </div>
@@ -318,7 +322,9 @@
                     </p>
                     <p class="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums truncate mt-0.5">
                       {{ client.phone || 'Sin teléfono' }}
-                      <span class="md:hidden"> · {{ formatLastVisit(client.effectiveLastPurchaseDate) }}</span>
+                    </p>
+                    <p class="md:hidden text-[11px] text-[var(--md-sys-color-on-surface-variant)]/80 truncate mt-0.5">
+                      {{ formatLastVisit(client.effectiveLastPurchaseDate) }}
                     </p>
                   </div>
                 </div>
@@ -352,7 +358,7 @@
                     <span class="pref-pill" title="Detectado automáticamente desde sus compras">
                       <span class="material-symbols-rounded text-[13px] opacity-80">auto_awesome</span>
                       @if (client.inferredTopSize) {
-                        <strong>{{ client.inferredTopSize }}</strong>
+                        <strong>Talla {{ client.inferredTopSize }}</strong>
                       }
                       @if (client.inferredTopSize && client.favoriteProduct) {
                         <span>·</span>
@@ -622,7 +628,7 @@
                   <span class="truncate">
                     Suele llevar:
                     @if (client.inferredTopSize) {
-                      <strong>{{ client.inferredTopSize }}</strong>
+                      <strong>Talla {{ client.inferredTopSize }}</strong>
                     }
                     @if (client.inferredTopSize && client.favoriteProduct) {
                       <span> · </span>
@@ -694,21 +700,28 @@
 
             <!-- Primary Clienteling CTA -->
             <div class="flex items-center gap-2 pt-1">
-              <a
-                [href]="whatsappLink(client)"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="wa-cta flex-1 h-10"
-              >
-                <span class="material-symbols-rounded text-[18px]">chat</span>
-                {{
-                  client.isAtRisk
-                    ? 'Reactivar por WhatsApp'
-                    : client.resolvedTier === 'gold'
-                      ? 'Atención VIP por WhatsApp'
-                      : 'Escribir por WhatsApp'
-                }}
-              </a>
+              @if (client.phone.trim()) {
+                <a
+                  [href]="whatsappLink(client)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="wa-cta flex-1 h-10"
+                >
+                  <span class="material-symbols-rounded text-[18px]">chat</span>
+                  {{
+                    client.isAtRisk
+                      ? 'Reactivar por WhatsApp'
+                      : client.resolvedTier === 'gold'
+                        ? 'Atención VIP por WhatsApp'
+                        : 'Escribir por WhatsApp'
+                  }}
+                </a>
+              } @else {
+                <span class="wa-cta wa-cta--disabled flex-1 h-10" aria-disabled="true">
+                  <span class="material-symbols-rounded text-[18px]">phone_disabled</span>
+                  Sin celular para WhatsApp
+                </span>
+              }
             </div>
           </div>
         </div>
@@ -1044,9 +1057,9 @@
   @if (detailClient(); as client) {
     @let tier = tierMeta(client.resolvedTier);
     @let prog = tierProgress(client.effectiveSpent);
-    <div class="space-y-3 max-h-[60dvh] overflow-y-auto m3-scrollbar pr-0.5">
-      <!-- Tier-Aware Hero Header -->
-      <div class="relative overflow-hidden rounded-[20px] p-3.5" [ngClass]="tier.shellClass">
+    <div class="space-y-3 max-h-[60dvh] overflow-y-auto m3-scrollbar pr-0.5" [ngClass]="tier.shellClass">
+      <!-- Tier-Aware Aurora Hero Header -->
+      <div class="detail-tier-hero">
         <div class="inspector-halo" aria-hidden="true"></div>
         <div class="relative z-10 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           <div class="col-span-2 sm:col-span-1 space-y-1">
@@ -1115,7 +1128,7 @@
             <span class="truncate">
               Suele llevar:
               @if (client.inferredTopSize) {
-                <strong>{{ client.inferredTopSize }}</strong>
+                <strong>Talla {{ client.inferredTopSize }}</strong>
               }
               @if (client.inferredTopSize && client.favoriteProduct) {
                 <span> · </span>
@@ -1147,7 +1160,7 @@
             No hay comprobantes vinculados en el historial reciente.
           </p>
         } @else {
-          <div class="space-y-1.5 max-h-[170px] overflow-y-auto m3-scrollbar pr-1">
+          <div class="space-y-1.5">
             @for (sale of client.recentSales; track sale.id) {
               <div class="detail-sale-row">
                 <div class="min-w-0">
@@ -1171,15 +1184,22 @@
 
   <div dialog-actions-start class="flex items-center">
     @if (detailClient(); as client) {
-      <a
-        [href]="whatsappLink(client)"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="wa-cta px-3.5"
-      >
-        <span class="material-symbols-rounded text-[16px]">chat</span>
-        <span>WhatsApp</span>
-      </a>
+      @if (client.phone.trim()) {
+        <a
+          [href]="whatsappLink(client)"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="wa-cta px-3.5"
+        >
+          <span class="material-symbols-rounded text-[16px]">chat</span>
+          <span>WhatsApp</span>
+        </a>
+      } @else {
+        <span class="wa-cta wa-cta--disabled px-3.5" aria-disabled="true">
+          <span class="material-symbols-rounded text-[16px]">phone_disabled</span>
+          <span>Sin celular</span>
+        </span>
+      }
     }
   </div>
 
